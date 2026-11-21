@@ -12,6 +12,10 @@
     <b>Users</b>
   </header>
 
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}<div class="error" style="margin:1rem">{{ messages[0] }}</div>{% endif %}
+  {% endwith %}
+
   <form method="POST" action="/admin/users/add" class="add-form">
     <input type="text" name="user_id" placeholder="User ID" required>
     <input type="password" name="password" placeholder="Password" required>
@@ -31,7 +35,12 @@
   </form>
 
   <table class="indent-table">
-    <thead><tr><th>ID</th><th>User ID</th><th>Name</th><th>Role</th><th>Perms</th><th>Status</th><th>Actions</th></tr></thead>
+    <thead>
+      <tr>
+        <th>ID</th><th>User ID</th><th>Name</th><th>Role</th>
+        <th>Perms</th><th>Status</th><th>Actions</th>
+      </tr>
+    </thead>
     <tbody>
       {% for u in users %}
       <tr>
@@ -42,9 +51,18 @@
         <td>{{ perm_map[u.id]|join(', ') }}</td>
         <td>{{ 'Active' if u.is_active else 'Inactive' }}</td>
         <td>
+          <a href="/admin/users/edit/{{ u.id }}" class="btn-sm">Edit</a>
+
           <form method="POST" action="/admin/users/toggle/{{ u.id }}" style="display:inline">
-            <button type="submit">{{ 'Deactivate' if u.is_active else 'Activate' }}</button>
+            <button type="submit" class="btn-sm">{{ 'Deactivate' if u.is_active else 'Activate' }}</button>
           </form>
+
+          {% if u.id != current_user_id %}
+          <form method="POST" action="/admin/users/delete/{{ u.id }}" style="display:inline"
+                onsubmit="return confirm('Pakka delete karna hai? Ye wapas nahi aayega.');">
+            <button type="submit" class="btn-sm btn-danger">Delete</button>
+          </form>
+          {% endif %}
         </td>
       </tr>
       {% endfor %}
