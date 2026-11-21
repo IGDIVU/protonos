@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Veg Indent</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/home">← Back</a>
+    <b>🥬 Veg Indent — {{ dept_name }}</b>
+  </header>
+
+  <div class="indent-header" style="margin:1.2rem">
+    <p><b>Date:</b> {{ today }}</p>
+    <p><b>Status:</b> <span class="status {{ status_class }}">{{ status }}</span></p>
+  </div>
+
+  {% if is_locked %}
+    <div style="margin:1.2rem; padding:1rem; background:#fef3c7; border-radius:12px; color:#92400e; font-weight:600">
+      ✅ Aaj ka Veg Indent ban chuka hai. Sirf edit kar sakte hain, naya nahi bana sakte.
+    </div>
+  {% endif %}
+
+  <!-- Category tabs -->
+  <div class="cat-tabs" id="catTabs">
+    {% for cat in categories %}
+      <button class="cat-tab {% if loop.first %}active{% endif %}" data-cat="{{ cat }}">{{ cat }}</button>
+    {% endfor %}
+  </div>
+
+  <!-- Categories with copy button -->
+  <div id="vegCats">
+    {% for cat, items in grouped.items() %}
+    <div class="veg-cat {% if loop.first %}open{% endif %}" data-cat="{{ cat }}">
+      <div class="veg-cat-header">
+        <span class="cat-name">
+          {{ cat }}
+          <span class="count">{{ items|length }}</span>
+        </span>
+        <button class="copy-btn" onclick="event.stopPropagation(); copyCategory('{{ cat }}')">
+          📋 Copy
+        </button>
+        <span class="toggle-icon">▼</span>
+      </div>
+      <div class="veg-cat-body">
+        <ul class="item-list" style="padding-bottom:1rem">
+          {% for it in items %}
+          <li class="item-row" data-name="{{ it.name|lower }}" data-id="{{ it.id }}"
+              data-unit="{{ it.unit }}" data-cat="{{ cat }}">
+            <span class="item-icon">
+              {% if it.icon_url %}<img src="{{ it.icon_url }}">{% else %}{{ it.name[0]|upper }}{% endif %}
+            </span>
+            <span class="item-name">{{ it.name }}</span>
+            <span class="item-unit">{{ it.unit }}</span>
+            <span class="qty-box">
+              <button class="minus" type="button">−</button>
+              <input type="number" class="qty" value="{{ it.qty or 0 }}" min="0" step="0.5"
+                     {% if is_locked %}disabled{% endif %}>
+              <button class="plus" type="button">+</button>
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if not is_locked %}
+    <button class="fab" id="confirmBtn">✓</button>
+  {% else %}
+    <button class="fab" id="updateBtn">💾</button>
+  {% endif %}
+
+  <div class="modal" id="confirmModal">
+    <div class="modal-card">
+      <h3>Selected Items</h3>
+      <ul id="selectedList"></ul>
+      <button id="finalConfirm">Confirm Indent</button>
+      <button id="cancelConfirm">Cancel</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copied!</div>
+
+  <script>
+    const DEPT = "{{ dept_id }}";
+    const INDENT_ID = "{{ indent_id or '' }}";
+    const IS_LOCKED = {{ 'true' if is_locked else 'false' }};
+
+    // Category tab click -> scroll/expand that category
+    document.querySelectorAll('#catTabs .cat-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('#catTabs .cat-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const cat = tab.dataset.cat;
+        document.querySelectorAll('.veg-cat').forEach(c => {
+          if (c.dataset.cat === cat) c.classList.add('open');
+          else c.classList.remove('open');
+        });
+        const target = document.querySelector(`.veg-cat[data-cat="${cat}"]`);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    // Header click to toggle
+    document.querySelectorAll('.veg-cat-header').forEach(h => {
+      h.addEventListener('click', () => {
+        h.parentElement.classList.toggle('open');
+      });
+    });
+
+    // Qty +/-
+    document.querySelectorAll('.item-row').forEach(row => {
+      const qty = row.querySelector('.qty');
+      row.querySelector('.plus').onclick = () => {
+        if (qty.disabled) return;
+        qty.value = (parseFloat(qty.value || 0) + 0.5).toFixed(1);
+      };
+      row.querySelector('.minus').onclick = () => {
+        if (qty.disabled) return;
+        qty.value = Math.max(0, parseFloat(qty.value || 0) - 0.5).toFixed(1);
+      };
+    });
+
+    // Copy category format: "ItemName\t:\tQty\tUnit" per line
+    function copyCategory(cat) {
+      const lines = [];
+      document.querySelectorAll(`.item-row[data-cat="${cat}"]`).forEach(row => {
+        const name = row.querySelector('.item-name').innerText;
+        const qty = row.querySelector('.qty').value || '0';
+        const unit = row.dataset.unit;
+        lines.push(`${name}\t:\t${qty}\t${unit}`);
+      });
+      const text = lines.join('\n');
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(`${cat} copied! (${lines.length} items)`);
+        event.target.classList.add('copied');
+        setTimeout(() => event.target.classList.remove('copied'), 1500);
+      });
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2000);
+    }
+
+    // Confirm popup
+    const confirmBtn = document.getElementById('confirmBtn');
+    const updateBtn = document.getElementById('updateBtn');
+
+    function collectSelected() {
+      const sel = [];
+      document.querySelectorAll('.item-row').forEach(r => {
+        const q = parseFloat(r.querySelector('.qty').value || 0);
+        if (q > 0) {
+          sel.push({
+            id: r.dataset.id,
+            name: r.querySelector('.item-name').innerText,
+            qty: q,
+            unit: r.dataset.unit
+          });
+        }
+      });
+      return sel;
+    }
+
+    function openModal() {
+      const sel = collectSelected();
+      if (!sel.length) return alert('Koi item select karein');
+      const ul = document.getElementById('selectedList');
+      ul.innerHTML = sel.map(s => `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`).join('');
+      document.getElementById('confirmModal').style.display = 'flex';
+      document.getElementById('finalConfirm').onclick = () => submit(sel);
+    }
+
+    if (confirmBtn) confirmBtn.onclick = openModal;
+    if (updateBtn) updateBtn.onclick = openModal;
+
+    document.getElementById('cancelConfirm').onclick = () => {
+      document.getElementById('confirmModal').style.display = 'none';
+    };
+
+    function submit(sel) {
+      const url = IS_LOCKED ? `/indent/veg/update/${INDENT_ID}` : '/indent/veg';
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dept: DEPT, items: sel })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res.ok) location.href = '/home';
+        else alert(res.error || 'Error');
+      });
+    }
+  </script>
+</body>
+</html>
