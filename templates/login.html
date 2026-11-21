@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login - Amar ERP</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <h2>Amar Restaurant ERP</h2>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}<div class="error">{{ messages[0] }}</div>{% endif %}
+    {% endwith %}
+    <form method="POST" action="/login">
+      <input type="text" name="company_code" placeholder="Company Code (AMAR)" required>
+      <input type="text" name="user_id" placeholder="User ID" required>
+      <input type="password" name="password" placeholder="Password" required>
+      <button type="submit">Login</button>
+    </form>
+  </div>
+</body>
+</html>
