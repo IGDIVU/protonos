@@ -8,7 +8,9 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="profile">👤 {{ user_name }} <small>({{ role }})</small></div>
+    <div class="profile">
+      👤 {{ user_name }} <small>{{ role }}</small>
+    </div>
     <div class="actions">
       {% if 'user_manage' in perms %}<a href="/admin/users">Users</a>{% endif %}
       {% if 'dept_manage' in perms %}<a href="/admin/departments">Departments</a>{% endif %}
@@ -16,11 +18,24 @@
     </div>
   </header>
 
-  <nav class="dept-tabs" id="deptTabs">
-    {% for d in departments %}
-      <button class="dept-tab" data-dept="{{ d.id }}">{{ d.name }}</button>
-    {% endfor %}
-  </nav>
+  <!-- SINGLE DEPARTMENT DROPDOWN -->
+  <div class="dept-dropdown" id="deptDropdown">
+    <div class="selected">
+      <span id="selectedDeptName">Department चुनें</span>
+    </div>
+    <span class="arrow">▼</span>
+    <div class="dept-menu" id="deptMenu">
+      {% for d in departments %}
+        <button data-dept="{{ d.id }}" data-name="{{ d.name }}">{{ d.name }}</button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Indent type choice (Store / Veg) -->
+  <div class="cat-tabs" id="typeTabs">
+    <button class="cat-tab active" data-type="STORE">🛒 Store Indent</button>
+    <button class="cat-tab" data-type="VEG">🥬 Veg Indent</button>
+  </div>
 
   <main class="dept-content" id="deptContent"></main>
 
@@ -28,7 +43,55 @@
 
   <script>
     const DEPTS = {{ departments|tojson }};
-  </script>
-  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
-</body>
-</html>
+    let currentDept = null;
+    let currentType = 'STORE';
+
+    // Department dropdown
+    const dd = document.getElementById('deptDropdown');
+    const menu = document.getElementById('deptMenu');
+    dd.addEventListener('click', (e) => {
+      if (e.target.closest('.dept-menu')) return;
+      dd.classList.toggle('open');
+    });
+    menu.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentDept = btn.dataset.dept;
+        document.getElementById('selectedDeptName').textContent = btn.dataset.name;
+        menu.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        dd.classList.remove('open');
+        loadIndents();
+      });
+    });
+    document.addEventListener('click', (e) => {
+      if (!dd.contains(e.target)) dd.classList.remove('open');
+    });
+
+    // Type tabs
+    document.querySelectorAll('#typeTabs .cat-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('#typeTabs .cat-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        currentType = tab.dataset.type;
+        loadIndents();
+      });
+    });
+
+    function today() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function loadIndents() {
+      if (!currentDept) return;
+      fetch(`/api/indents?dept=${currentDept}&date=${today()}&type=${currentType}`)
+        .then(r => r.json())
+        .then(data => renderIndents(data.indents || []));
+    }
+
+    function renderIndents(rows) {
+      const el = document.getElementById('deptContent');
+      let html = `<h3>Date: ${today()} — ${currentType} Indent</h3>`;
+      if (!rows.length) {
+        html += `<p class="empty">No ${currentType} indent today.</p>`;
+     
