@@ -157,7 +157,6 @@ def admin_users():
                 (user["company_id"],))
     users = [{"id": r[0], "user_id": r[1], "full_name": r[2], "role": r[3], "is_active": r[4]}
              for r in cur.fetchall()]
-    # permissions map
     perm_map = {}
     for u in users:
         cur.execute("SELECT permission FROM user_permissions WHERE user_id=%s", (u["id"],))
