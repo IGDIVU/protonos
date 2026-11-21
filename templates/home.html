@@ -13,12 +13,12 @@
     </div>
     <div class="actions">
       {% if 'user_manage' in perms %}<a href="/admin/users">Users</a>{% endif %}
+      {% if 'user_manage' in perms %}<a href="/admin/items">Items</a>{% endif %}
       {% if 'dept_manage' in perms %}<a href="/admin/departments">Departments</a>{% endif %}
       <a href="/logout">Logout</a>
     </div>
   </header>
 
-  <!-- SINGLE DEPARTMENT DROPDOWN -->
   <div class="dept-dropdown" id="deptDropdown">
     <div class="selected">
       <span id="selectedDeptName">Department चुनें</span>
@@ -31,7 +31,6 @@
     </div>
   </div>
 
-  <!-- Indent type choice (Store / Veg) -->
   <div class="cat-tabs" id="typeTabs">
     <button class="cat-tab active" data-type="STORE">🛒 Store Indent</button>
     <button class="cat-tab" data-type="VEG">🥬 Veg Indent</button>
@@ -46,7 +45,6 @@
     let currentDept = null;
     let currentType = 'STORE';
 
-    // Department dropdown
     const dd = document.getElementById('deptDropdown');
     const menu = document.getElementById('deptMenu');
     dd.addEventListener('click', (e) => {
@@ -67,7 +65,6 @@
       if (!dd.contains(e.target)) dd.classList.remove('open');
     });
 
-    // Type tabs
     document.querySelectorAll('#typeTabs .cat-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('#typeTabs .cat-tab').forEach(t => t.classList.remove('active'));
