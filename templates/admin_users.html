@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Users - Admin</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/home">← Back</a>
+    <b>Users</b>
+  </header>
+
+  <form method="POST" action="/admin/users/add" class="add-form">
+    <input type="text" name="user_id" placeholder="User ID" required>
+    <input type="password" name="password" placeholder="Password" required>
+    <input type="text" name="full_name" placeholder="Full Name">
+    <select name="role">
+      <option value="admin">Admin</option>
+      <option value="kitchen">Kitchen</option>
+      <option value="store">Store</option>
+      <option value="staff">Staff</option>
+    </select>
+    <div class="perm-box">
+      {% for p in all_perms %}
+        <label><input type="checkbox" name="perms" value="{{ p }}"> {{ p }}</label>
+      {% endfor %}
+    </div>
+    <button type="submit">Add User</button>
+  </form>
+
+  <table class="indent-table">
+    <thead><tr><th>ID</th><th>User ID</th><th>Name</th><th>Role</th><th>Perms</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.user_id }}</td>
+        <td>{{ u.full_name }}</td>
+        <td>{{ u.role }}</td>
+        <td>{{ perm_map[u.id]|join(', ') }}</td>
+        <td>{{ 'Active' if u.is_active else 'Inactive' }}</td>
+        <td>
+          <form method="POST" action="/admin/users/toggle/{{ u.id }}" style="display:inline">
+            <button type="submit">{{ 'Deactivate' if u.is_active else 'Activate' }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
