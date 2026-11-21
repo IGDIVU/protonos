@@ -94,4 +94,30 @@
       let html = `<h3>Date: ${today()} — ${currentType} Indent</h3>`;
       if (!rows.length) {
         html += `<p class="empty">No ${currentType} indent today.</p>`;
-     
+      } else {
+        html += `<ul class="indent-list">`;
+        rows.forEach(r => {
+          html += `<li onclick="location.href='/indent/${r.id}'">
+            <div>
+              <b>${r.indent_type}</b>
+              <small>by ${r.created_by_name}</small>
+            </div>
+            <span class="status ${r.status.toLowerCase()}">${r.status}</span>
+          </li>`;
+        });
+        html += `</ul>`;
+      }
+      el.innerHTML = html;
+    }
+
+    document.getElementById('newIndentBtn').addEventListener('click', () => {
+      if (!currentDept) return alert('Pehle department select karein');
+      if (currentType === 'VEG') {
+        location.href = `/indent/veg?dept=${currentDept}`;
+      } else {
+        location.href = `/indent/new?dept=${currentDept}&type=STORE`;
+      }
+    });
+  </script>
+</body>
+</html>
