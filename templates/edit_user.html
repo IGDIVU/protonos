@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit User - {{ edit_u.user_id }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/admin/users">← Back</a>
+    <b>Edit User: {{ edit_u.user_id }}</b>
+  </header>
+
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}<div class="error" style="margin:1rem">{{ messages[0] }}</div>{% endif %}
+  {% endwith %}
+
+  <form method="POST" action="/admin/users/edit/{{ edit_u.id }}" class="add-form">
+    <label style="width:100%"><b>User ID:</b> {{ edit_u.user_id }} (change nahi hoga)</label>
+
+    <input type="text" name="full_name" placeholder="Full Name"
+           value="{{ edit_u.full_name or '' }}">
+
+    <select name="role">
+      <option value="admin" {% if edit_u.role=='admin' %}selected{% endif %}>Admin</option>
+      <option value="kitchen" {% if edit_u.role=='kitchen' %}selected{% endif %}>Kitchen</option>
+      <option value="store" {% if edit_u.role=='store' %}selected{% endif %}>Store</option>
+      <option value="staff" {% if edit_u.role=='staff' %}selected{% endif %}>Staff</option>
+    </select>
+
+    <input type="password" name="password"
+           placeholder="Naya password (khali chhodne par purana rahega)">
+
+    <div class="perm-box">
+      {% for p in all_perms %}
+        <label>
+          <input type="checkbox" name="perms" value="{{ p }}"
+                 {% if p in edit_perms %}checked{% endif %}> {{ p }}
+        </label>
+      {% endfor %}
+    </div>
+
+    <button type="submit">Save Changes</button>
+  </form>
+</body>
+</html>
