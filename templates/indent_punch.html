@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Indent - {{ dept_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/home">← Back</a>
+    <b>{{ dept_name }} — {{ indent_type }} Indent</b>
+  </header>
+
+  <input type="text" id="search" placeholder="Search item..." class="search-box">
+
+  <ul id="itemList" class="item-list">
+    {% for it in items %}
+    <li class="item-row" data-name="{{ it.name|lower }}" data-id="{{ it.id }}">
+      <span class="item-icon">{{ it.name[0]|upper }}</span>
+      <span class="item-name">{{ it.name }}</span>
+      <span class="qty-box">
+        <button class="minus" type="button">−</button>
+        <input type="number" class="qty" value="0" min="0" step="0.5">
+        <button class="plus" type="button">+</button>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <button class="fab" id="confirmBtn">✓</button>
+
+  <div class="modal" id="confirmModal">
+    <div class="modal-card">
+      <h3>Selected Items</h3>
+      <ul id="selectedList"></ul>
+      <button id="finalConfirm">Confirm Indent</button>
+      <button id="cancelConfirm">Cancel</button>
+    </div>
+  </div>
+
+  <script>
+    const DEPT = "{{ dept_id }}";
+    const INDENT_TYPE = "{{ indent_type }}";
+
+    document.getElementById('search').addEventListener('input', e => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll('.item-row').forEach(r => {
+        r.style.display = r.dataset.name.includes(q) ? '' : 'none';
+      });
+    });
+
+    document.querySelectorAll('.item-row').forEach(row => {
+      const qty = row.querySelector('.qty');
+      row.querySelector('.plus').onclick = () => {
+        qty.value = (parseFloat(qty.value) + 0.5).toFixed(1);
+      };
+      row.querySelector('.minus').onclick = () => {
+        const v = Math.max(0, parseFloat(qty.value) - 0.5);
+        qty.value = v.toFixed(1);
+      };
+    });
+
+    document.getElementById('confirmBtn').onclick = () => {
+      const sel = [];
+      document.querySelectorAll('.item-row').forEach(r => {
+        const q = parseFloat(r.querySelector('.qty').value);
+        if (q > 0) {
+          sel.push({ id: r.dataset.id, name: r.querySelector('.item-name').innerText, qty: q });
+        }
+      });
+      if (!sel.length) return alert('Koi item select karein');
+      const ul = document.getElementById('selectedList');
+      ul.innerHTML = sel.map(s => `<li>${s.name} — ${s.qty}</li>`).join('');
+      document.getElementById('confirmModal').style.display = 'flex';
+      document.getElementById('finalConfirm').onclick = () => submitIndent(sel);
+    };
+
+    document.getElementById('cancelConfirm').onclick = () => {
+      document.getElementById('confirmModal').style.display = 'none';
+    };
+
+    function submitIndent(sel) {
+      fetch('/indent/new', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dept: DEPT, indent_type: INDENT_TYPE, items: sel })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res.ok) location.href = '/home';
+        else alert(res.error || 'Error');
+      });
+    }
+  </script>
+</body>
+</html>
