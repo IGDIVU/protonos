@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home - Amar ERP</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="profile">👤 {{ user_name }} <small>({{ role }})</small></div>
+    <div class="actions">
+      {% if 'user_manage' in perms %}
+        <a href="/admin/users">Users</a>
+      {% endif %}
+      {% if 'dept_manage' in perms %}
+        <a href="/admin/departments">Departments</a>
+      {% endif %}
+      <a href="/logout">Logout</a>
+    </div>
+  </header>
+
+  <!-- Department tabs (FB/Insta reel style horizontal scroll) -->
+  <nav class="dept-tabs" id="deptTabs">
+    {% for d in departments %}
+      <button class="dept-tab {% if loop.first %}active{% endif %}"
+              data-dept="{{ d.id }}">{{ d.name }}</button>
+    {% endfor %}
+  </nav>
+
+  <!-- Content area -->
+  <main class="dept-content" id="deptContent">
+    <!-- JS se load hoga: date + us date ke indents list + New Indent button -->
+  </main>
+
+  <!-- New Indent floating button -->
+  <button class="fab" id="newIndentBtn">+</button>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
