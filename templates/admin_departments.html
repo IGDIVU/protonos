@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Departments - Admin</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/home">← Back</a>
+    <b>Departments</b>
+  </header>
+
+  <form method="POST" action="/admin/departments/add" class="add-form">
+    <input type="text" name="name" placeholder="New department name" required>
+    <button type="submit">Add</button>
+  </form>
+
+ 
