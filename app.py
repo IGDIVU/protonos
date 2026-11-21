@@ -28,6 +28,18 @@ def user_perms(user_pk):
     cur.close(); conn.close()
     return perms
 
+# ---------------- TEMPORARY SETUP ROUTE ----------------
+
+@app.route("/setup-admin/<secret>")
+def setup_admin(secret):
+    if secret != os.getenv("SECRET_KEY"):
+        return "Not allowed", 403
+    new_hash = generate_password_hash("admin123")
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("UPDATE users SET password_hash=%s WHERE user_id='admin'", (new_hash,))
+    conn.commit(); cur.close(); conn.close()
+    return "Admin password set to admin123. Delete this route after use!"
+
 # ---------------- AUTH ----------------
 
 @app.route("/")
