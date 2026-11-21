@@ -17,4 +17,27 @@
     <button type="submit">Add</button>
   </form>
 
- 
+  <table class="indent-table">
+    <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for d in departments %}
+      <tr>
+        <td>{{ d.id }}</td>
+        <td>
+          <form method="POST" action="/admin/departments/rename/{{ d.id }}" style="display:inline">
+            <input type="text" name="name" value="{{ d.name }}" style="width:auto">
+            <button type="submit">Rename</button>
+          </form>
+        </td>
+        <td>{{ 'Active' if d.is_active else 'Inactive' }}</td>
+        <td>
+          <form method="POST" action="/admin/departments/toggle/{{ d.id }}" style="display:inline">
+            <button type="submit">{{ 'Deactivate' if d.is_active else 'Activate' }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
