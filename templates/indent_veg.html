@@ -23,14 +23,12 @@
     </div>
   {% endif %}
 
-  <!-- Category tabs -->
   <div class="cat-tabs" id="catTabs">
     {% for cat in categories %}
       <button class="cat-tab {% if loop.first %}active{% endif %}" data-cat="{{ cat }}">{{ cat }}</button>
     {% endfor %}
   </div>
 
-  <!-- Categories with copy button -->
   <div id="vegCats">
     {% for cat, items in grouped.items() %}
     <div class="veg-cat {% if loop.first %}open{% endif %}" data-cat="{{ cat }}">
@@ -39,7 +37,7 @@
           {{ cat }}
           <span class="count">{{ items|length }}</span>
         </span>
-        <button class="copy-btn" onclick="event.stopPropagation(); copyCategory('{{ cat }}')">
+        <button class="copy-btn" onclick="event.stopPropagation(); copyCategory('{{ cat }}', this)">
           📋 Copy
         </button>
         <span class="toggle-icon">▼</span>
@@ -90,7 +88,6 @@
     const INDENT_ID = "{{ indent_id or '' }}";
     const IS_LOCKED = {{ 'true' if is_locked else 'false' }};
 
-    // Category tab click -> scroll/expand that category
     document.querySelectorAll('#catTabs .cat-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('#catTabs .cat-tab').forEach(t => t.classList.remove('active'));
@@ -105,14 +102,12 @@
       });
     });
 
-    // Header click to toggle
     document.querySelectorAll('.veg-cat-header').forEach(h => {
       h.addEventListener('click', () => {
         h.parentElement.classList.toggle('open');
       });
     });
 
-    // Qty +/-
     document.querySelectorAll('.item-row').forEach(row => {
       const qty = row.querySelector('.qty');
       row.querySelector('.plus').onclick = () => {
@@ -125,8 +120,7 @@
       };
     });
 
-    // Copy category format: "ItemName\t:\tQty\tUnit" per line
-    function copyCategory(cat) {
+    function copyCategory(cat, btn) {
       const lines = [];
       document.querySelectorAll(`.item-row[data-cat="${cat}"]`).forEach(row => {
         const name = row.querySelector('.item-name').innerText;
@@ -137,8 +131,10 @@
       const text = lines.join('\n');
       navigator.clipboard.writeText(text).then(() => {
         showToast(`${cat} copied! (${lines.length} items)`);
-        event.target.classList.add('copied');
-        setTimeout(() => event.target.classList.remove('copied'), 1500);
+        if (btn) {
+          btn.classList.add('copied');
+          setTimeout(() => btn.classList.remove('copied'), 1500);
+        }
       });
     }
 
@@ -149,7 +145,6 @@
       setTimeout(() => t.classList.remove('show'), 2000);
     }
 
-    // Confirm popup
     const confirmBtn = document.getElementById('confirmBtn');
     const updateBtn = document.getElementById('updateBtn');
 
@@ -157,47 +152,4 @@
       const sel = [];
       document.querySelectorAll('.item-row').forEach(r => {
         const q = parseFloat(r.querySelector('.qty').value || 0);
-        if (q > 0) {
-          sel.push({
-            id: r.dataset.id,
-            name: r.querySelector('.item-name').innerText,
-            qty: q,
-            unit: r.dataset.unit
-          });
-        }
-      });
-      return sel;
-    }
-
-    function openModal() {
-      const sel = collectSelected();
-      if (!sel.length) return alert('Koi item select karein');
-      const ul = document.getElementById('selectedList');
-      ul.innerHTML = sel.map(s => `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`).join('');
-      document.getElementById('confirmModal').style.display = 'flex';
-      document.getElementById('finalConfirm').onclick = () => submit(sel);
-    }
-
-    if (confirmBtn) confirmBtn.onclick = openModal;
-    if (updateBtn) updateBtn.onclick = openModal;
-
-    document.getElementById('cancelConfirm').onclick = () => {
-      document.getElementById('confirmModal').style.display = 'none';
-    };
-
-    function submit(sel) {
-      const url = IS_LOCKED ? `/indent/veg/update/${INDENT_ID}` : '/indent/veg';
-      fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dept: DEPT, items: sel })
-      })
-      .then(r => r.json())
-      .then(res => {
-        if (res.ok) location.href = '/home';
-        else alert(res.error || 'Error');
-      });
-    }
-  </script>
-</body>
-</html>
+        if (
