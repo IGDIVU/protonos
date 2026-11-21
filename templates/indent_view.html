@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Indent #{{ indent.id }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/home">← Back</a>
+    <b>Indent #{{ indent.id }}</b>
+  </header>
+
+  <div class="indent-header">
+    <p><b>Department:</b> {{ indent.dept_name }}</p>
+    <p><b>Type:</b> {{ indent.indent_type }}</p>
+    <p><b>Date:</b> {{ indent.indent_date }}</p>
+    <p><b>Status:</b> <span class="status {{ indent.status.lower() }}">{{ indent.status }}</span></p>
+    <p><b>Created by:</b> {{ indent.created_by_name }}</p>
+  </div>
+
+  <table class="indent-table">
+    <thead>
+      <tr>
+        <th>Item</th>
+        <th>Qty</th>
+        <th>Approved Qty</th>
+        <th>Remarks</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for it in items %}
+      <tr>
+        <td>{{ it.name }}</td>
+        <td>{{ it.qty }}</td>
+        <td>
+          {% if indent.status == 'PENDING' %}
+            <input type="number" class="approved-qty" data-item="{{ it.id }}"
+                   value="{{ it.approved_qty if it.approved_qty is not none else it.qty }}" step="0.5">
+          {% else %}
+            {{ it.approved_qty if it.approved_qty is not none else it.qty }}
+          {% endif %}
+        </td>
+        <td>{{ it.remarks or '' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="actions-bar">
+    {% if indent.status == 'PENDING' and 'indent_authorize' in perms %}
+      <button id="authorizeBtn" data-next="AUTHORIZED">Authorize</button>
+    {% endif %}
+    {% if indent.status == 'AUTHORIZED' and 'indent_authorize' in perms %}
+      <button id="finalBtn" data-next="FINAL">Final Approve</button>
+    {% endif %}
+    {% if indent.status == 'FINAL' %}
+      <p class="final-msg">✅ Final — locked</p>
+    {% endif %}
+  </div>
+
+  <script>
+    const INDENT_ID = {{ indent.id }};
+
+    function submitAuthorize(nextStatus) {
+      const items = [];
+      document.querySelectorAll('.approved-qty').forEach(inp => {
+        items.push({ id: inp.dataset.item, approved_qty: parseFloat(inp.value) });
+      });
+      if (!items.length) {
+        document.querySelectorAll('.indent-table tbody tr').forEach(tr => {
+          const cells = tr.querySelectorAll('td');
+          items.push({ id: null, approved_qty: null });
+        });
+      }
+      fetch(`/indent/${INDENT_ID}/authorize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: items, next_status: nextStatus })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res.ok) location.reload();
+        else alert(res.error || 'Error');
+      });
+    }
+
+    const authBtn = document.getElementById('authorizeBtn');
+    if (authBtn) authBtn.onclick = () => submitAuthorize('AUTHORIZED');
+    const finalBtn = document.getElementById('finalBtn');
+    if (finalBtn) finalBtn.onclick = () => submitAuthorize('FINAL');
+  </script>
+</body>
+</html>
