@@ -163,7 +163,8 @@ def admin_users():
         perm_map[u["id"]] = [r[0] for r in cur.fetchall()]
     cur.close(); conn.close()
     all_perms = ["user_manage", "dept_manage", "indent_punch", "indent_authorize"]
-    return render_template("admin_users.html", users=users, perm_map=perm_map, all_perms=all_perms)
+    return render_template("admin_users.html", users=users, perm_map=perm_map,
+                           all_perms=all_perms, current_user_id=user["id"])
 
 @app.route("/admin/users/add", methods=["POST"])
 def add_user():
@@ -191,6 +192,72 @@ def add_user():
             flash(f"Error: {e}")
         finally:
             cur.close(); conn.close()
+    return redirect(url_for("admin_users"))
+
+@app.route("/admin/users/edit/<int:uid>", methods=["GET", "POST"])
+def edit_user(uid):
+    user = current_user()
+    if not user or "user_manage" not in user_perms(user["id"]):
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        full_name = request.form.get("full_name", "").strip()
+        role = request.form.get("role", "staff")
+        pwd = request.form.get("password", "").strip()
+        perms = request.form.getlist("perms")
+        try:
+            if pwd:
+                cur.execute("""UPDATE users SET full_name=%s, role=%s, password_hash=%s
+                               WHERE id=%s AND company_id=%s""",
+                            (full_name, role, generate_password_hash(pwd), uid, user["company_id"]))
+            else:
+                cur.execute("""UPDATE users SET full_name=%s, role=%s
+                               WHERE id=%s AND company_id=%s""",
+                            (full_name, role, uid, user["company_id"]))
+            cur.execute("DELETE FROM user_permissions WHERE user_id=%s", (uid,))
+            for p in perms:
+                cur.execute("INSERT INTO user_permissions (user_id, permission) VALUES (%s,%s)",
+                            (uid, p))
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            flash(f"Error: {e}")
+        finally:
+            cur.close(); conn.close()
+        return redirect(url_for("admin_users"))
+    # GET
+    cur.execute("SELECT id, user_id, full_name, role, is_active FROM users WHERE id=%s AND company_id=%s",
+                (uid, user["company_id"]))
+    row = cur.fetchone()
+    if not row:
+        cur.close(); conn.close()
+        return redirect(url_for("admin_users"))
+    edit_u = {"id": row[0], "user_id": row[1], "full_name": row[2], "role": row[3], "is_active": row[4]}
+    cur.execute("SELECT permission FROM user_permissions WHERE user_id=%s", (uid,))
+    edit_perms = [r[0] for r in cur.fetchall()]
+    cur.close(); conn.close()
+    all_perms = ["user_manage", "dept_manage", "indent_punch", "indent_authorize"]
+    return render_template("edit_user.html", edit_u=edit_u, edit_perms=edit_perms, all_perms=all_perms)
+
+@app.route("/admin/users/delete/<int:uid>", methods=["POST"])
+def delete_user(uid):
+    user = current_user()
+    if not user or "user_manage" not in user_perms(user["id"]):
+        return redirect(url_for("home"))
+    if uid == user["id"]:
+        flash("Aap khud ko delete nahi kar sakte")
+        return redirect(url_for("admin_users"))
+    conn = get_db(); cur = conn.cursor()
+    try:
+        cur.execute("DELETE FROM user_permissions WHERE user_id=%s", (uid,))
+        cur.execute("DELETE FROM users WHERE id=%s AND company_id=%s",
+                    (uid, user["company_id"]))
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error: {e}")
+    finally:
+        cur.close(); conn.close()
     return redirect(url_for("admin_users"))
 
 @app.route("/admin/users/toggle/<int:uid>", methods=["POST"])
