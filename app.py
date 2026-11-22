@@ -29,11 +29,6 @@ def user_perms(user_pk):
     cur.close(); conn.close()
     return perms
 
-def has_perm(user, perm):
-    if not user:
-        return False
-    return perm in user_perms(user["id"])
-
 # ---------------- AUTH ----------------
 
 @app.route("/")
@@ -81,7 +76,8 @@ def home():
     perms = user_perms(user["id"])
     return render_template("home.html", departments=departments,
                            user_name=user["full_name"] or user["user_id"],
-                           role=user["role"], perms=perms)
+                           role=user["role"], perms=perms,
+                           today=date.today().isoformat())
 
 @app.route("/api/indents")
 def api_indents():
@@ -124,7 +120,7 @@ def api_indents_all():
 @app.route("/admin/departments")
 def admin_departments():
     user = current_user()
-    if not user or ("dept_manage" not in user_perms(user["id"]) and user["role"] != "store" and user["role"] != "admin"):
+    if not user or (user["role"] not in ["admin", "store"] and "dept_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     conn = get_db(); cur = conn.cursor()
     cur.execute("SELECT id, name, is_active FROM departments WHERE company_id=%s ORDER BY id",
@@ -170,7 +166,6 @@ def toggle_department(did):
     conn.commit(); cur.close(); conn.close()
     return redirect(url_for("admin_departments"))
 
-# Department-wise item visibility manage karein
 @app.route("/admin/departments/items/<int:did>", methods=["GET", "POST"])
 def department_items(did):
     user = current_user()
@@ -431,32 +426,23 @@ def stock_count():
     conn.commit(); cur.close(); conn.close()
     return jsonify({"ok": True})
 
-@app.route("/store/issue", methods=["POST"])
-def stock_issue():
+@app.route("/store/stock/ledger")
+def stock_ledger():
     user = current_user()
     if not user or user["role"] not in ["admin", "store"]:
-        return jsonify({"error": "auth"}), 401
-    data = request.get_json()
+        return redirect(url_for("home"))
     conn = get_db(); cur = conn.cursor()
-    for it in data["items"]:
-        cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s",
-                    (user["company_id"], it["id"]))
-        row = cur.fetchone()
-        current_qty = float(row[0]) if row else 0
-        new_qty = current_qty - it["qty"]
-        if new_qty < 0:
-            cur.close(); conn.close()
-            return jsonify({"ok": False, "error": f"Stock kam hai: {it['name']}"}), 400
-        cur.execute("""INSERT INTO stock (company_id, item_id, qty)
-                       VALUES (%s, %s, %s)
-                       ON CONFLICT (company_id, item_id)
-                       DO UPDATE SET qty = %s, updated_at = NOW()""",
-                    (user["company_id"], it["id"], new_qty, new_qty))
-        cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, qty_change, remarks, created_by)
-                       VALUES (%s, %s, 'ISSUE', %s, %s, %s)""",
-                    (user["company_id"], it["id"], -it["qty"], it.get("remarks", ""), user["id"]))
-    conn.commit(); cur.close(); conn.close()
-    return jsonify({"ok": True})
+    cur.execute("""SELECT sl.id, i.name, sl.qty_change, sl.ref_type, sl.remarks,
+                          sl.created_at, COALESCE(u.full_name, u.user_id)
+                   FROM stock_ledger sl
+                   JOIN items i ON i.id = sl.item_id
+                   JOIN users u ON u.id = sl.created_by
+                   WHERE sl.company_id = %s
+                   ORDER BY sl.id DESC LIMIT 100""", (user["company_id"],))
+    entries = [{"id": r[0], "item": r[1], "change": float(r[2]), "ref": r[3],
+                "remarks": r[4], "date": str(r[5]), "by": r[6]} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("stock_ledger.html", entries=entries)
 
 @app.route("/store/grn")
 def store_grn():
@@ -522,6 +508,7 @@ def indent_new():
             cur.close(); conn.close()
             return redirect(url_for("home"))
         dept_name = drow[0]
+        # ITEMS YAHAN SE AAYENGE - department_items se
         cur.execute("""SELECT i.id, i.name, i.icon_url, i.unit
                        FROM items i
                        JOIN department_items di ON di.item_id = i.id
@@ -571,6 +558,7 @@ def indent_veg():
     indent_id = existing[0] if existing else None
     status = existing[1] if existing else None
 
+    # SIRF CATEGORY WALE ITEMS (Veg list)
     cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url
                    FROM items i
                    WHERE i.company_id=%s AND i.category IS NOT NULL AND i.is_active=TRUE
@@ -645,7 +633,7 @@ def indent_veg_update(iid):
     conn.commit(); cur.close(); conn.close()
     return jsonify({"ok": True})
 
-# ---------------- INDENT VIEW / AUTHORIZE ----------------
+# ---------------- INDENT VIEW / AUTHORIZE / ISSUE ----------------
 
 @app.route("/indent/<int:iid>")
 def indent_view(iid):
@@ -665,12 +653,13 @@ def indent_view(iid):
         return redirect(url_for("home"))
     indent = {"id": row[0], "indent_type": row[1], "indent_date": str(row[2]),
               "status": row[3], "dept_name": row[4], "created_by_name": row[5]}
-    cur.execute("""SELECT ii.id, it.name, ii.qty, ii.approved_qty, ii.remarks, it.unit
+    cur.execute("""SELECT ii.id, it.name, ii.qty, ii.approved_qty, ii.remarks, it.unit, ii.issued_qty
                    FROM indent_items ii JOIN items it ON it.id=ii.item_id
                    WHERE ii.indent_id=%s ORDER BY ii.id""", (iid,))
     items = [{"id": r[0], "name": r[1], "qty": float(r[2]),
               "approved_qty": float(r[3]) if r[3] is not None else None,
-              "remarks": r[4], "unit": r[5]} for r in cur.fetchall()]
+              "remarks": r[4], "unit": r[5],
+              "issued_qty": float(r[6]) if r[6] is not None else None} for r in cur.fetchall()]
     cur.close(); conn.close()
     perms = user_perms(user["id"])
     return render_template("indent_view.html", indent=indent, items=items,
@@ -689,5 +678,42 @@ def indent_authorize(iid):
     cur.execute("""UPDATE indents SET status=%s, authorized_by=%s, authorized_at=NOW()
                    WHERE id=%s AND company_id=%s""",
                 (data["next_status"], user["id"], iid, user["company_id"]))
+    conn.commit(); cur.close(); conn.close()
+    return jsonify({"ok": True})
+
+@app.route("/indent/<int:iid>/issue", methods=["POST"])
+def indent_issue(iid):
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return jsonify({"error": "auth"}), 401
+    data = request.get_json()
+    conn = get_db(); cur = conn.cursor()
+    # Check indent status
+    cur.execute("SELECT status FROM indents WHERE id=%s AND company_id=%s", (iid, user["company_id"]))
+    row = cur.fetchone()
+    if not row or row[0] not in ["AUTHORIZED", "PENDING"]:
+        cur.close(); conn.close()
+        return jsonify({"ok": False, "error": "Indent authorize nahi hai"}), 400
+    # Issue items: stock minus + ledger
+    for it in data["items"]:
+        qty = it["qty"]
+        cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s",
+                    (user["company_id"], it["item_id"]))
+        srow = cur.fetchone()
+        current = float(srow[0]) if srow else 0
+        new_qty = current - qty
+        if new_qty < 0:
+            cur.close(); conn.close()
+            return jsonify({"ok": False, "error": f"Stock kam hai: {it['name']}"}), 400
+        cur.execute("""INSERT INTO stock (company_id, item_id, qty)
+                       VALUES (%s, %s, %s)
+                       ON CONFLICT (company_id, item_id)
+                       DO UPDATE SET qty = %s, updated_at = NOW()""",
+                    (user["company_id"], it["item_id"], new_qty, new_qty))
+        cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, ref_id, qty_change, remarks, created_by)
+                       VALUES (%s, %s, 'ISSUE', %s, %s, %s, %s)""",
+                    (user["company_id"], it["item_id"], iid, -qty, f"Indent #{iid} issued", user["id"]))
+        cur.execute("UPDATE indent_items SET issued_qty=%s WHERE id=%s", (qty, it["id"]))
+    cur.execute("UPDATE indents SET status='ISSUED' WHERE id=%s", (iid,))
     conn.commit(); cur.close(); conn.close()
     return jsonify({"ok": True})
