@@ -8,34 +8,26 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="profile">
-      👤 {{ user_name }} <small>{{ role }}</small>
-    </div>
+    <div class="profile">👤 {{ user_name }} <small>{{ role }}</small></div>
     <div class="actions">
       {% if 'user_manage' in perms %}<a href="/admin/users">Users</a>{% endif %}
       {% if 'item_manage' in perms or role in ['admin','store'] %}<a href="/admin/items">Items</a>{% endif %}
       {% if 'dept_manage' in perms or role in ['admin','store'] %}<a href="/admin/departments">Departments</a>{% endif %}
       {% if role in ['admin','store'] %}<a href="/store/stock">Stock</a>{% endif %}
       {% if role in ['admin','store'] %}<a href="/store/grn">GRN</a>{% endif %}
+      {% if role in ['admin','store'] %}<a href="/store/stock/ledger">Ledger</a>{% endif %}
       <a href="/logout">Logout</a>
     </div>
   </header>
 
-  <!-- Date selector -->
   <div style="margin:1.2rem; display:flex; gap:1rem; align-items:center; flex-wrap:wrap;">
     <label style="font-weight:600; font-size:.9rem;">📅 Date:</label>
-    <input type="date" id="datePicker" value="{{ today if today else '' }}" 
-           style="padding:.6rem 1rem; border:1.5px solid #e5e7eb; border-radius:10px; font-family:inherit;">
-    <button id="viewAllBtn" style="padding:.6rem 1.2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:10px; font-weight:700; cursor:pointer;">
-      📊 View All (Total)
-    </button>
+    <input type="date" id="datePicker" value="{{ today }}" style="padding:.6rem 1rem; border:1.5px solid #e5e7eb; border-radius:10px; font-family:inherit;">
+    <button id="viewAllBtn" style="padding:.6rem 1.2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:10px; font-weight:700; cursor:pointer;">📊 View All (Total)</button>
   </div>
 
-  <!-- Department dropdown -->
   <div class="dept-dropdown" id="deptDropdown">
-    <div class="selected">
-      <span id="selectedDeptName">Department चुनें</span>
-    </div>
+    <div class="selected"><span id="selectedDeptName">Department चुनें</span></div>
     <span class="arrow">▼</span>
     <div class="dept-menu" id="deptMenu">
       {% for d in departments %}
@@ -50,93 +42,67 @@
   </div>
 
   <main class="dept-content" id="deptContent"></main>
-
   <button class="fab" id="newIndentBtn">+</button>
 
   <script>
-    const DEPTS = {{ departments|tojson }};
     let currentDept = null;
     let currentType = 'STORE';
-    let selectedDate = new Date().toISOString().slice(0,10);
+    let selectedDate = "{{ today }}";
 
-    document.getElementById('datePicker').value = selectedDate;
     document.getElementById('datePicker').addEventListener('change', (e) => {
       selectedDate = e.target.value;
       loadIndents();
     });
 
-    // View All - total by item across departments
     document.getElementById('viewAllBtn').addEventListener('click', () => {
       fetch(`/api/indents/all?date=${selectedDate}`)
         .then(r => r.json())
         .then(data => {
           let html = `<h3>Total Items (All Departments) — ${selectedDate}</h3>`;
-          if (!data.items.length) {
-            html += `<p class="empty">No items found.</p>`;
-          } else {
+          if (!data.items.length) html += `<p class="empty">No items found.</p>`;
+          else {
             html += `<table class="indent-table"><thead><tr><th>Item</th><th>Total Qty</th><th>Unit</th></tr></thead><tbody>`;
-            data.items.forEach(it => {
-              html += `<tr><td>${it.name}</td><td><b>${it.total_qty}</b></td><td>${it.unit}</td></tr>`;
-            });
+            data.items.forEach(it => { html += `<tr><td>${it.name}</td><td><b>${it.total_qty}</b></td><td>${it.unit}</td></tr>`; });
             html += `</tbody></table>`;
           }
           document.getElementById('deptContent').innerHTML = html;
         });
     });
 
-    // Department dropdown
     const dd = document.getElementById('deptDropdown');
     const menu = document.getElementById('deptMenu');
-    dd.addEventListener('click', (e) => {
-      if (e.target.closest('.dept-menu')) return;
-      dd.classList.toggle('open');
-    });
+    dd.addEventListener('click', (e) => { if (!e.target.closest('.dept-menu')) dd.classList.toggle('open'); });
     menu.querySelectorAll('button').forEach(btn => {
       btn.addEventListener('click', () => {
         currentDept = btn.dataset.dept;
         document.getElementById('selectedDeptName').textContent = btn.dataset.name;
         menu.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        dd.classList.remove('open');
-        loadIndents();
+        btn.classList.add('active'); dd.classList.remove('open'); loadIndents();
       });
     });
-    document.addEventListener('click', (e) => {
-      if (!dd.contains(e.target)) dd.classList.remove('open');
-    });
+    document.addEventListener('click', (e) => { if (!dd.contains(e.target)) dd.classList.remove('open'); });
 
-    // Type tabs
     document.querySelectorAll('#typeTabs .cat-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('#typeTabs .cat-tab').forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        currentType = tab.dataset.type;
-        loadIndents();
+        tab.classList.add('active'); currentType = tab.dataset.type; loadIndents();
       });
     });
 
     function loadIndents() {
       if (!currentDept) return;
       fetch(`/api/indents?dept=${currentDept}&date=${selectedDate}&type=${currentType}`)
-        .then(r => r.json())
-        .then(data => renderIndents(data.indents || []));
+        .then(r => r.json()).then(data => renderIndents(data.indents || []));
     }
 
     function renderIndents(rows) {
       const el = document.getElementById('deptContent');
       let html = `<h3>Date: ${selectedDate} — ${currentType} Indent</h3>`;
-      if (!rows.length) {
-        html += `<p class="empty">No ${currentType} indent for this date.</p>`;
-      } else {
+      if (!rows.length) html += `<p class="empty">No ${currentType} indent for this date.</p>`;
+      else {
         html += `<ul class="indent-list">`;
         rows.forEach(r => {
-          html += `<li onclick="location.href='/indent/${r.id}'">
-            <div>
-              <b>${r.indent_type}</b>
-              <small>by ${r.created_by_name}</small>
-            </div>
-            <span class="status ${r.status.toLowerCase()}">${r.status}</span>
-          </li>`;
+          html += `<li onclick="location.href='/indent/${r.id}'"><div><b>${r.indent_type}</b><small>by ${r.created_by_name}</small></div><span class="status ${r.status.toLowerCase()}">${r.status}</span></li>`;
         });
         html += `</ul>`;
       }
@@ -145,11 +111,7 @@
 
     document.getElementById('newIndentBtn').addEventListener('click', () => {
       if (!currentDept) return alert('Pehle department select karein');
-      if (currentType === 'VEG') {
-        location.href = `/indent/veg?dept=${currentDept}`;
-      } else {
-        location.href = `/indent/new?dept=${currentDept}&type=STORE`;
-      }
+      location.href = currentType === 'VEG' ? `/indent/veg?dept=${currentDept}` : `/indent/new?dept=${currentDept}&type=STORE`;
     });
   </script>
 </body>
