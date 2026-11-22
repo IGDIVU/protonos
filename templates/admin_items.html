@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Items - Admin</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/home">← Back</a>
+    <b>Item Master</b>
+  </header>
+
+  <form method="POST" action="/admin/items/add" class="add-form">
+    <input type="text" name="name" placeholder="Item Name" required>
+    <input type="text" name="category" placeholder="Category (Veg/Fruit etc, khali chhod sakte hain)">
+    <input type="text" name="unit" placeholder="Unit (KG/PCS/GONI)" value="KG">
+    <button type="submit">Add Item</button>
+  </form>
+
+  <table class="indent-table">
+    <thead>
+      <tr><th>Icon</th><th>Name</th><th>Category</th><th>Unit</th><th>Actions</th><th>Icon URL</th></tr>
+    </thead>
+    <tbody>
+      {% for it in items %}
+      <tr>
+        <td>
+          {% if it.icon_url %}
+            <img src="{{ it.icon_url }}" style="width:38px;height:38px;border-radius:8px;object-fit:cover">
+          {% else %}
+            <span class="item-icon">{{ it.name[0]|upper }}</span>
+          {% endif %}
+        </td>
+        <td>
+          <form method="POST" action="/admin/items/edit/{{ it.id }}" style="display:flex;gap:.3rem;align-items:center;">
+            <input type="text" name="name" value="{{ it.name }}" style="width:120px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+        </td>
+        <td>
+            <input type="text" name="category" value="{{ it.category or '' }}" style="width:100px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+        </td>
+        <td>
+            <input type="text" name="unit" value="{{ it.unit }}" style="width:60px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+        </td>
+        <td>
+            <button type="submit" class="btn-sm">Save</button>
+          </form>
+          {% if it.is_active %}
+          <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline" onsubmit="return confirm('Deactivate?');">
+            <button type="submit" class="btn-sm btn-danger">Delete</button>
+          </form>
+          {% endif %}
+        </td>
+        <td>
+          <form method="POST" action="/admin/items/icon/{{ it.id }}" style="display:flex;gap:.3rem;">
+            <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..." style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
+            <button type="submit" class="btn-sm">Set</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
