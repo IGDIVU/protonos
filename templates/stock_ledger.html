@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stock Ledger</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar"><a href="/home">← Back</a><b>📒 Stock Ledger</b></header>
+  <table class="indent-table">
+    <thead><tr><th>ID</th><th>Item</th><th>Change</th><th>Type</th><th>Remarks</th><th>Date</th><th>By</th></tr></thead>
+    <tbody>
+      {% for e in entries %}
+      <tr>
+        <td>{{ e.id }}</td><td>{{ e.item }}</td>
+        <td style="color:{{ 'green' if e.change > 0 else 'red' }}; font-weight:700;">{{ '%+.2f'|format(e.change) }}</td>
+        <td>{{ e.ref }}</td><td>{{ e.remarks or '-' }}</td><td>{{ e.date[:16] }}</td><td>{{ e.by }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
