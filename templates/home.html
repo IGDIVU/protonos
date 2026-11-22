@@ -26,6 +26,8 @@
     <button id="viewAllBtn" style="padding:.6rem 1.2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:10px; font-weight:700; cursor:pointer;">📊 View All (Total)</button>
   </div>
 
+  <!-- Department dropdown: sirf admin/kitchen ke liye, store ke liye nahi -->
+  {% if role not in ['store'] %}
   <div class="dept-dropdown" id="deptDropdown">
     <div class="selected"><span id="selectedDeptName">Department चुनें</span></div>
     <span class="arrow">▼</span>
@@ -35,6 +37,7 @@
       {% endfor %}
     </div>
   </div>
+  {% endif %}
 
   <div class="cat-tabs" id="typeTabs">
     <button class="cat-tab active" data-type="STORE">🛒 Store Indent</button>
@@ -48,6 +51,7 @@
     let currentDept = null;
     let currentType = 'STORE';
     let selectedDate = "{{ today }}";
+    const ROLE = "{{ role }}";
 
     document.getElementById('datePicker').addEventListener('change', (e) => {
       selectedDate = e.target.value;
@@ -55,10 +59,10 @@
     });
 
     document.getElementById('viewAllBtn').addEventListener('click', () => {
-      fetch(`/api/indents/all?date=${selectedDate}`)
+      fetch(`/api/indents/all?date=${selectedDate}&type=${currentType}`)
         .then(r => r.json())
         .then(data => {
-          let html = `<h3>Total Items (All Departments) — ${selectedDate}</h3>`;
+          let html = `<h3>Total Items (All Departments) — ${selectedDate} — ${currentType}</h3>`;
           if (!data.items.length) html += `<p class="empty">No items found.</p>`;
           else {
             html += `<table class="indent-table"><thead><tr><th>Item</th><th>Total Qty</th><th>Unit</th></tr></thead><tbody>`;
@@ -71,16 +75,18 @@
 
     const dd = document.getElementById('deptDropdown');
     const menu = document.getElementById('deptMenu');
-    dd.addEventListener('click', (e) => { if (!e.target.closest('.dept-menu')) dd.classList.toggle('open'); });
-    menu.querySelectorAll('button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        currentDept = btn.dataset.dept;
-        document.getElementById('selectedDeptName').textContent = btn.dataset.name;
-        menu.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active'); dd.classList.remove('open'); loadIndents();
+    if (dd) {
+      dd.addEventListener('click', (e) => { if (!e.target.closest('.dept-menu')) dd.classList.toggle('open'); });
+      menu.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentDept = btn.dataset.dept;
+          document.getElementById('selectedDeptName').textContent = btn.dataset.name;
+          menu.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active'); dd.classList.remove('open'); loadIndents();
+        });
       });
-    });
-    document.addEventListener('click', (e) => { if (!dd.contains(e.target)) dd.classList.remove('open'); });
+      document.addEventListener('click', (e) => { if (!dd.contains(e.target)) dd.classList.remove('open'); });
+    }
 
     document.querySelectorAll('#typeTabs .cat-tab').forEach(tab => {
       tab.addEventListener('click', () => {
@@ -90,9 +96,9 @@
     });
 
     function loadIndents() {
-      if (!currentDept) return;
-      fetch(`/api/indents?dept=${currentDept}&date=${selectedDate}&type=${currentType}`)
-        .then(r => r.json()).then(data => renderIndents(data.indents || []));
+      let url = `/api/indents?date=${selectedDate}&type=${currentType}`;
+      if (currentDept) url += `&dept=${currentDept}`;
+      fetch(url).then(r => r.json()).then(data => renderIndents(data.indents || []));
     }
 
     function renderIndents(rows) {
@@ -110,8 +116,14 @@
     }
 
     document.getElementById('newIndentBtn').addEventListener('click', () => {
-      if (!currentDept) return alert('Pehle department select karein');
-      location.href = currentType === 'VEG' ? `/indent/veg?dept=${currentDept}` : `/indent/new?dept=${currentDept}&type=STORE`;
+      if (ROLE !== 'store' && !currentDept) return alert('Pehle department select karein');
+      if (currentType === 'VEG') {
+        if (ROLE === 'store') return alert('Store se veg indent nahi banta, kitchen se banta hai');
+        location.href = `/indent/veg?dept=${currentDept}`;
+      } else {
+        const deptParam = currentDept || (ROLE === 'store' ? 1 : '');
+        location.href = `/indent/new?dept=${deptParam}&type=STORE`;
+      }
     });
   </script>
 </body>
