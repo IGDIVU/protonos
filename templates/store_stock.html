@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stock - Store</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/home">← Back</a>
+    <b>📦 Stock Management</b>
+  </header>
+
+  <div style="margin:1.2rem; display:flex; gap:1rem;">
+    <button id="countModeBtn" class="btn-sm" style="padding:.7rem 1.2rem;">📋 Physical Count</button>
+    <button id="issueModeBtn" class="btn-sm" style="padding:.7rem 1.2rem; background:#f59e0b;">📤 Issue to Kitchen</button>
+  </div>
+
+  <table class="indent-table">
+    <thead>
+      <tr><th>Item</th><th>Unit</th><th>Current Stock</th><th>Enter Qty</th></tr>
+    </thead>
+    <tbody>
+      {% for it in items %}
+      <tr data-item="{{ it.id }}" data-name="{{ it.name }}">
+        <td>{{ it.name }}</td>
+        <td>{{ it.unit }}</td>
+        <td class="current-qty">{{ it.qty }}</td>
+        <td><input type="number" class="qty-input" value="0" min="0" step="0.5" style="width:90px;padding:.4rem;border:1px solid #ddd;border-radius:8px;"></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div style="margin:1.2rem; text-align:center;">
+    <button id="submitBtn" style="padding:.9rem 2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer;">
+      Submit
+    </button>
+  </div>
+
+  <script>
+    let mode = 'count';
+
+    document.getElementById('countModeBtn').onclick = () => {
+      mode = 'count';
+      document.getElementById('countModeBtn').style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)';
+      document.getElementById('issueModeBtn').style.background = '#f59e0b';
+    };
+    document.getElementById('issueModeBtn').onclick = () => {
+      mode = 'issue';
+      document.getElementById('issueModeBtn').style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)';
+      document.getElementById('countModeBtn').style.background = '#e5e7eb';
+    };
+
+    document.getElementById('submitBtn').onclick = () => {
+      const items = [];
+      document.querySelectorAll('tr[data-item]').forEach(tr => {
+        const qty = parseFloat(tr.querySelector('.qty-input').value);
+        if (qty > 0) {
+          items.push({
+            id: tr.dataset.item,
+            name: tr.dataset.name,
+            qty: qty
+          });
+        }
+      });
+      if (!items.length) return alert('Koi qty daalein');
+      const url = mode === 'count' ? '/store/stock/count' : '/store/issue';
+      fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({items})
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res.ok) { alert('Success!'); location.reload(); }
+        else alert(res.error || 'Error');
+      });
+    };
+  </script>
+</body>
+</html>
