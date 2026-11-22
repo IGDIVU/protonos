@@ -7,11 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar">
-    <a href="/home">← Back</a>
-    <b>Indent #{{ indent.id }}</b>
-  </header>
-
+  <header class="topbar"><a href="/home">← Back</a><b>Indent #{{ indent.id }}</b></header>
   <div class="indent-header">
     <p><b>Department:</b> {{ indent.dept_name }}</p>
     <p><b>Type:</b> {{ indent.indent_type }}</p>
@@ -21,27 +17,17 @@
   </div>
 
   <table class="indent-table">
-    <thead>
-      <tr>
-        <th>Item</th>
-        <th>Qty</th>
-        <th>Approved Qty</th>
-        <th>Remarks</th>
-      </tr>
-    </thead>
+    <thead><tr><th>Item</th><th>Qty</th><th>Approved</th><th>Issued</th><th>Remarks</th></tr></thead>
     <tbody>
       {% for it in items %}
       <tr>
-        <td>{{ it.name }}</td>
-        <td>{{ it.qty }}</td>
+        <td>{{ it.name }}</td><td>{{ it.qty }} {{ it.unit }}</td>
         <td>
-          {% if indent.status == 'PENDING' %}
-            <input type="number" class="approved-qty" data-item="{{ it.id }}"
-                   value="{{ it.approved_qty if it.approved_qty is not none else it.qty }}" step="0.5">
-          {% else %}
-            {{ it.approved_qty if it.approved_qty is not none else it.qty }}
-          {% endif %}
+          {% if indent.status == 'PENDING' and 'indent_authorize' in perms %}
+            <input type="number" class="approved-qty" data-item="{{ it.id }}" value="{{ it.approved_qty if it.approved_qty is not none else it.qty }}" step="0.5">
+          {% else %}{{ it.approved_qty if it.approved_qty is not none else it.qty }}{% endif %}
         </td>
+        <td>{{ it.issued_qty if it.issued_qty is not none else '-' }}</td>
         <td>{{ it.remarks or '' }}</td>
       </tr>
       {% endfor %}
@@ -55,41 +41,39 @@
     {% if indent.status == 'AUTHORIZED' and 'indent_authorize' in perms %}
       <button id="finalBtn" data-next="FINAL">Final Approve</button>
     {% endif %}
-    {% if indent.status == 'FINAL' %}
-      <p class="final-msg">✅ Final — locked</p>
+    {% if indent.status in ['AUTHORIZED', 'PENDING'] and role in ['admin','store'] %}
+      <button id="issueBtn" style="background:#f59e0b;">📤 Issue Stock</button>
     {% endif %}
+    {% if indent.status == 'ISSUED' %}<p class="final-msg">✅ Issued — Stock updated</p>{% endif %}
+    {% if indent.status == 'FINAL' %}<p class="final-msg">✅ Final — locked</p>{% endif %}
   </div>
 
   <script>
     const INDENT_ID = {{ indent.id }};
-
     function submitAuthorize(nextStatus) {
       const items = [];
-      document.querySelectorAll('.approved-qty').forEach(inp => {
-        items.push({ id: inp.dataset.item, approved_qty: parseFloat(inp.value) });
-      });
-      if (!items.length) {
-        document.querySelectorAll('.indent-table tbody tr').forEach(tr => {
-          const cells = tr.querySelectorAll('td');
-          items.push({ id: null, approved_qty: null });
-        });
-      }
-      fetch(`/indent/${INDENT_ID}/authorize`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: items, next_status: nextStatus })
-      })
-      .then(r => r.json())
-      .then(res => {
-        if (res.ok) location.reload();
-        else alert(res.error || 'Error');
-      });
+      document.querySelectorAll('.approved-qty').forEach(inp => items.push({ id: inp.dataset.item, approved_qty: parseFloat(inp.value) }));
+      fetch(`/indent/${INDENT_ID}/authorize`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ items, next_status: nextStatus }) })
+        .then(r => r.json()).then(res => { if (res.ok) location.reload(); else alert(res.error || 'Error'); });
     }
+    if (document.getElementById('authorizeBtn')) document.getElementById('authorizeBtn').onclick = () => submitAuthorize('AUTHORIZED');
+    if (document.getElementById('finalBtn')) document.getElementById('finalBtn').onclick = () => submitAuthorize('FINAL');
 
-    const authBtn = document.getElementById('authorizeBtn');
-    if (authBtn) authBtn.onclick = () => submitAuthorize('AUTHORIZED');
-    const finalBtn = document.getElementById('finalBtn');
-    if (finalBtn) finalBtn.onclick = () => submitAuthorize('FINAL');
+    if (document.getElementById('issueBtn')) {
+      document.getElementById('issueBtn').onclick = () => {
+        const items = [];
+        document.querySelectorAll('tr').forEach(tr => {
+          const name = tr.children[0]?.innerText;
+          const qty = parseFloat(tr.children[1]?.innerText);
+          const itemId = tr.querySelector('.approved-qty')?.dataset.item;
+          if (name && qty > 0) items.push({ item_id: itemId, name, qty });
+        });
+        // Fallback: agar approved-qty inputs nahi hain (FINAL status), toh manually items collect karein
+        if (!items.length) return alert('Koi items nahi mile');
+        fetch(`/indent/${INDENT_ID}/issue`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ items }) })
+          .then(r => r.json()).then(res => { if (res.ok) { alert('Stock issued!'); location.reload(); } else alert(res.error || 'Error'); });
+      };
+    }
   </script>
 </body>
 </html>
