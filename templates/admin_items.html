@@ -3,78 +3,105 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Items - Admin</title>
+  <title>Item Master</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar">
-    <a href="/home">← Back</a>
-    <b>Item Master</b>
-  </header>
+  <header class="topbar"><a href="/home">← Back</a><b>Item Master</b></header>
 
-  <form method="POST" action="/admin/items/add" class="add-form">
-    <input type="text" name="name" placeholder="Item Name" required>
-    <input type="text" name="category" placeholder="Category (Veg/Fruit/Store ke liye khali)">
-    <input type="text" name="unit" placeholder="Unit (KG/PCS/GONI)" value="KG">
-    <button type="submit">Add Item</button>
-  </form>
+  <div class="cat-tabs" id="itemTabs" style="margin-top:1.2rem;">
+    <button class="cat-tab active" data-tab="veg">🥬 Veg Items</button>
+    <button class="cat-tab" data-tab="store">📦 Store Items</button>
+  </div>
 
-  <h3 style="margin:1.2rem;">🥬 Veg Items (Category wale)</h3>
-  <table class="indent-table">
-    <thead><tr><th>Name</th><th>Category</th><th>Unit</th><th>Actions</th><th>Icon URL</th></tr></thead>
-    <tbody>
-      {% for it in items %}
-      {% if it.category %}
-      <tr>
-        <td>
-          <form method="POST" action="/admin/items/edit/{{ it.id }}" style="display:flex;gap:.3rem;align-items:center;">
-            <input type="text" name="name" value="{{ it.name }}" style="width:120px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-        </td>
-        <td><input type="text" name="category" value="{{ it.category }}" style="width:100px;padding:.35rem;border:1px solid #ddd;border-radius:6px;"></td>
-        <td><input type="text" name="unit" value="{{ it.unit }}" style="width:60px;padding:.35rem;border:1px solid #ddd;border-radius:6px;"></td>
-        <td>
-          <button type="submit" class="btn-sm">Save</button></form>
-          <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline" onsubmit="return confirm('Deactivate?');"><button type="submit" class="btn-sm btn-danger">Delete</button></form>
-        </td>
-        <td>
-          <form method="POST" action="/admin/items/icon/{{ it.id }}" style="display:flex;gap:.3rem;">
-            <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..." style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
-            <button type="submit" class="btn-sm">Set</button>
-          </form>
-        </td>
-      </tr>
-      {% endif %}
-      {% endfor %}
-    </tbody>
-  </table>
+  <!-- VEG ITEMS TAB -->
+  <div id="vegSection">
+    <form method="POST" action="/admin/items/add" class="add-form">
+      <input type="text" name="name" placeholder="Veg Item Name" required>
+      <input type="text" name="category" placeholder="Category (Sabzi/Fruit/Dairy...)" required>
+      <input type="text" name="unit" placeholder="Unit (KG/PCS/GONI)" value="KG">
+      <button type="submit">Add Veg Item</button>
+    </form>
 
-  <h3 style="margin:1.2rem;">📦 Store Items (Category khali)</h3>
-  <table class="indent-table">
-    <thead><tr><th>Name</th><th>Unit</th><th>Actions</th><th>Icon URL</th></tr></thead>
-    <tbody>
-      {% for it in items %}
-      {% if not it.category %}
-      <tr>
-        <td>
-          <form method="POST" action="/admin/items/edit/{{ it.id }}" style="display:flex;gap:.3rem;align-items:center;">
-            <input type="text" name="name" value="{{ it.name }}" style="width:120px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-        </td>
-        <td><input type="text" name="unit" value="{{ it.unit }}" style="width:60px;padding:.35rem;border:1px solid #ddd;border-radius:6px;"></td>
-        <td>
-          <input type="hidden" name="category" value="">
-          <button type="submit" class="btn-sm">Save</button></form>
-          <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline" onsubmit="return confirm('Deactivate?');"><button type="submit" class="btn-sm btn-danger">Delete</button></form>
-        </td>
-        <td>
-          <form method="POST" action="/admin/items/icon/{{ it.id }}" style="display:flex;gap:.3rem;">
-            <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..." style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
-            <button type="submit" class="btn-sm">Set</button>
-          </form>
-        </td>
-      </tr>
-      {% endif %}
-      {% endfor %}
-    </tbody>
-  </table>
+    <table class="indent-table">
+      <thead><tr><th>Name</th><th>Category</th><th>Unit</th><th>Actions</th><th>Icon URL</th></tr></thead>
+      <tbody>
+        {% for it in items %}{% if it.category %}
+        <tr>
+          <td>
+            <form method="POST" action="/admin/items/edit/{{ it.id }}" style="display:flex;gap:.3rem;align-items:center;">
+              <input type="text" name="name" value="{{ it.name }}" style="width:120px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+          </td>
+          <td><input type="text" name="category" value="{{ it.category }}" style="width:100px;padding:.35rem;border:1px solid #ddd;border-radius:6px;"></td>
+          <td><input type="text" name="unit" value="{{ it.unit }}" style="width:60px;padding:.35rem;border:1px solid #ddd;border-radius:6px;"></td>
+          <td>
+            <button type="submit" class="btn-sm">Save</button></form>
+            <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline" onsubmit="return confirm('Deactivate?');"><button type="submit" class="btn-sm btn-danger">Delete</button></form>
+          </td>
+          <td>
+            <form method="POST" action="/admin/items/icon/{{ it.id }}" style="display:flex;gap:.3rem;">
+              <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..." style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
+              <button type="submit" class="btn-sm">Set</button>
+            </form>
+          </td>
+        </tr>
+        {% endif %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- STORE ITEMS TAB -->
+  <div id="storeSection" style="display:none;">
+    <form method="POST" action="/admin/items/add" class="add-form">
+      <input type="text" name="name" placeholder="Store Item Name" required>
+      <input type="hidden" name="category" value="">
+      <input type="text" name="unit" placeholder="Unit (KG/PCS/GONI)" value="KG">
+      <button type="submit">Add Store Item</button>
+    </form>
+
+    <table class="indent-table">
+      <thead><tr><th>Name</th><th>Unit</th><th>Actions</th><th>Icon URL</th></tr></thead>
+      <tbody>
+        {% for it in items %}{% if not it.category %}
+        <tr>
+          <td>
+            <form method="POST" action="/admin/items/edit/{{ it.id }}" style="display:flex;gap:.3rem;align-items:center;">
+              <input type="text" name="name" value="{{ it.name }}" style="width:120px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+          </td>
+          <td>
+            <input type="text" name="unit" value="{{ it.unit }}" style="width:60px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+            <input type="hidden" name="category" value="">
+          </td>
+          <td>
+            <button type="submit" class="btn-sm">Save</button></form>
+            <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline" onsubmit="return confirm('Deactivate?');"><button type="submit" class="btn-sm btn-danger">Delete</button></form>
+          </td>
+          <td>
+            <form method="POST" action="/admin/items/icon/{{ it.id }}" style="display:flex;gap:.3rem;">
+              <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..." style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
+              <button type="submit" class="btn-sm">Set</button>
+            </form>
+          </td>
+        </tr>
+        {% endif %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    document.querySelectorAll('#itemTabs .cat-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('#itemTabs .cat-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        if (tab.dataset.tab === 'veg') {
+          document.getElementById('vegSection').style.display = 'block';
+          document.getElementById('storeSection').style.display = 'none';
+        } else {
+          document.getElementById('vegSection').style.display = 'none';
+          document.getElementById('storeSection').style.display = 'block';
+        }
+      });
+    });
+  </script>
 </body>
 </html>
