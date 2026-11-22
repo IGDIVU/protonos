@@ -7,10 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar">
-    <a href="/home">← Back</a>
-    <b>🥬 Veg Indent — {{ dept_name }}</b>
-  </header>
+  <header class="topbar"><a href="/home">← Back</a><b>🥬 Veg Indent — {{ dept_name }}</b></header>
 
   <div class="indent-header" style="margin:1.2rem">
     <p><b>Date:</b> {{ today }}</p>
@@ -34,7 +31,6 @@
     <div class="veg-cat {% if loop.first %}open{% endif %}" data-cat="{{ cat }}">
       <div class="veg-cat-header">
         <span class="cat-name">{{ cat }} <span class="count">{{ items|length }}</span></span>
-        <button class="copy-btn" onclick="event.stopPropagation(); copyCategory('{{ cat }}', this)">📋 Copy</button>
         <span class="toggle-icon">▼</span>
       </div>
       <div class="veg-cat-body">
@@ -69,8 +65,6 @@
     </div>
   </div>
 
-  <div class="toast" id="toast">Copied!</div>
-
   <script>
     const DEPT = "{{ dept_id }}";
     const INDENT_ID = "{{ indent_id or '' }}";
@@ -95,23 +89,6 @@
       row.querySelector('.plus').onclick = () => { if (!qty.disabled) qty.value = (parseFloat(qty.value || 0) + 0.5).toFixed(1); };
       row.querySelector('.minus').onclick = () => { if (!qty.disabled) qty.value = Math.max(0, parseFloat(qty.value || 0) - 0.5).toFixed(1); };
     });
-
-    function copyCategory(cat, btn) {
-      const lines = [];
-      document.querySelectorAll(`.item-row[data-cat="${cat}"]`).forEach(row => {
-        lines.push(`${row.querySelector('.item-name').innerText}\t:\t${row.querySelector('.qty').value || '0'}\t${row.dataset.unit}`);
-      });
-      navigator.clipboard.writeText(lines.join('\n')).then(() => {
-        showToast(`${cat} copied! (${lines.length} items)`);
-        if (btn) { btn.classList.add('copied'); setTimeout(() => btn.classList.remove('copied'), 1500); }
-      });
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg; t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 2000);
-    }
 
     function collectSelected() {
       const sel = [];
