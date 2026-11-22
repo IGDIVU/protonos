@@ -29,6 +29,11 @@ def user_perms(user_pk):
     cur.close(); conn.close()
     return perms
 
+def has_perm(user, perm):
+    if not user:
+        return False
+    return perm in user_perms(user["id"])
+
 # ---------------- AUTH ----------------
 
 @app.route("/")
@@ -96,12 +101,30 @@ def api_indents():
     cur.close(); conn.close()
     return jsonify({"indents": rows})
 
-# ---------------- DEPARTMENTS ADMIN ----------------
+@app.route("/api/indents/all")
+def api_indents_all():
+    user = current_user()
+    if not user:
+        return jsonify({"items": []}), 401
+    date_q = request.args.get("date")
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT it.name, SUM(ii.qty) as total_qty, it.unit
+                   FROM indent_items ii
+                   JOIN indents i ON i.id = ii.indent_id
+                   JOIN items it ON it.id = ii.item_id
+                   WHERE i.company_id=%s AND i.indent_date=%s AND i.status != 'FINAL'
+                   GROUP BY it.id, it.name, it.unit
+                   ORDER BY it.name""", (user["company_id"], date_q))
+    rows = [{"name": r[0], "total_qty": float(r[1]), "unit": r[2]} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return jsonify({"items": rows})
+
+# ---------------- DEPARTMENTS ADMIN (Admin + Store only) ----------------
 
 @app.route("/admin/departments")
 def admin_departments():
     user = current_user()
-    if not user or "dept_manage" not in user_perms(user["id"]):
+    if not user or ("dept_manage" not in user_perms(user["id"]) and user["role"] != "store" and user["role"] != "admin"):
         return redirect(url_for("home"))
     conn = get_db(); cur = conn.cursor()
     cur.execute("SELECT id, name, is_active FROM departments WHERE company_id=%s ORDER BY id",
@@ -113,7 +136,7 @@ def admin_departments():
 @app.route("/admin/departments/add", methods=["POST"])
 def add_department():
     user = current_user()
-    if not user or "dept_manage" not in user_perms(user["id"]):
+    if not user or (user["role"] not in ["admin", "store"] and "dept_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     name = request.form.get("name", "").strip()
     if name:
@@ -126,7 +149,7 @@ def add_department():
 @app.route("/admin/departments/rename/<int:did>", methods=["POST"])
 def rename_department(did):
     user = current_user()
-    if not user or "dept_manage" not in user_perms(user["id"]):
+    if not user or (user["role"] not in ["admin", "store"] and "dept_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     name = request.form.get("name", "").strip()
     if name:
@@ -139,13 +162,44 @@ def rename_department(did):
 @app.route("/admin/departments/toggle/<int:did>", methods=["POST"])
 def toggle_department(did):
     user = current_user()
-    if not user or "dept_manage" not in user_perms(user["id"]):
+    if not user or (user["role"] not in ["admin", "store"] and "dept_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     conn = get_db(); cur = conn.cursor()
     cur.execute("UPDATE departments SET is_active = NOT is_active WHERE id=%s AND company_id=%s",
                 (did, user["company_id"]))
     conn.commit(); cur.close(); conn.close()
     return redirect(url_for("admin_departments"))
+
+# Department-wise item visibility manage karein
+@app.route("/admin/departments/items/<int:did>", methods=["GET", "POST"])
+def department_items(did):
+    user = current_user()
+    if not user or (user["role"] not in ["admin", "store"] and "dept_manage" not in user_perms(user["id"])):
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        item_ids = request.form.getlist("item_ids")
+        cur.execute("DELETE FROM department_items WHERE department_id=%s", (did,))
+        for iid in item_ids:
+            cur.execute("INSERT INTO department_items (department_id, item_id) VALUES (%s,%s)",
+                        (did, iid))
+        conn.commit()
+        flash("Department items updated")
+        return redirect(url_for("admin_departments"))
+    cur.execute("SELECT name FROM departments WHERE id=%s AND company_id=%s", (did, user["company_id"]))
+    drow = cur.fetchone()
+    if not drow:
+        cur.close(); conn.close()
+        return redirect(url_for("admin_departments"))
+    dept_name = drow[0]
+    cur.execute("SELECT id, name, category, unit FROM items WHERE company_id=%s AND is_active=TRUE ORDER BY category NULLS LAST, name",
+                (user["company_id"],))
+    all_items = [{"id": r[0], "name": r[1], "category": r[2], "unit": r[3]} for r in cur.fetchall()]
+    cur.execute("SELECT item_id FROM department_items WHERE department_id=%s", (did,))
+    assigned = {r[0] for r in cur.fetchall()}
+    cur.close(); conn.close()
+    return render_template("department_items.html", dept_id=did, dept_name=dept_name,
+                           all_items=all_items, assigned=assigned)
 
 # ---------------- USERS ADMIN ----------------
 
@@ -164,7 +218,7 @@ def admin_users():
         cur.execute("SELECT permission FROM user_permissions WHERE user_id=%s", (u["id"],))
         perm_map[u["id"]] = [r[0] for r in cur.fetchall()]
     cur.close(); conn.close()
-    all_perms = ["user_manage", "dept_manage", "indent_punch", "indent_authorize"]
+    all_perms = ["user_manage", "dept_manage", "indent_punch", "indent_authorize", "item_manage", "stock_manage"]
     return render_template("admin_users.html", users=users, perm_map=perm_map,
                            all_perms=all_perms, current_user_id=user["id"])
 
@@ -237,7 +291,7 @@ def edit_user(uid):
     cur.execute("SELECT permission FROM user_permissions WHERE user_id=%s", (uid,))
     edit_perms = [r[0] for r in cur.fetchall()]
     cur.close(); conn.close()
-    all_perms = ["user_manage", "dept_manage", "indent_punch", "indent_authorize"]
+    all_perms = ["user_manage", "dept_manage", "indent_punch", "indent_authorize", "item_manage", "stock_manage"]
     return render_template("edit_user.html", edit_u=edit_u, edit_perms=edit_perms, all_perms=all_perms)
 
 @app.route("/admin/users/delete/<int:uid>", methods=["POST"])
@@ -272,7 +326,185 @@ def toggle_user(uid):
     conn.commit(); cur.close(); conn.close()
     return redirect(url_for("admin_users"))
 
-# ---------------- STORE INDENT PUNCH ----------------
+# ---------------- ITEMS MASTER (Admin + Store) ----------------
+
+@app.route("/admin/items")
+def admin_items():
+    user = current_user()
+    if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT id, name, category, unit, icon_url, is_active
+                   FROM items WHERE company_id=%s ORDER BY category NULLS LAST, name""",
+                (user["company_id"],))
+    items = [{"id": r[0], "name": r[1], "category": r[2], "unit": r[3],
+              "icon_url": r[4], "is_active": r[5]} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("admin_items.html", items=items)
+
+@app.route("/admin/items/add", methods=["POST"])
+def add_item():
+    user = current_user()
+    if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
+        return redirect(url_for("home"))
+    name = request.form.get("name", "").strip()
+    category = request.form.get("category", "").strip() or None
+    unit = request.form.get("unit", "KG").strip()
+    if name:
+        conn = get_db(); cur = conn.cursor()
+        cur.execute("INSERT INTO items (company_id, name, category, unit) VALUES (%s,%s,%s,%s)",
+                    (user["company_id"], name, category, unit))
+        conn.commit(); cur.close(); conn.close()
+    return redirect(url_for("admin_items"))
+
+@app.route("/admin/items/edit/<int:iid>", methods=["POST"])
+def edit_item(iid):
+    user = current_user()
+    if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
+        return redirect(url_for("home"))
+    name = request.form.get("name", "").strip()
+    category = request.form.get("category", "").strip() or None
+    unit = request.form.get("unit", "KG").strip()
+    if name:
+        conn = get_db(); cur = conn.cursor()
+        cur.execute("UPDATE items SET name=%s, category=%s, unit=%s WHERE id=%s AND company_id=%s",
+                    (name, category, unit, iid, user["company_id"]))
+        conn.commit(); cur.close(); conn.close()
+    return redirect(url_for("admin_items"))
+
+@app.route("/admin/items/delete/<int:iid>", methods=["POST"])
+def delete_item(iid):
+    user = current_user()
+    if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("UPDATE items SET is_active=FALSE WHERE id=%s AND company_id=%s",
+                (iid, user["company_id"]))
+    conn.commit(); cur.close(); conn.close()
+    return redirect(url_for("admin_items"))
+
+@app.route("/admin/items/icon/<int:iid>", methods=["POST"])
+def admin_item_icon(iid):
+    user = current_user()
+    if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
+        return redirect(url_for("home"))
+    icon_url = request.form.get("icon_url", "").strip()
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("UPDATE items SET icon_url=%s WHERE id=%s AND company_id=%s",
+                (icon_url or None, iid, user["company_id"]))
+    conn.commit(); cur.close(); conn.close()
+    return redirect(url_for("admin_items"))
+
+# ---------------- STOCK MANAGEMENT (Store only) ----------------
+
+@app.route("/store/stock")
+def store_stock():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT i.id, i.name, i.unit, COALESCE(s.qty, 0) as qty
+                   FROM items i
+                   LEFT JOIN stock s ON s.item_id = i.id AND s.company_id = %s
+                   WHERE i.company_id = %s AND i.is_active = TRUE AND i.category IS NULL
+                   ORDER BY i.name""", (user["company_id"], user["company_id"]))
+    items = [{"id": r[0], "name": r[1], "unit": r[2], "qty": float(r[3])} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("store_stock.html", items=items)
+
+@app.route("/store/stock/count", methods=["POST"])
+def stock_count():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return jsonify({"error": "auth"}), 401
+    data = request.get_json()
+    conn = get_db(); cur = conn.cursor()
+    for it in data["items"]:
+        cur.execute("""INSERT INTO stock (company_id, item_id, qty)
+                       VALUES (%s, %s, %s)
+                       ON CONFLICT (company_id, item_id)
+                       DO UPDATE SET qty = %s, updated_at = NOW()""",
+                    (user["company_id"], it["id"], it["qty"], it["qty"]))
+        cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, qty_change, remarks, created_by)
+                       VALUES (%s, %s, 'COUNT', %s, 'Physical count', %s)""",
+                    (user["company_id"], it["id"], it["qty"], user["id"]))
+    conn.commit(); cur.close(); conn.close()
+    return jsonify({"ok": True})
+
+@app.route("/store/issue", methods=["POST"])
+def stock_issue():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return jsonify({"error": "auth"}), 401
+    data = request.get_json()
+    conn = get_db(); cur = conn.cursor()
+    for it in data["items"]:
+        cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s",
+                    (user["company_id"], it["id"]))
+        row = cur.fetchone()
+        current_qty = float(row[0]) if row else 0
+        new_qty = current_qty - it["qty"]
+        if new_qty < 0:
+            cur.close(); conn.close()
+            return jsonify({"ok": False, "error": f"Stock kam hai: {it['name']}"}), 400
+        cur.execute("""INSERT INTO stock (company_id, item_id, qty)
+                       VALUES (%s, %s, %s)
+                       ON CONFLICT (company_id, item_id)
+                       DO UPDATE SET qty = %s, updated_at = NOW()""",
+                    (user["company_id"], it["id"], new_qty, new_qty))
+        cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, qty_change, remarks, created_by)
+                       VALUES (%s, %s, 'ISSUE', %s, %s, %s)""",
+                    (user["company_id"], it["id"], -it["qty"], it.get("remarks", ""), user["id"]))
+    conn.commit(); cur.close(); conn.close()
+    return jsonify({"ok": True})
+
+@app.route("/store/grn")
+def store_grn():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT g.id, g.grn_date, g.supplier_name, g.invoice_no, u.full_name
+                   FROM grn g JOIN users u ON u.id = g.created_by
+                   WHERE g.company_id = %s ORDER BY g.id DESC LIMIT 50""", (user["company_id"],))
+    grns = [{"id": r[0], "date": str(r[1]), "supplier": r[2], "invoice": r[3], "by": r[4]}
+            for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("store_grn.html", grns=grns)
+
+@app.route("/store/grn/new", methods=["GET", "POST"])
+def grn_new():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        data = request.get_json()
+        cur.execute("""INSERT INTO grn (company_id, grn_date, supplier_name, invoice_no, remarks, created_by)
+                       VALUES (%s, CURRENT_DATE, %s, %s, %s, %s) RETURNING id""",
+                    (user["company_id"], data.get("supplier"), data.get("invoice"), data.get("remarks"), user["id"]))
+        grn_id = cur.fetchone()[0]
+        for it in data["items"]:
+            cur.execute("INSERT INTO grn_items (grn_id, item_id, qty, rate) VALUES (%s,%s,%s,%s)",
+                        (grn_id, it["id"], it["qty"], it.get("rate")))
+            cur.execute("""INSERT INTO stock (company_id, item_id, qty)
+                           VALUES (%s, %s, %s)
+                           ON CONFLICT (company_id, item_id)
+                           DO UPDATE SET qty = stock.qty + %s, updated_at = NOW()""",
+                        (user["company_id"], it["id"], it["qty"], it["qty"]))
+            cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, ref_id, qty_change, remarks, created_by)
+                           VALUES (%s, %s, 'GRN', %s, %s, 'GRN received', %s)""",
+                        (user["company_id"], it["id"], grn_id, it["qty"], user["id"]))
+        conn.commit(); cur.close(); conn.close()
+        return jsonify({"ok": True, "grn_id": grn_id})
+    cur.execute("""SELECT id, name, unit FROM items
+                   WHERE company_id=%s AND is_active=TRUE AND category IS NULL ORDER BY name""",
+                (user["company_id"],))
+    items = [{"id": r[0], "name": r[1], "unit": r[2]} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("grn_new.html", items=items)
+
+# ---------------- INDENT PUNCH (Store) ----------------
 
 @app.route("/indent/new", methods=["GET", "POST"])
 def indent_new():
@@ -292,8 +524,8 @@ def indent_new():
         dept_name = drow[0]
         cur.execute("""SELECT i.id, i.name, i.icon_url, i.unit
                        FROM items i
-                       JOIN item_departments idp ON idp.item_id=i.id
-                       WHERE idp.department_id=%s AND i.is_active=TRUE
+                       JOIN department_items di ON di.item_id = i.id
+                       WHERE di.department_id=%s AND i.is_active=TRUE
                        ORDER BY i.name""", (dept_id,))
         items = [{"id": r[0], "name": r[1], "icon_url": r[2], "unit": r[3]}
                  for r in cur.fetchall()]
@@ -312,7 +544,7 @@ def indent_new():
     conn.commit(); cur.close(); conn.close()
     return jsonify({"ok": True, "indent_id": indent_id})
 
-# ---------------- VEG INDENT (special) ----------------
+# ---------------- VEG INDENT ----------------
 
 @app.route("/indent/veg")
 def indent_veg():
@@ -339,10 +571,10 @@ def indent_veg():
     indent_id = existing[0] if existing else None
     status = existing[1] if existing else None
 
-    cur.execute("""SELECT id, name, category, unit, icon_url
-                   FROM items
-                   WHERE company_id=%s AND category IS NOT NULL AND is_active=TRUE
-                   ORDER BY category, name""", (user["company_id"],))
+    cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url
+                   FROM items i
+                   WHERE i.company_id=%s AND i.category IS NOT NULL AND i.is_active=TRUE
+                   ORDER BY i.category, i.name""", (user["company_id"],))
     rows = cur.fetchall()
 
     grouped = {}
@@ -433,12 +665,12 @@ def indent_view(iid):
         return redirect(url_for("home"))
     indent = {"id": row[0], "indent_type": row[1], "indent_date": str(row[2]),
               "status": row[3], "dept_name": row[4], "created_by_name": row[5]}
-    cur.execute("""SELECT ii.id, it.name, ii.qty, ii.approved_qty, ii.remarks
+    cur.execute("""SELECT ii.id, it.name, ii.qty, ii.approved_qty, ii.remarks, it.unit
                    FROM indent_items ii JOIN items it ON it.id=ii.item_id
                    WHERE ii.indent_id=%s ORDER BY ii.id""", (iid,))
     items = [{"id": r[0], "name": r[1], "qty": float(r[2]),
               "approved_qty": float(r[3]) if r[3] is not None else None,
-              "remarks": r[4]} for r in cur.fetchall()]
+              "remarks": r[4], "unit": r[5]} for r in cur.fetchall()]
     cur.close(); conn.close()
     perms = user_perms(user["id"])
     return render_template("indent_view.html", indent=indent, items=items,
@@ -459,31 +691,3 @@ def indent_authorize(iid):
                 (data["next_status"], user["id"], iid, user["company_id"]))
     conn.commit(); cur.close(); conn.close()
     return jsonify({"ok": True})
-
-# ---------------- ITEMS ADMIN (icon upload) ----------------
-
-@app.route("/admin/items")
-def admin_items():
-    user = current_user()
-    if not user or "user_manage" not in user_perms(user["id"]):
-        return redirect(url_for("home"))
-    conn = get_db(); cur = conn.cursor()
-    cur.execute("""SELECT id, name, category, unit, icon_url, is_active
-                   FROM items WHERE company_id=%s ORDER BY category NULLS LAST, name""",
-                (user["company_id"],))
-    items = [{"id": r[0], "name": r[1], "category": r[2], "unit": r[3],
-              "icon_url": r[4], "is_active": r[5]} for r in cur.fetchall()]
-    cur.close(); conn.close()
-    return render_template("admin_items.html", items=items)
-
-@app.route("/admin/items/icon/<int:iid>", methods=["POST"])
-def admin_item_icon(iid):
-    user = current_user()
-    if not user or "user_manage" not in user_perms(user["id"]):
-        return redirect(url_for("home"))
-    icon_url = request.form.get("icon_url", "").strip()
-    conn = get_db(); cur = conn.cursor()
-    cur.execute("UPDATE items SET icon_url=%s WHERE id=%s AND company_id=%s",
-                (icon_url or None, iid, user["company_id"]))
-    conn.commit(); cur.close(); conn.close()
-    return redirect(url_for("admin_items"))
