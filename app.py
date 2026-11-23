@@ -105,31 +105,29 @@ def api_indents():
 
 @app.route("/api/indents/all")
 def api_indents_all():
+    """Date ke hisaab se saare indents ka total, category-wise (sirf VEG ke liye)."""
     user = current_user()
     if not user:
         return jsonify({"items": []}), 401
     date_q = request.args.get("date")
-    indent_type = request.args.get("type")
+    indent_type = request.args.get("type", "VEG")
     conn = get_db(); cur = conn.cursor()
-    if indent_type:
-        cur.execute("""SELECT it.name, SUM(ii.qty) as total_qty, it.unit
-                       FROM indent_items ii
-                       JOIN indents i ON i.id = ii.indent_id
-                       JOIN items it ON it.id = ii.item_id
-                       WHERE i.company_id=%s AND i.indent_date=%s AND i.indent_type=%s
-                       GROUP BY it.id, it.name, it.unit
-                       ORDER BY it.name""", (user["company_id"], date_q, indent_type))
-    else:
-        cur.execute("""SELECT it.name, SUM(ii.qty) as total_qty, it.unit
-                       FROM indent_items ii
-                       JOIN indents i ON i.id = ii.indent_id
-                       JOIN items it ON it.id = ii.item_id
-                       WHERE i.company_id=%s AND i.indent_date=%s
-                       GROUP BY it.id, it.name, it.unit
-                       ORDER BY it.name""", (user["company_id"], date_q))
-    rows = [{"name": r[0], "total_qty": float(r[1]), "unit": r[2]} for r in cur.fetchall()]
+    cur.execute("""SELECT it.name, it.category, it.unit, SUM(ii.qty) as total_qty
+                   FROM indent_items ii
+                   JOIN indents i ON i.id = ii.indent_id
+                   JOIN items it ON it.id = ii.item_id
+                   WHERE i.company_id=%s AND i.indent_date=%s AND i.indent_type=%s
+                   GROUP BY it.id, it.name, it.category, it.unit
+                   ORDER BY it.category, it.name""", (user["company_id"], date_q, indent_type))
+    rows = [{"name": r[0], "category": r[1], "unit": r[2], "total_qty": float(r[3])}
+            for r in cur.fetchall()]
+    # Group by category
+    grouped = {}
+    for r in rows:
+        cat = r["category"] or "Store"
+        grouped.setdefault(cat, []).append(r)
     cur.close(); conn.close()
-    return jsonify({"items": rows})
+    return jsonify({"grouped": grouped})
 
 # ---------------- DEPARTMENTS ADMIN ----------------
 
@@ -337,7 +335,7 @@ def toggle_user(uid):
     conn.commit(); cur.close(); conn.close()
     return redirect(url_for("admin_users"))
 
-# ---------------- ITEMS MASTER (Admin + Store) ----------------
+# ---------------- ITEMS MASTER ----------------
 
 @app.route("/admin/items")
 def admin_items():
@@ -512,7 +510,7 @@ def grn_new():
     cur.close(); conn.close()
     return render_template("grn_new.html", items=items)
 
-# ---------------- INDENT PUNCH (Fixed: category-based, not department-based) ----------------
+# ---------------- INDENT PUNCH (STORE) ----------------
 
 @app.route("/indent/new", methods=["GET", "POST"])
 def indent_new():
@@ -527,7 +525,6 @@ def indent_new():
                     (dept_id, user["company_id"]))
         drow = cur.fetchone()
         dept_name = drow[0] if drow else "Store"
-        # STORE ke liye category IS NULL items, VEG ke liye category NOT NULL
         if indent_type == "STORE":
             cur.execute("""SELECT id, name, icon_url, unit FROM items
                            WHERE company_id=%s AND category IS NULL AND is_active=TRUE
