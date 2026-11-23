@@ -26,7 +26,6 @@
     <button id="viewAllBtn" style="padding:.6rem 1.2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:10px; font-weight:700; cursor:pointer;">📊 View All (Total)</button>
   </div>
 
-  <!-- Department dropdown: sirf admin/kitchen ke liye, store ke liye nahi -->
   {% if role not in ['store'] %}
   <div class="dept-dropdown" id="deptDropdown">
     <div class="selected"><span id="selectedDeptName">Department चुनें</span></div>
@@ -62,16 +61,55 @@
       fetch(`/api/indents/all?date=${selectedDate}&type=${currentType}`)
         .then(r => r.json())
         .then(data => {
-          let html = `<h3>Total Items (All Departments) — ${selectedDate} — ${currentType}</h3>`;
-          if (!data.items.length) html += `<p class="empty">No items found.</p>`;
-          else {
-            html += `<table class="indent-table"><thead><tr><th>Item</th><th>Total Qty</th><th>Unit</th></tr></thead><tbody>`;
-            data.items.forEach(it => { html += `<tr><td>${it.name}</td><td><b>${it.total_qty}</b></td><td>${it.unit}</td></tr>`; });
-            html += `</tbody></table>`;
+          let html = `<h3>Total Items (Category-wise) — ${selectedDate} — ${currentType}</h3>`;
+          const grouped = data.grouped || {};
+          if (!Object.keys(grouped).length) {
+            html += `<p class="empty">No items found.</p>`;
+          } else {
+            Object.keys(grouped).forEach(cat => {
+              const items = grouped[cat];
+              html += `<div class="veg-cat open" data-cat="${cat}">
+                <div class="veg-cat-header">
+                  <span class="cat-name">${cat} <span class="count">${items.length}</span></span>
+                  <button class="copy-btn" onclick="event.stopPropagation(); copyTotal('${cat}', this)">📋 Copy</button>
+                  <span class="toggle-icon">▼</span>
+                </div>
+                <div class="veg-cat-body">
+                  <table class="indent-table" style="margin:0; width:100%;">
+                    <thead><tr><th>Item</th><th>Total Qty</th><th>Unit</th></tr></thead>
+                    <tbody id="total-${cat}">`;
+              items.forEach(it => {
+                html += `<tr><td>${it.name}</td><td><b>${it.total_qty}</b></td><td>${it.unit}</td></tr>`;
+              });
+              html += `</tbody></table></div></div>`;
+            });
           }
           document.getElementById('deptContent').innerHTML = html;
         });
     });
+
+    function copyTotal(cat, btn) {
+      const rows = document.querySelectorAll(`#total-${cat} tr`);
+      const lines = [];
+      rows.forEach(tr => {
+        const name = tr.children[0].innerText;
+        const qty = tr.children[1].innerText;
+        const unit = tr.children[2].innerText;
+        lines.push(`${name}\t:\t${qty}\t${unit}`);
+      });
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
+        showToast(`${cat} copied! (${lines.length} items)`);
+        if (btn) { btn.classList.add('copied'); setTimeout(() => btn.classList.remove('copied'), 1500); }
+      });
+    }
+
+    function showToast(msg) {
+      const t = document.createElement('div');
+      t.className = 'toast show';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2000);
+    }
 
     const dd = document.getElementById('deptDropdown');
     const menu = document.getElementById('deptMenu');
