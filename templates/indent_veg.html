@@ -20,6 +20,9 @@
     </div>
   {% endif %}
 
+  <!-- SEARCH BAR -->
+  <input type="text" id="vegSearch" placeholder="🔍 Search item..." class="search-box" style="margin-bottom:.5rem;">
+
   <div class="cat-tabs" id="catTabs">
     {% for cat in categories %}
       <button class="cat-tab {% if loop.first %}active{% endif %}" data-cat="{{ cat }}">{{ cat }}</button>
@@ -70,13 +73,37 @@
     const INDENT_ID = "{{ indent_id or '' }}";
     const IS_LOCKED = {{ 'true' if is_locked else 'false' }};
 
+    // Search filter
+    document.getElementById('vegSearch').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      document.querySelectorAll('.veg-cat').forEach(catDiv => {
+        let visibleCount = 0;
+        catDiv.querySelectorAll('.item-row').forEach(row => {
+          const match = row.dataset.name.includes(q);
+          row.style.display = match ? '' : 'none';
+          if (match) visibleCount++;
+        });
+        // Agar search active hai, toh sirf matching category dikhe
+        if (q) catDiv.style.display = visibleCount > 0 ? 'block' : 'none';
+        else catDiv.style.display = 'block';
+        if (q && visibleCount > 0) catDiv.classList.add('open');
+      });
+      // Category tabs bhi hide/filter
+      document.querySelectorAll('#catTabs .cat-tab').forEach(tab => {
+        const cat = tab.dataset.cat;
+        const catDiv = document.querySelector(`.veg-cat[data-cat="${cat}"]`);
+        tab.style.display = catDiv && catDiv.style.display !== 'none' ? '' : 'none';
+      });
+    });
+
     document.querySelectorAll('#catTabs .cat-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('#catTabs .cat-tab').forEach(t => t.classList.remove('active'));
         tab.classList.add('active');
         const cat = tab.dataset.cat;
         document.querySelectorAll('.veg-cat').forEach(c => c.classList.toggle('open', c.dataset.cat === cat));
-        document.querySelector(`.veg-cat[data-cat="${cat}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const target = document.querySelector(`.veg-cat[data-cat="${cat}"]`);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
 
