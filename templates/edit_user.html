@@ -23,14 +23,14 @@
            value="{{ edit_u.full_name or '' }}">
 
     <select name="role">
-      <option value="admin" {% if edit_u.role=='admin' %}selected{% endif %}>Admin</option>
+      <option value="admin"   {% if edit_u.role=='admin'   %}selected{% endif %}>Admin</option>
       <option value="kitchen" {% if edit_u.role=='kitchen' %}selected{% endif %}>Kitchen</option>
-      <option value="store" {% if edit_u.role=='store' %}selected{% endif %}>Store</option>
-      <option value="staff" {% if edit_u.role=='staff' %}selected{% endif %}>Staff</option>
+      <option value="store"   {% if edit_u.role=='store'   %}selected{% endif %}>Store</option>
+      <option value="veg"     {% if edit_u.role=='veg'     %}selected{% endif %}>Veg Manager</option>
+      <option value="staff"   {% if edit_u.role=='staff'   %}selected{% endif %}>Staff</option>
     </select>
 
-    <input type="password" name="password"
-           placeholder="Naya password (khali chhodne par purana rahega)">
+    <input type="password" name="password" placeholder="Naya password (khali chhodne par purana rahega)">
 
     <div class="perm-box">
       {% for p in all_perms %}
