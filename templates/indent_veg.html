@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6366f1">
+  <link rel="manifest" href="/manifest.json">
   <title>Veg Indent</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
@@ -17,10 +19,10 @@
   {% if is_locked %}
     <div style="margin:1.2rem; padding:1rem; background:#fef3c7; border-radius:12px; color:#92400e; font-weight:600">
       ✅ Aaj ka Veg Indent ban chuka hai. Sirf edit kar sakte hain.
+      <a href="/indent/{{ indent_id }}/edit" style="margin-left:.5rem;color:#6366f1;font-weight:700;">✏️ Edit karo</a>
     </div>
   {% endif %}
 
-  <!-- SEARCH BAR -->
   <input type="text" id="vegSearch" placeholder="🔍 Search item..." class="search-box" style="margin-bottom:.5rem;">
 
   <div class="cat-tabs" id="catTabs">
@@ -73,7 +75,6 @@
     const INDENT_ID = "{{ indent_id or '' }}";
     const IS_LOCKED = {{ 'true' if is_locked else 'false' }};
 
-    // Search filter
     document.getElementById('vegSearch').addEventListener('input', (e) => {
       const q = e.target.value.toLowerCase().trim();
       document.querySelectorAll('.veg-cat').forEach(catDiv => {
@@ -83,12 +84,10 @@
           row.style.display = match ? '' : 'none';
           if (match) visibleCount++;
         });
-        // Agar search active hai, toh sirf matching category dikhe
         if (q) catDiv.style.display = visibleCount > 0 ? 'block' : 'none';
         else catDiv.style.display = 'block';
         if (q && visibleCount > 0) catDiv.classList.add('open');
       });
-      // Category tabs bhi hide/filter
       document.querySelectorAll('#catTabs .cat-tab').forEach(tab => {
         const cat = tab.dataset.cat;
         const catDiv = document.querySelector(`.veg-cat[data-cat="${cat}"]`);
@@ -143,6 +142,8 @@
       fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dept: DEPT, items: sel }) })
         .then(r => r.json()).then(res => { if (res.ok) location.href = '/home'; else alert(res.error || 'Error'); });
     }
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
   </script>
 </body>
 </html>
