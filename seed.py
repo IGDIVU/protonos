@@ -4,7 +4,10 @@ from werkzeug.security import generate_password_hash
 conn = get_db()
 cur = conn.cursor()
 
-# ---------- TABLES ----------
+# ═══════════════════════════════════════════════════════════════
+# COMPLETE SCHEMA — app.py ke saath 100% MATCH
+# ═══════════════════════════════════════════════════════════════
+
 cur.execute("""
 CREATE TABLE IF NOT EXISTS companies (
     id SERIAL PRIMARY KEY,
@@ -14,7 +17,7 @@ CREATE TABLE IF NOT EXISTS companies (
 
 CREATE TABLE IF NOT EXISTS departments (
     id SERIAL PRIMARY KEY,
-    company_id INT REFERENCES companies(id),
+    company_id INT REFERENCES companies(id) ON DELETE CASCADE,
     name VARCHAR(100) NOT NULL,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT NOW()
@@ -22,40 +25,44 @@ CREATE TABLE IF NOT EXISTS departments (
 
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
-    company_id INT REFERENCES companies(id),
-    user_id VARCHAR(50) UNIQUE NOT NULL,
+    company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+    user_id VARCHAR(50) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(100),
     role VARCHAR(30) NOT NULL,
     is_active BOOLEAN DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMP DEFAULT NOW(),
+    UNIQUE(company_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS user_permissions (
     id SERIAL PRIMARY KEY,
     user_id INT REFERENCES users(id) ON DELETE CASCADE,
-    permission VARCHAR(50) NOT NULL
+    permission VARCHAR(50) NOT NULL,
+    UNIQUE(user_id, permission)
 );
 
 CREATE TABLE IF NOT EXISTS items (
     id SERIAL PRIMARY KEY,
-    company_id INT REFERENCES companies(id),
+    company_id INT REFERENCES companies(id) ON DELETE CASCADE,
     name VARCHAR(150) NOT NULL,
+    category VARCHAR(80),
+    unit VARCHAR(20) DEFAULT 'KG',
     icon_url VARCHAR(255),
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS item_departments (
+CREATE TABLE IF NOT EXISTS department_items (
     id SERIAL PRIMARY KEY,
-    item_id INT REFERENCES items(id) ON DELETE CASCADE,
     department_id INT REFERENCES departments(id) ON DELETE CASCADE,
-    UNIQUE(item_id, department_id)
+    item_id INT REFERENCES items(id) ON DELETE CASCADE,
+    UNIQUE(department_id, item_id)
 );
 
 CREATE TABLE IF NOT EXISTS indents (
     id SERIAL PRIMARY KEY,
-    company_id INT REFERENCES companies(id),
+    company_id INT REFERENCES companies(id) ON DELETE CASCADE,
     department_id INT REFERENCES departments(id),
     indent_type VARCHAR(20) NOT NULL,
     indent_date DATE NOT NULL,
@@ -72,11 +79,57 @@ CREATE TABLE IF NOT EXISTS indent_items (
     item_id INT REFERENCES items(id),
     qty NUMERIC(10,2) NOT NULL,
     approved_qty NUMERIC(10,2),
+    issued_qty NUMERIC(10,2),
     remarks VARCHAR(255)
+);
+
+CREATE TABLE IF NOT EXISTS stock (
+    id SERIAL PRIMARY KEY,
+    company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+    item_id INT REFERENCES items(id),
+    qty NUMERIC(12,2) DEFAULT 0,
+    updated_at TIMESTAMP DEFAULT NOW(),
+    UNIQUE(company_id, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS stock_ledger (
+    id SERIAL PRIMARY KEY,
+    company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+    item_id INT REFERENCES items(id),
+    ref_type VARCHAR(20) NOT NULL,
+    ref_id INT,
+    qty_change NUMERIC(12,2) NOT NULL,
+    remarks VARCHAR(255),
+    created_by INT REFERENCES users(id),
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS grn (
+    id SERIAL PRIMARY KEY,
+    company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+    grn_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    supplier_name VARCHAR(150),
+    invoice_no VARCHAR(100),
+    remarks VARCHAR(255),
+    created_by INT REFERENCES users(id),
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS grn_items (
+    id SERIAL PRIMARY KEY,
+    grn_id INT REFERENCES grn(id) ON DELETE CASCADE,
+    item_id INT REFERENCES items(id),
+    qty NUMERIC(12,2) NOT NULL,
+    rate NUMERIC(12,2)
 );
 """)
 
-# ---------- COMPANY ----------
+cur.execute("DROP TABLE IF EXISTS item_departments CASCADE;")
+
+# ═══════════════════════════════════════════════════════════════
+# SEED DATA
+# ═══════════════════════════════════════════════════════════════
+
 cur.execute("SELECT id FROM companies WHERE code='AMAR'")
 row = cur.fetchone()
 if row:
@@ -85,15 +138,13 @@ else:
     cur.execute("INSERT INTO companies (code, name) VALUES ('AMAR','Amar Restaurant') RETURNING id")
     company_id = cur.fetchone()[0]
 
-# ---------- DEPARTMENTS (8) ----------
 dept_names = ['Tandoor','Chinese','Chaat','Juice','Bakery','Main Kitchen','Store','Bar']
 cur.execute("SELECT COUNT(*) FROM departments WHERE company_id=%s", (company_id,))
 if cur.fetchone()[0] == 0:
     for d in dept_names:
         cur.execute("INSERT INTO departments (company_id, name) VALUES (%s,%s)", (company_id, d))
 
-# ---------- ADMIN USER ----------
-cur.execute("SELECT id FROM users WHERE user_id='admin'")
+cur.execute("SELECT id FROM users WHERE user_id='admin' AND company_id=%s", (company_id,))
 row = cur.fetchone()
 if row:
     admin_id = row[0]
@@ -104,49 +155,46 @@ else:
                 (company_id, pwd_hash))
     admin_id = cur.fetchone()[0]
 
-# ---------- ADMIN PERMISSIONS ----------
 cur.execute("SELECT COUNT(*) FROM user_permissions WHERE user_id=%s", (admin_id,))
 if cur.fetchone()[0] == 0:
-    for p in ['user_manage','dept_manage','indent_punch','indent_authorize']:
-        cur.execute("INSERT INTO user_permissions (user_id, permission) VALUES (%s,%s)", (admin_id, p))
+    for p in ['user_manage','dept_manage','indent_punch','indent_authorize',
+              'item_manage','stock_manage','veg_issue']:
+        cur.execute("INSERT INTO user_permissions (user_id, permission) VALUES (%s,%s)",
+                    (admin_id, p))
 
-# ---------- SAMPLE ITEMS ----------
+sample_items = [
+    ('Aata', 'Tandoor', 'KG'), ('Maida', 'Tandoor', 'KG'),
+    ('Paneer', 'Main Kitchen', 'KG'), ('Tomato', 'Main Kitchen', 'KG'),
+    ('Onion', 'Main Kitchen', 'KG'), ('Chicken', 'Main Kitchen', 'KG'),
+    ('Mozzarella Cheese', 'Bakery', 'KG'), ('Sugar', 'Bakery', 'KG'),
+    ('Orange', 'Juice', 'KG'), ('Apple', 'Juice', 'KG'),
+    ('Mango Pulp', 'Juice', 'LTR'),
+    ('Sev', 'Chaat', 'KG'), ('Papdi', 'Chaat', 'KG'), ('Dahi', 'Chaat', 'KG'),
+    ('Schezwan Sauce', 'Chinese', 'LTR'), ('Soya Sauce', 'Chinese', 'LTR'),
+    ('Vinegar', 'Chinese', 'LTR'),
+    ('Lemon', 'Bar', 'KG'), ('Ice', 'Bar', 'KG'), ('Cola', 'Bar', 'LTR'),
+    ('Detergent', None, 'KG'), ('Steel Scrubber', None, 'PCS'),
+    ('Disposable Gloves', None, 'PCS'), ('Tissue Roll', None, 'PCS'),
+    ('Aluminium Foil', None, 'ROLL'),
+]
+
 cur.execute("SELECT COUNT(*) FROM items WHERE company_id=%s", (company_id,))
 if cur.fetchone()[0] == 0:
-    sample_items = [
-        ('Aata', 'Tandoor'),
-        ('Maida', 'Tandoor'),
-        ('Paneer', 'Main Kitchen'),
-        ('Tomato', 'Main Kitchen'),
-        ('Onion', 'Main Kitchen'),
-        ('Chicken', 'Main Kitchen'),
-        ('Mozzarella Cheese', 'Bakery'),
-        ('Sugar', 'Bakery'),
-        ('Orange', 'Juice'),
-        ('Apple', 'Juice'),
-        ('Mango Pulp', 'Juice'),
-        ('Sev', 'Chaat'),
-        ('Papdi', 'Chaat'),
-        ('Dahi', 'Chaat'),
-        ('Schezwan Sauce', 'Chinese'),
-        ('Soya Sauce', 'Chinese'),
-        ('Vinegar', 'Chinese'),
-        ('Lemon', 'Bar'),
-        ('Ice', 'Bar'),
-        ('Cola', 'Bar'),
-    ]
-    for name, dept in sample_items:
-        cur.execute("INSERT INTO items (company_id, name) VALUES (%s,%s) RETURNING id",
-                    (company_id, name))
+    for name, cat, unit in sample_items:
+        cur.execute("""INSERT INTO items (company_id, name, category, unit)
+                       VALUES (%s,%s,%s,%s) RETURNING id""",
+                    (company_id, name, cat, unit))
         item_id = cur.fetchone()[0]
-        cur.execute("SELECT id FROM departments WHERE company_id=%s AND name=%s",
-                    (company_id, dept))
-        drow = cur.fetchone()
-        if drow:
-            cur.execute("INSERT INTO item_departments (item_id, department_id) VALUES (%s,%s)",
-                        (item_id, drow[0]))
+        if cat:
+            cur.execute("SELECT id FROM departments WHERE company_id=%s AND name=%s",
+                        (company_id, cat))
+            drow = cur.fetchone()
+            if drow:
+                cur.execute("""INSERT INTO department_items (department_id, item_id)
+                               VALUES (%s,%s) ON CONFLICT DO NOTHING""",
+                            (drow[0], item_id))
 
 conn.commit()
 cur.close()
 conn.close()
-print("Seed done! Login: AMAR / admin / admin123")
+print("✅ Seed done! Login: AMAR / admin / admin123")
