@@ -26,7 +26,8 @@
 
   <script>
     const DEPT_ID = {{ dept_id }};
-    const ASSIGNED = new Set({{ assigned|list|tojson }});
+    const ASSIGNED_VEG = new Set({{ assigned_veg|list|tojson }});
+    const ASSIGNED_STORE = new Set({{ assigned_store|list|tojson }});
     let currentType = 'VEG';
 
     async function loadItems() {
@@ -37,7 +38,7 @@
         container.innerHTML = `<p class="empty">Koi ${currentType} item nahi hai. Pehle Item Master se add karein.</p>`;
         return;
       }
-      // Group by category
+      const assigned = currentType === 'VEG' ? ASSIGNED_VEG : ASSIGNED_STORE;
       const grouped = {};
       data.items.forEach(it => {
         const cat = it.category || 'Store';
@@ -54,7 +55,7 @@
           <div class="veg-cat-body" style="max-height:none;">
             <div style="padding:1rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:.6rem;">`;
         grouped[cat].forEach(it => {
-          const checked = ASSIGNED.has(it.id) ? 'checked' : '';
+          const checked = assigned.has(it.id) ? 'checked' : '';
           html += `<label style="display:flex; align-items:center; gap:.5rem; padding:.6rem; background:#f8fafc; border-radius:10px; cursor:pointer; font-size:.9rem;">
             <input type="checkbox" value="${it.id}" ${checked} class="item-check">
             <span>${it.name}</span>
