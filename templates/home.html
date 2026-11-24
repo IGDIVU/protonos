@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6366f1">
+  <link rel="manifest" href="/manifest.json">
   <title>Home - Amar ERP</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
@@ -51,6 +53,7 @@
     let currentType = 'STORE';
     let selectedDate = "{{ today }}";
     const ROLE = "{{ role }}";
+    const STORE_DEPT_ID = "{{ store_dept_id }}";
 
     document.getElementById('datePicker').addEventListener('change', (e) => {
       selectedDate = e.target.value;
@@ -66,18 +69,19 @@
           if (!Object.keys(grouped).length) {
             html += `<p class="empty">No items found.</p>`;
           } else {
-            Object.keys(grouped).forEach(cat => {
+            Object.keys(grouped).forEach((cat, idx) => {
               const items = grouped[cat];
+              const safeCatId = `cat_${idx}`;
               html += `<div class="veg-cat open" data-cat="${cat}">
-                <div class="veg-cat-header">
+                <div class="veg-cat-header" style="position:relative;">
                   <span class="cat-name">${cat} <span class="count">${items.length}</span></span>
-                  <button class="copy-btn" onclick="event.stopPropagation(); copyTotal('${cat}', this)">📋 Copy</button>
+                  <button type="button" class="copy-btn" data-catid="${safeCatId}" data-catname="${cat}">📋 Copy</button>
                   <span class="toggle-icon">▼</span>
                 </div>
                 <div class="veg-cat-body">
                   <table class="indent-table" style="margin:0; width:100%;">
                     <thead><tr><th>Item</th><th>Total Qty</th><th>Unit</th></tr></thead>
-                    <tbody id="total-${cat}">`;
+                    <tbody id="${safeCatId}">`;
               items.forEach(it => {
                 html += `<tr><td>${it.name}</td><td><b>${it.total_qty}</b></td><td>${it.unit}</td></tr>`;
               });
@@ -85,22 +89,96 @@
             });
           }
           document.getElementById('deptContent').innerHTML = html;
+
+          // Attach handlers AFTER render (event delegation nahi, direct bind)
+          document.querySelectorAll('.copy-btn').forEach(btn => {
+            btn.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              ev.preventDefault();
+              copyTotal(btn.dataset.catid, btn.dataset.catname, btn);
+            });
+          });
+          // Toggle headers
+          document.querySelectorAll('.veg-cat-header').forEach(h => {
+            h.addEventListener('click', (ev) => {
+              if (ev.target.closest('.copy-btn')) return;
+              h.parentElement.classList.toggle('open');
+            });
+          });
         });
     });
 
-    function copyTotal(cat, btn) {
-      const rows = document.querySelectorAll(`#total-${cat} tr`);
+    // ✅ FIXED COPY — HTTPS + HTTP dono pe kaam karega
+    function copyTotal(catId, catName, btn) {
+      const rows = document.querySelectorAll(`#${catId} tr`);
       const lines = [];
       rows.forEach(tr => {
-        const name = tr.children[0].innerText;
-        const qty = tr.children[1].innerText;
-        const unit = tr.children[2].innerText;
+        const name = tr.children[0].innerText.trim();
+        const qty = tr.children[1].innerText.trim();
+        const unit = tr.children[2].innerText.trim();
         lines.push(`${name}\t:\t${qty}\t${unit}`);
       });
-      navigator.clipboard.writeText(lines.join('\n')).then(() => {
-        showToast(`${cat} copied! (${lines.length} items)`);
-        if (btn) { btn.classList.add('copied'); setTimeout(() => btn.classList.remove('copied'), 1500); }
+      const text = lines.join('\n');
+      copyTextSafe(text).then(ok => {
+        if (ok) {
+          showToast(`✅ ${catName} copied (${lines.length} items)`);
+          if (btn) {
+            btn.classList.add('copied');
+            btn.textContent = '✅ Copied';
+            setTimeout(() => { btn.classList.remove('copied'); btn.textContent = '📋 Copy'; }, 1500);
+          }
+        } else {
+          // Manual fallback: textarea show karo
+          showManualCopy(text, catName);
+        }
       });
+    }
+
+    // Universal copy function — phone pe bhi kaam karega
+    function copyTextSafe(text) {
+      // Try modern clipboard API first (HTTPS only)
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text)
+          .then(() => true)
+          .catch(() => legacyCopy(text));
+      }
+      return Promise.resolve(legacyCopy(text));
+    }
+
+    function legacyCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        ta.setAttribute('readonly', '');
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, 999999);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function showManualCopy(text, catName) {
+      // Modal mein textarea dikhao, user manually copy kare
+      const modal = document.createElement('div');
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;';
+      modal.innerHTML = `
+        <div style="background:#fff;border-radius:16px;padding:1.2rem;max-width:500px;width:100%;max-height:80vh;display:flex;flex-direction:column;">
+          <h3 style="margin-bottom:.8rem;">📋 ${catName} — Manual Copy</h3>
+          <p style="font-size:.85rem;color:#64748b;margin-bottom:.8rem;">Text select karo (long-press) aur copy karo:</p>
+          <textarea style="flex:1;min-height:200px;padding:.8rem;border:1.5px solid #e5e7eb;border-radius:10px;font-family:monospace;font-size:.85rem;" readonly></textarea>
+          <button style="margin-top:.8rem;padding:.7rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;" onclick="this.parentElement.parentElement.remove()">Close</button>
+        </div>`;
+      const ta = modal.querySelector('textarea');
+      ta.value = text;
+      document.body.appendChild(modal);
+      setTimeout(() => { ta.focus(); ta.select(); }, 100);
     }
 
     function showToast(msg) {
@@ -108,7 +186,7 @@
       t.className = 'toast show';
       t.textContent = msg;
       document.body.appendChild(t);
-      setTimeout(() => t.remove(), 2000);
+      setTimeout(() => t.remove(), 2200);
     }
 
     const dd = document.getElementById('deptDropdown');
@@ -159,10 +237,14 @@
         if (ROLE === 'store') return alert('Store se veg indent nahi banta, kitchen se banta hai');
         location.href = `/indent/veg?dept=${currentDept}`;
       } else {
-        const deptParam = currentDept || (ROLE === 'store' ? 1 : '');
+        const deptParam = currentDept || STORE_DEPT_ID;
         location.href = `/indent/new?dept=${deptParam}&type=STORE`;
       }
     });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(e => console.log('SW:', e));
+    }
   </script>
 </body>
 </html>
