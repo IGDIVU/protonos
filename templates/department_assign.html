@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assign Items - {{ dept_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar"><a href="/admin/departments">← Back</a><b>Assign Items — {{ dept_name }}</b></header>
+
+  <div class="cat-tabs" style="margin-top:1.2rem;" id="typeTabs">
+    <button class="cat-tab active" data-type="VEG">🥬 Veg Items</button>
+    <button class="cat-tab" data-type="STORE">📦 Store Items</button>
+  </div>
+
+  <div id="itemContainer" style="padding:1rem;">
+    <p style="color:#64748b;">Loading...</p>
+  </div>
+
+  <div style="padding:1.2rem; text-align:center;">
+    <button id="saveBtn" style="padding:1rem 2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer; font-size:1rem;">
+      💾 Save Assignment
+    </button>
+  </div>
+
+  <script>
+    const DEPT_ID = {{ dept_id }};
+    const ASSIGNED = new Set({{ assigned|list|tojson }});
+    let currentType = 'VEG';
+
+    async function loadItems() {
+      const res = await fetch(`/api/items/by_type?type=${currentType}`);
+      const data = await res.json();
+      const container = document.getElementById('itemContainer');
+      if (!data.items.length) {
+        container.innerHTML = `<p class="empty">Koi ${currentType} item nahi hai. Pehle Item Master se add karein.</p>`;
+        return;
+      }
+      // Group by category
+      const grouped = {};
+      data.items.forEach(it => {
+        const cat = it.category || 'Store';
+        grouped[cat] = grouped[cat] || [];
+        grouped[cat].push(it);
+      });
+      let html = '';
+      Object.keys(grouped).forEach(cat => {
+        html += `<div class="veg-cat open" style="margin-bottom:1rem;">
+          <div class="veg-cat-header">
+            <span class="cat-name">${cat} <span class="count">${grouped[cat].length}</span></span>
+            <span class="toggle-icon">▼</span>
+          </div>
+          <div class="veg-cat-body" style="max-height:none;">
+            <div style="padding:1rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:.6rem;">`;
+        grouped[cat].forEach(it => {
+          const checked = ASSIGNED.has(it.id) ? 'checked' : '';
+          html += `<label style="display:flex; align-items:center; gap:.5rem; padding:.6rem; background:#f8fafc; border-radius:10px; cursor:pointer; font-size:.9rem;">
+            <input type="checkbox" value="${it.id}" ${checked} class="item-check">
+            <span>${it.name}</span>
+            <small style="color:#94a3b8;">(${it.unit})</small>
+          </label>`;
+        });
+        html += `</div></div></div>`;
+      });
+      container.innerHTML = html;
+    }
+
+    document.querySelectorAll('#typeTabs .cat-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('#typeTabs .cat-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        currentType = tab.dataset.type;
+        loadItems();
+      });
+    });
+
+    document.getElementById('saveBtn').onclick = async () => {
+      const ids = [];
+      document.querySelectorAll('.item-check:checked').forEach(cb => ids.push(parseInt(cb.value)));
+      const res = await fetch(`/admin/departments/assign/${DEPT_ID}/save`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({type: currentType, item_ids: ids})
+      });
+      const data = await res.json();
+      if (data.ok) alert('Save ho gaya!');
+      else alert('Error: ' + (data.error || 'Unknown'));
+    };
+
+    loadItems();
+  </script>
+</body>
+</html>
