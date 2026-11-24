@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#6366f1">
+  <link rel="manifest" href="/manifest.json">
+  <title>Veg Issue</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar"><a href="/home">← Back</a><b>📤 Veg Issue</b></header>
+
+  <div style="padding:1rem;">
+    <p style="color:#64748b; font-size:.9rem; margin-bottom:1rem;">Veg indents jo issue ke liye ready hain:</p>
+    {% if not indents %}
+      <p class="empty">Koi veg indent nahi hai.</p>
+    {% else %}
+    <ul class="indent-list">
+      {% for i in indents %}
+      <li onclick="location.href='/veg/issue/{{ i.id }}'">
+        <div>
+          <b>Indent #{{ i.id }}</b>
+          <small>{{ i.date }} — {{ i.dept }} — by {{ i.by }}</small>
+        </div>
+        <span class="status {{ i.status.lower() }}">{{ i.status }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</body>
+</html>
