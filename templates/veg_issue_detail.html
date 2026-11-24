@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#6366f1">
+  <link rel="manifest" href="/manifest.json">
+  <title>Veg Issue #{{ indent.id }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar"><a href="/veg/issue">← Back</a><b>Issue #{{ indent.id }}</b></header>
+
+  <div class="indent-header" style="margin:1rem">
+    <p><b>Date:</b> {{ indent.date }}</p>
+    <p><b>Department:</b> {{ indent.dept }}</p>
+    <p><b>Status:</b> <span class="status {{ indent.status.lower() }}">{{ indent.status }}</span></p>
+  </div>
+
+  <table class="indent-table">
+    <thead><tr><th>Item</th><th>Indent Qty</th><th>Issue Qty</th></tr></thead>
+    <tbody>
+      {% for it in items %}
+      <tr>
+        <td>{{ it.name }}</td>
+        <td>{{ it.qty }} {{ it.unit }}</td>
+        <td><input type="number" class="issue-qty" data-item="{{ it.id }}" value="{{ it.issued_qty or it.qty }}" step="0.5" style="width:100px;padding:.4rem;border:1px solid #ddd;border-radius:8px;"></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="actions-bar">
+    <button id="issueBtn" style="padding:1rem 2rem; background:linear-gradient(135deg,#10b981,#059669); color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer;">
+      📤 Confirm Issue
+    </button>
+  </div>
+
+  <script>
+    const INDENT_ID = {{ indent.id }};
+    document.getElementById('issueBtn').onclick = () => {
+      const items = [];
+      document.querySelectorAll('.issue-qty').forEach(inp => {
+        items.push({ id: inp.dataset.item, issued_qty: parseFloat(inp.value) });
+      });
+      fetch(`/veg/issue/${INDENT_ID}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({items})
+      }).then(r => r.json()).then(res => {
+        if (res.ok) { alert('Issue ho gaya!'); location.href = '/veg/issue'; }
+        else alert(res.error || 'Error');
+      });
+    };
+  </script>
+</body>
+</html>
