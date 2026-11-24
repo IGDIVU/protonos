@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6366f1">
+  <link rel="manifest" href="/manifest.json">
   <title>Indent #{{ indent.id }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
@@ -20,7 +22,7 @@
     <thead><tr><th>Item</th><th>Qty</th><th>Approved</th><th>Issued</th><th>Remarks</th></tr></thead>
     <tbody>
       {% for it in items %}
-      <tr>
+      <tr data-item-id="{{ it.id }}">
         <td>{{ it.name }}</td><td>{{ it.qty }} {{ it.unit }}</td>
         <td>
           {% if indent.status == 'PENDING' and 'indent_authorize' in perms %}
@@ -35,6 +37,12 @@
   </table>
 
   <div class="actions-bar">
+    {% if edit_allowed %}
+      <a href="/indent/{{ indent.id }}/edit" class="btn-sm" style="padding:.9rem 1.8rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); text-decoration:none; display:inline-block;">✏️ Edit Indent</a>
+    {% endif %}
+    {% if delete_allowed %}
+      <button id="deleteBtn" style="padding:.9rem 1.8rem; background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer; margin:0 .3rem;">🗑️ Permanent Delete</button>
+    {% endif %}
     {% if indent.status == 'PENDING' and 'indent_authorize' in perms %}
       <button id="authorizeBtn" data-next="AUTHORIZED">Authorize</button>
     {% endif %}
@@ -59,21 +67,39 @@
     if (document.getElementById('authorizeBtn')) document.getElementById('authorizeBtn').onclick = () => submitAuthorize('AUTHORIZED');
     if (document.getElementById('finalBtn')) document.getElementById('finalBtn').onclick = () => submitAuthorize('FINAL');
 
+    if (document.getElementById('deleteBtn')) {
+      document.getElementById('deleteBtn').onclick = () => {
+        if (!confirm('⚠️ Ye indent PERMANENTLY delete ho jayega. Confirm?')) return;
+        fetch(`/indent/${INDENT_ID}/delete`, { method: 'POST' })
+          .then(r => r.json())
+          .then(res => {
+            if (res.ok) { alert('Indent deleted'); location.href = '/home'; }
+            else alert(res.error || 'Error');
+          });
+      };
+    }
+
     if (document.getElementById('issueBtn')) {
       document.getElementById('issueBtn').onclick = () => {
         const items = [];
-        document.querySelectorAll('tr').forEach(tr => {
-          const name = tr.children[0]?.innerText;
-          const qty = parseFloat(tr.children[1]?.innerText);
-          const itemId = tr.querySelector('.approved-qty')?.dataset.item;
-          if (name && qty > 0) items.push({ item_id: itemId, name, qty });
+        document.querySelectorAll('tr[data-item-id]').forEach(tr => {
+          const itemId = parseInt(tr.dataset.itemId);
+          const approvedInp = tr.querySelector('.approved-qty');
+          let qty;
+          if (approvedInp) qty = parseFloat(approvedInp.value);
+          else {
+            const qtyText = tr.children[1]?.innerText.split(' ')[0];
+            qty = parseFloat(qtyText);
+          }
+          if (itemId && qty > 0) items.push({ item_id: itemId, name: tr.children[0].innerText, qty });
         });
-        // Fallback: agar approved-qty inputs nahi hain (FINAL status), toh manually items collect karein
         if (!items.length) return alert('Koi items nahi mile');
         fetch(`/indent/${INDENT_ID}/issue`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ items }) })
           .then(r => r.json()).then(res => { if (res.ok) { alert('Stock issued!'); location.reload(); } else alert(res.error || 'Error'); });
       };
     }
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
   </script>
 </body>
 </html>
