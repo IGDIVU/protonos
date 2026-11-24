@@ -3,14 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6366f1">
+  <link rel="manifest" href="/manifest.json">
   <title>New Indent - {{ dept_name }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar">
-    <a href="/home">← Back</a>
-    <b>{{ dept_name }} — {{ indent_type }} Indent</b>
-  </header>
+  <header class="topbar"><a href="/home">← Back</a><b>{{ dept_name }} — {{ indent_type }} Indent</b></header>
 
   <input type="text" id="search" placeholder="Search item..." class="search-box">
 
@@ -55,38 +54,23 @@
 
     document.querySelectorAll('.item-row').forEach(row => {
       const qty = row.querySelector('.qty');
-      row.querySelector('.plus').onclick = () => {
-        qty.value = (parseFloat(qty.value) + 0.5).toFixed(1);
-      };
-      row.querySelector('.minus').onclick = () => {
-        const v = Math.max(0, parseFloat(qty.value) - 0.5);
-        qty.value = v.toFixed(1);
-      };
+      row.querySelector('.plus').onclick = () => { qty.value = (parseFloat(qty.value) + 0.5).toFixed(1); };
+      row.querySelector('.minus').onclick = () => { qty.value = Math.max(0, parseFloat(qty.value) - 0.5).toFixed(1); };
     });
 
     document.getElementById('confirmBtn').onclick = () => {
       const sel = [];
       document.querySelectorAll('.item-row').forEach(r => {
         const q = parseFloat(r.querySelector('.qty').value);
-        if (q > 0) {
-          sel.push({
-            id: r.dataset.id,
-            name: r.querySelector('.item-name').innerText,
-            qty: q,
-            unit: r.dataset.unit
-          });
-        }
+        if (q > 0) sel.push({ id: r.dataset.id, name: r.querySelector('.item-name').innerText, qty: q, unit: r.dataset.unit });
       });
       if (!sel.length) return alert('Koi item select karein');
-      const ul = document.getElementById('selectedList');
-      ul.innerHTML = sel.map(s => `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`).join('');
+      document.getElementById('selectedList').innerHTML = sel.map(s => `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`).join('');
       document.getElementById('confirmModal').style.display = 'flex';
       document.getElementById('finalConfirm').onclick = () => submitIndent(sel);
     };
 
-    document.getElementById('cancelConfirm').onclick = () => {
-      document.getElementById('confirmModal').style.display = 'none';
-    };
+    document.getElementById('cancelConfirm').onclick = () => { document.getElementById('confirmModal').style.display = 'none'; };
 
     function submitIndent(sel) {
       fetch('/indent/new', {
@@ -95,11 +79,10 @@
         body: JSON.stringify({ dept: DEPT, indent_type: INDENT_TYPE, items: sel })
       })
       .then(r => r.json())
-      .then(res => {
-        if (res.ok) location.href = '/home';
-        else alert(res.error || 'Error');
-      });
+      .then(res => { if (res.ok) location.href = '/home'; else alert(res.error || 'Error'); });
     }
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
   </script>
 </body>
 </html>
