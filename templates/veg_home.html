@@ -17,7 +17,6 @@
     </div>
   </header>
 
-  <!-- Veg user ke liye do bade sections -->
   <div style="padding:1.2rem; display:grid; gap:1rem;">
     <a href="/veg/indent" style="text-decoration:none;">
       <div style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(16,185,129,.3);">
@@ -35,7 +34,6 @@
     </a>
   </div>
 
-  <!-- Install App button -->
   <div style="padding:1.2rem; text-align:center;">
     <button id="installBtn" style="display:none; padding:1rem 2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:14px; font-weight:700; font-size:1rem; cursor:pointer; box-shadow:0 8px 20px rgba(99,102,241,.4);">
       📲 App Install Karein
@@ -58,7 +56,7 @@
       }
     });
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js');
+      navigator.serviceWorker.register('/sw.js').catch(e => console.log('SW:', e));
     }
   </script>
 </body>
