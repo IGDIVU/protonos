@@ -7,10 +7,11 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar">
-    <a href="/home">← Back</a>
-    <b>Departments</b>
-  </header>
+  <header class="topbar"><a href="/home">← Back</a><b>Departments</b></header>
+
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}<div class="error" style="margin:1rem">{{ messages[0] }}</div>{% endif %}
+  {% endwith %}
 
   <form method="POST" action="/admin/departments/add" class="add-form">
     <input type="text" name="name" placeholder="New department name" required>
@@ -24,16 +25,22 @@
       <tr>
         <td>{{ d.id }}</td>
         <td>
-          <form method="POST" action="/admin/departments/rename/{{ d.id }}" style="display:inline">
-            <input type="text" name="name" value="{{ d.name }}" style="width:auto">
-            <button type="submit">Rename</button>
+          <form method="POST" action="/admin/departments/rename/{{ d.id }}" style="display:flex;gap:.3rem;">
+            <input type="text" name="name" value="{{ d.name }}" style="width:150px;padding:.4rem;border:1px solid #ddd;border-radius:8px;">
+            <button type="submit" class="btn-sm">Rename</button>
           </form>
         </td>
         <td>{{ 'Active' if d.is_active else 'Inactive' }}</td>
-        <td>
+        <td style="white-space:nowrap;">
+          <a href="/admin/departments/assign/{{ d.id }}" class="btn-sm" style="background:#10b981;">📋 Assign</a>
           <form method="POST" action="/admin/departments/toggle/{{ d.id }}" style="display:inline">
-            <button type="submit">{{ 'Deactivate' if d.is_active else 'Activate' }}</button>
+            <button type="submit" class="btn-sm">{{ 'Deactivate' if d.is_active else 'Activate' }}</button>
           </form>
+          {% if d.is_active %}
+          <form method="POST" action="/admin/departments/delete/{{ d.id }}" style="display:inline" onsubmit="return confirm('Delete karna hai?');">
+            <button type="submit" class="btn-sm btn-danger">Delete</button>
+          </form>
+          {% endif %}
         </td>
       </tr>
       {% endfor %}
