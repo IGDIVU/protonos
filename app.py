@@ -29,15 +29,33 @@ def user_perms(user_pk):
     cur.close(); conn.close()
     return perms
 
+def can_edit_indent(user, indent_row):
+    """Kaun indent edit kar sakta hai."""
+    role = user["role"]
+    if role in ("admin", "store"):
+        return True
+    # Veg/Kitchen sirf apne dept ka PENDING indent edit kar sakte hain
+    if role in ("veg", "kitchen"):
+        if indent_row["status"] not in ("PENDING", "AUTHORIZED"):
+            return False
+        if indent_row["indent_type"] == "VEG" and role != "veg":
+            return False
+        if indent_row["indent_type"] == "STORE" and role != "kitchen":
+            return False
+        return True
+    return False
+
 # ---------------- PWA FILES ----------------
 
 @app.route("/manifest.json")
 def manifest():
-    return send_from_directory("static", "manifest.json")
+    return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
 
 @app.route("/sw.js")
 def service_worker():
-    return send_from_directory("static", "sw.js")
+    resp = send_from_directory("static", "sw.js", mimetype="application/javascript")
+    resp.headers["Service-Worker-Allowed"] = "/"
+    return resp
 
 # ---------------- AUTH ----------------
 
@@ -82,9 +100,13 @@ def home():
     cur.execute("SELECT id, name FROM departments WHERE company_id=%s AND is_active=TRUE ORDER BY id",
                 (user["company_id"],))
     departments = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
+    # Store dept id for store role
+    cur.execute("""SELECT id FROM departments WHERE company_id=%s AND name='Store'
+                   AND is_active=TRUE LIMIT 1""", (user["company_id"],))
+    srow = cur.fetchone()
+    store_dept_id = srow[0] if srow else (departments[0]["id"] if departments else 1)
     cur.close(); conn.close()
     perms = user_perms(user["id"])
-    # Veg user ke liye alag template
     if user["role"] == "veg":
         return render_template("veg_home.html", departments=departments,
                                user_name=user["full_name"] or user["user_id"],
@@ -93,7 +115,8 @@ def home():
     return render_template("home.html", departments=departments,
                            user_name=user["full_name"] or user["user_id"],
                            role=user["role"], perms=perms,
-                           today=date.today().isoformat())
+                           today=date.today().isoformat(),
+                           store_dept_id=store_dept_id)
 
 @app.route("/api/indents")
 def api_indents():
@@ -143,7 +166,7 @@ def api_indents_all():
     cur.close(); conn.close()
     return jsonify({"grouped": grouped})
 
-# ---------------- DEPARTMENTS ADMIN (Store + Admin) ----------------
+# ---------------- DEPARTMENTS ADMIN ----------------
 
 @app.route("/admin/departments")
 def admin_departments():
@@ -205,7 +228,6 @@ def toggle_department(did):
     conn.commit(); cur.close(); conn.close()
     return redirect(url_for("admin_departments"))
 
-# Department-wise items assign: Veg aur Store dono
 @app.route("/admin/departments/assign/<int:did>")
 def department_assign(did):
     user = current_user()
@@ -218,14 +240,21 @@ def department_assign(did):
         cur.close(); conn.close()
         return redirect(url_for("admin_departments"))
     dept_name = drow[0]
-    cur.execute("SELECT item_id FROM department_items WHERE department_id=%s", (did,))
-    assigned = {r[0] for r in cur.fetchall()}
+    cur.execute("""SELECT di.item_id, i.category FROM department_items di
+                   JOIN items i ON i.id = di.item_id
+                   WHERE di.department_id=%s""", (did,))
+    assigned_veg, assigned_store = set(), set()
+    for iid, cat in cur.fetchall():
+        if cat:
+            assigned_veg.add(iid)
+        else:
+            assigned_store.add(iid)
     cur.close(); conn.close()
-    return render_template("department_assign.html", dept_id=did, dept_name=dept_name, assigned=assigned)
+    return render_template("department_assign.html", dept_id=did, dept_name=dept_name,
+                           assigned_veg=assigned_veg, assigned_store=assigned_store)
 
 @app.route("/api/items/by_type")
 def api_items_by_type():
-    """Veg ya Store items list, checkbox ke liye."""
     user = current_user()
     if not user:
         return jsonify({"items": []}), 401
@@ -252,14 +281,12 @@ def save_department_assign(did):
     item_type = data.get("type", "VEG")
     item_ids = data.get("item_ids", [])
     conn = get_db(); cur = conn.cursor()
-    # Pehle is type ke items ko hatao
     if item_type == "VEG":
         cur.execute("""DELETE FROM department_items WHERE department_id=%s AND item_id IN
                        (SELECT id FROM items WHERE category IS NOT NULL)""", (did,))
     else:
         cur.execute("""DELETE FROM department_items WHERE department_id=%s AND item_id IN
                        (SELECT id FROM items WHERE category IS NULL)""", (did,))
-    # Ab naye items add karo
     for iid in item_ids:
         cur.execute("INSERT INTO department_items (department_id, item_id) VALUES (%s,%s) ON CONFLICT DO NOTHING",
                     (did, iid))
@@ -369,10 +396,11 @@ def delete_user(uid):
         return redirect(url_for("admin_users"))
     conn = get_db(); cur = conn.cursor()
     try:
-        cur.execute("DELETE FROM user_permissions WHERE user_id=%s", (uid,))
-        cur.execute("DELETE FROM users WHERE id=%s AND company_id=%s",
+        # Soft delete (FK safe)
+        cur.execute("UPDATE users SET is_active=FALSE WHERE id=%s AND company_id=%s",
                     (uid, user["company_id"]))
         conn.commit()
+        flash("User deactivated")
     except Exception as e:
         conn.rollback()
         flash(f"Error: {e}")
@@ -466,7 +494,7 @@ def admin_item_icon(iid):
     conn.commit(); cur.close(); conn.close()
     return redirect(url_for("admin_items"))
 
-# ---------------- STOCK MANAGEMENT (Store only) ----------------
+# ---------------- STOCK MANAGEMENT ----------------
 
 @app.route("/store/stock")
 def store_stock():
@@ -499,6 +527,34 @@ def stock_count():
         cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, qty_change, remarks, created_by)
                        VALUES (%s, %s, 'COUNT', %s, 'Physical count', %s)""",
                     (user["company_id"], it["id"], it["qty"], user["id"]))
+    conn.commit(); cur.close(); conn.close()
+    return jsonify({"ok": True})
+
+@app.route("/store/issue", methods=["POST"])
+def store_issue_manual():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return jsonify({"error": "auth"}), 401
+    data = request.get_json()
+    conn = get_db(); cur = conn.cursor()
+    for it in data["items"]:
+        iid, qty = int(it["id"]), float(it["qty"])
+        cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s",
+                    (user["company_id"], iid))
+        srow = cur.fetchone()
+        current = float(srow[0]) if srow else 0
+        new_qty = current - qty
+        if new_qty < 0:
+            cur.close(); conn.close()
+            return jsonify({"ok": False, "error": f"Stock kam hai: {it.get('name','')}"}), 400
+        cur.execute("""INSERT INTO stock (company_id, item_id, qty)
+                       VALUES (%s,%s,%s)
+                       ON CONFLICT (company_id, item_id)
+                       DO UPDATE SET qty = %s, updated_at = NOW()""",
+                    (user["company_id"], iid, new_qty, new_qty))
+        cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, ref_id, qty_change, remarks, created_by)
+                       VALUES (%s,%s,'ISSUE',NULL,%s,'Manual issue',%s)""",
+                    (user["company_id"], iid, -qty, user["id"]))
     conn.commit(); cur.close(); conn.close()
     return jsonify({"ok": True})
 
@@ -581,14 +637,12 @@ def indent_new():
                     (dept_id, user["company_id"]))
         drow = cur.fetchone()
         dept_name = drow[0] if drow else "Store"
-        # Department-wise items (assigned check)
         cur.execute("""SELECT i.id, i.name, i.icon_url, i.unit FROM items i
                        JOIN department_items di ON di.item_id = i.id
                        WHERE di.department_id=%s AND i.category IS NULL AND i.is_active=TRUE
                        ORDER BY i.name""", (dept_id,))
         items = [{"id": r[0], "name": r[1], "icon_url": r[2], "unit": r[3]}
                  for r in cur.fetchall()]
-        # Agar khaali hai, toh fallback: saare store items
         if not items and indent_type == "STORE":
             cur.execute("""SELECT id, name, icon_url, unit FROM items
                            WHERE company_id=%s AND category IS NULL AND is_active=TRUE
@@ -618,8 +672,18 @@ def indent_veg():
     if not user:
         return redirect(url_for("login_page"))
     dept_id = request.args.get("dept")
+    if not dept_id:
+        # Default: pehla active department
+        conn = get_db(); cur = conn.cursor()
+        cur.execute("SELECT id FROM departments WHERE company_id=%s AND is_active=TRUE ORDER BY id LIMIT 1",
+                    (user["company_id"],))
+        r = cur.fetchone()
+        cur.close(); conn.close()
+        if not r:
+            flash("Koi department nahi hai")
+            return redirect(url_for("home"))
+        dept_id = r[0]
     conn = get_db(); cur = conn.cursor()
-
     cur.execute("SELECT name FROM departments WHERE id=%s AND company_id=%s",
                 (dept_id, user["company_id"]))
     drow = cur.fetchone()
@@ -637,14 +701,12 @@ def indent_veg():
     indent_id = existing[0] if existing else None
     status = existing[1] if existing else None
 
-    # Department-wise veg items (assigned check)
     cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url
                    FROM items i
                    JOIN department_items di ON di.item_id = i.id
                    WHERE di.department_id=%s AND i.category IS NOT NULL AND i.is_active=TRUE
                    ORDER BY i.category, i.name""", (dept_id,))
     rows = cur.fetchall()
-    # Agar khaali hai, fallback: saare veg items
     if not rows:
         cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url
                        FROM items i
@@ -682,6 +744,25 @@ def indent_veg():
                            status=status or "NEW", status_class=status_class,
                            today=date.today().isoformat())
 
+# Alias for veg_home.html broken link
+@app.route("/veg/indent")
+def veg_indent_alias():
+    user = current_user()
+    if not user:
+        return redirect(url_for("login_page"))
+    dept_id = request.args.get("dept")
+    if not dept_id:
+        conn = get_db(); cur = conn.cursor()
+        cur.execute("SELECT id FROM departments WHERE company_id=%s AND is_active=TRUE ORDER BY id LIMIT 1",
+                    (user["company_id"],))
+        r = cur.fetchone()
+        cur.close(); conn.close()
+        if not r:
+            flash("Koi department nahi hai")
+            return redirect(url_for("home"))
+        dept_id = r[0]
+    return redirect(url_for("indent_veg", dept=dept_id))
+
 @app.route("/indent/veg", methods=["POST"])
 def indent_veg_create():
     user = current_user()
@@ -711,8 +792,15 @@ def indent_veg_update(iid):
     user = current_user()
     if not user:
         return jsonify({"error": "auth"}), 401
-    data = request.get_json()
     conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT id FROM indents
+                   WHERE id=%s AND company_id=%s AND indent_type='VEG'
+                     AND indent_date=CURRENT_DATE AND status IN ('PENDING','AUTHORIZED')""",
+                (iid, user["company_id"]))
+    if not cur.fetchone():
+        cur.close(); conn.close()
+        return jsonify({"ok": False, "error": "Indent locked ya mila nahi"}), 403
+    data = request.get_json()
     cur.execute("DELETE FROM indent_items WHERE indent_id=%s", (iid,))
     for it in data["items"]:
         cur.execute("INSERT INTO indent_items (indent_id, item_id, qty) VALUES (%s,%s,%s)",
@@ -720,7 +808,7 @@ def indent_veg_update(iid):
     conn.commit(); cur.close(); conn.close()
     return jsonify({"ok": True})
 
-# ---------------- VEG ISSUE (Veg user only) ----------------
+# ---------------- VEG ISSUE ----------------
 
 @app.route("/veg/issue")
 def veg_issue_list():
@@ -771,7 +859,7 @@ def veg_issue_detail(iid):
     cur.close(); conn.close()
     return render_template("veg_issue_detail.html", indent=indent, items=items)
 
-# ---------------- INDENT VIEW / AUTHORIZE / ISSUE (Store) ----------------
+# ---------------- INDENT VIEW / EDIT / AUTHORIZE / ISSUE ----------------
 
 @app.route("/indent/<int:iid>")
 def indent_view(iid):
@@ -780,7 +868,7 @@ def indent_view(iid):
         return redirect(url_for("login_page"))
     conn = get_db(); cur = conn.cursor()
     cur.execute("""SELECT i.id, i.indent_type, i.indent_date, i.status,
-                          d.name, COALESCE(u.full_name,u.user_id)
+                          d.name, COALESCE(u.full_name,u.user_id), i.department_id
                    FROM indents i
                    JOIN departments d ON d.id=i.department_id
                    JOIN users u ON u.id=i.created_by
@@ -790,7 +878,8 @@ def indent_view(iid):
         cur.close(); conn.close()
         return redirect(url_for("home"))
     indent = {"id": row[0], "indent_type": row[1], "indent_date": str(row[2]),
-              "status": row[3], "dept_name": row[4], "created_by_name": row[5]}
+              "status": row[3], "dept_name": row[4], "created_by_name": row[5],
+              "department_id": row[6]}
     cur.execute("""SELECT ii.id, it.name, ii.qty, ii.approved_qty, ii.remarks, it.unit, ii.issued_qty
                    FROM indent_items ii JOIN items it ON it.id=ii.item_id
                    WHERE ii.indent_id=%s ORDER BY ii.id""", (iid,))
@@ -800,8 +889,108 @@ def indent_view(iid):
               "issued_qty": float(r[6]) if r[6] is not None else None} for r in cur.fetchall()]
     cur.close(); conn.close()
     perms = user_perms(user["id"])
+    edit_allowed = can_edit_indent(user, indent)
+    delete_allowed = user["role"] in ("admin", "store") and indent["status"] in ("PENDING", "AUTHORIZED")
     return render_template("indent_view.html", indent=indent, items=items,
-                           role=user["role"], perms=perms)
+                           role=user["role"], perms=perms,
+                           edit_allowed=edit_allowed, delete_allowed=delete_allowed)
+
+@app.route("/indent/<int:iid>/edit", methods=["GET", "POST"])
+def indent_edit(iid):
+    user = current_user()
+    if not user:
+        return redirect(url_for("login_page"))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT id, indent_type, indent_date, status, department_id, company_id
+                   FROM indents WHERE id=%s AND company_id=%s""",
+                (iid, user["company_id"]))
+    row = cur.fetchone()
+    if not row:
+        cur.close(); conn.close()
+        return redirect(url_for("home"))
+    indent = {"id": row[0], "indent_type": row[1], "indent_date": str(row[2]),
+              "status": row[3], "department_id": row[4]}
+    if not can_edit_indent(user, indent):
+        cur.close(); conn.close()
+        flash("Aap ye indent edit nahi kar sakte")
+        return redirect(url_for("indent_view", iid=iid))
+
+    if request.method == "POST":
+        data = request.get_json()
+        # Sirf PENDING/AUTHORIZED indent edit ho sakta hai
+        cur.execute("DELETE FROM indent_items WHERE indent_id=%s", (iid,))
+        for it in data["items"]:
+            cur.execute("INSERT INTO indent_items (indent_id, item_id, qty) VALUES (%s,%s,%s)",
+                        (iid, it["id"], it["qty"]))
+        conn.commit(); cur.close(); conn.close()
+        return jsonify({"ok": True})
+
+    # GET: current items + available items
+    cur.execute("""SELECT ii.item_id, ii.qty FROM indent_items ii WHERE ii.indent_id=%s""", (iid,))
+    current_items = {r[0]: float(r[1]) for r in cur.fetchall()}
+
+    if indent["indent_type"] == "VEG":
+        cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url
+                       FROM items i
+                       JOIN department_items di ON di.item_id = i.id
+                       WHERE di.department_id=%s AND i.category IS NOT NULL AND i.is_active=TRUE
+                       ORDER BY i.category, i.name""", (indent["department_id"],))
+    else:
+        cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url
+                       FROM items i
+                       JOIN department_items di ON di.item_id = i.id
+                       WHERE di.department_id=%s AND i.category IS NULL AND i.is_active=TRUE
+                       ORDER BY i.name""", (indent["department_id"],))
+    rows = cur.fetchall()
+    if not rows:
+        # Fallback: saare items of that type
+        if indent["indent_type"] == "VEG":
+            cur.execute("""SELECT id, name, category, unit, icon_url FROM items
+                           WHERE company_id=%s AND category IS NOT NULL AND is_active=TRUE
+                           ORDER BY category, name""", (user["company_id"],))
+        else:
+            cur.execute("""SELECT id, name, category, unit, icon_url FROM items
+                           WHERE company_id=%s AND category IS NULL AND is_active=TRUE
+                           ORDER BY name""", (user["company_id"],))
+        rows = cur.fetchall()
+
+    grouped = {}
+    categories = []
+    for r in rows:
+        cat = r[2] or "Items"
+        if cat not in grouped:
+            grouped[cat] = []
+            categories.append(cat)
+        grouped[cat].append({"id": r[0], "name": r[1], "category": r[2],
+                             "unit": r[3], "icon_url": r[4],
+                             "qty": current_items.get(r[0], 0)})
+    cur.close(); conn.close()
+    return render_template("indent_edit.html", indent=indent,
+                           grouped=grouped, categories=categories,
+                           today=date.today().isoformat())
+
+@app.route("/indent/<int:iid>/delete", methods=["POST"])
+def indent_delete(iid):
+    """Store/Admin permanent delete — sirf PENDING/AUTHORIZED."""
+    user = current_user()
+    if not user:
+        return jsonify({"error": "auth"}), 401
+    if user["role"] not in ("admin", "store"):
+        return jsonify({"ok": False, "error": "Sirf Store/Admin delete kar sakte hain"}), 403
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("SELECT status FROM indents WHERE id=%s AND company_id=%s",
+                (iid, user["company_id"]))
+    row = cur.fetchone()
+    if not row:
+        cur.close(); conn.close()
+        return jsonify({"ok": False, "error": "Indent mila nahi"}), 404
+    if row[0] not in ("PENDING", "AUTHORIZED"):
+        cur.close(); conn.close()
+        return jsonify({"ok": False, "error": f"{row[0]} indent delete nahi ho sakta"}), 400
+    # Permanent delete (cascade indent_items)
+    cur.execute("DELETE FROM indents WHERE id=%s AND company_id=%s", (iid, user["company_id"]))
+    conn.commit(); cur.close(); conn.close()
+    return jsonify({"ok": True})
 
 @app.route("/indent/<int:iid>/authorize", methods=["POST"])
 def indent_authorize(iid):
@@ -810,6 +999,12 @@ def indent_authorize(iid):
         return jsonify({"error": "auth"}), 401
     data = request.get_json()
     conn = get_db(); cur = conn.cursor()
+    # Status validation
+    cur.execute("SELECT status FROM indents WHERE id=%s AND company_id=%s", (iid, user["company_id"]))
+    row = cur.fetchone()
+    if not row or row[0] not in ("PENDING",):
+        cur.close(); conn.close()
+        return jsonify({"ok": False, "error": "Ye indent authorize nahi ho sakta"}), 400
     for it in data["items"]:
         cur.execute("UPDATE indent_items SET approved_qty=%s WHERE id=%s AND indent_id=%s",
                     (it["approved_qty"], it["id"], iid))
@@ -832,7 +1027,7 @@ def indent_issue(iid):
         cur.close(); conn.close()
         return jsonify({"ok": False, "error": "Indent authorize nahi hai"}), 400
     for it in data["items"]:
-        qty = it["qty"]
+        qty = float(it["qty"])
         cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s",
                     (user["company_id"], it["item_id"]))
         srow = cur.fetchone()
@@ -840,7 +1035,7 @@ def indent_issue(iid):
         new_qty = current - qty
         if new_qty < 0:
             cur.close(); conn.close()
-            return jsonify({"ok": False, "error": f"Stock kam hai: {it['name']}"}), 400
+            return jsonify({"ok": False, "error": f"Stock kam hai: {it.get('name','')}"}), 400
         cur.execute("""INSERT INTO stock (company_id, item_id, qty)
                        VALUES (%s, %s, %s)
                        ON CONFLICT (company_id, item_id)
@@ -853,3 +1048,6 @@ def indent_issue(iid):
     cur.execute("UPDATE indents SET status='ISSUED' WHERE id=%s", (iid,))
     conn.commit(); cur.close(); conn.close()
     return jsonify({"ok": True})
+
+if __name__ == "__main__":
+    app.run(debug=True, host="0.0.0.0", port=5000)
