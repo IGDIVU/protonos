@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#6366f1">
+  <link rel="manifest" href="/manifest.json">
+  <title>Veg Manager - Amar ERP</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="profile">🥬 {{ user_name }} <small>{{ role }}</small></div>
+    <div class="actions">
+      <a href="/veg/issue">Issue</a>
+      <a href="/logout">Logout</a>
+    </div>
+  </header>
+
+  <!-- Veg user ke liye do bade sections -->
+  <div style="padding:1.2rem; display:grid; gap:1rem;">
+    <a href="/veg/indent" style="text-decoration:none;">
+      <div style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(16,185,129,.3);">
+        <div style="font-size:2rem; margin-bottom:.5rem;">📝</div>
+        <div style="font-size:1.3rem; font-weight:700;">Veg Indent</div>
+        <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Naya indent banayein ya edit karein</div>
+      </div>
+    </a>
+    <a href="/veg/issue" style="text-decoration:none;">
+      <div style="background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(245,158,11,.3);">
+        <div style="font-size:2rem; margin-bottom:.5rem;">📤</div>
+        <div style="font-size:1.3rem; font-weight:700;">Veg Issue</div>
+        <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Indent ke against issue karein</div>
+      </div>
+    </a>
+  </div>
+
+  <!-- Install App button -->
+  <div style="padding:1.2rem; text-align:center;">
+    <button id="installBtn" style="display:none; padding:1rem 2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:14px; font-weight:700; font-size:1rem; cursor:pointer; box-shadow:0 8px 20px rgba(99,102,241,.4);">
+      📲 App Install Karein
+    </button>
+  </div>
+
+  <script>
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBtn').style.display = 'block';
+    });
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        document.getElementById('installBtn').style.display = 'none';
+      }
+    });
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js');
+    }
+  </script>
+</body>
+</html>
