@@ -1,4 +1,6 @@
 const CACHE_NAME = 'amar-erp-v2';
+self.addEventListener('install', (e) => { self.skipWaiting(); });
+self.addEventListener('fetch', (e) => {});const CACHE_NAME = 'amar-erp-v2';
 const URLS_TO_CACHE = [
   '/login',
   '/static/css/style.css',
