@@ -7,10 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar">
-    <a href="/home">← Back</a>
-    <b>📦 Stock Management</b>
-  </header>
+  <header class="topbar"><a href="/home">← Back</a><b>📦 Stock Management</b></header>
 
   <div style="margin:1.2rem; display:flex; gap:1rem;">
     <button id="countModeBtn" class="btn-sm" style="padding:.7rem 1.2rem;">📋 Physical Count</button>
@@ -18,9 +15,7 @@
   </div>
 
   <table class="indent-table">
-    <thead>
-      <tr><th>Item</th><th>Unit</th><th>Current Stock</th><th>Enter Qty</th></tr>
-    </thead>
+    <thead><tr><th>Item</th><th>Unit</th><th>Current Stock</th><th>Enter Qty</th></tr></thead>
     <tbody>
       {% for it in items %}
       <tr data-item="{{ it.id }}" data-name="{{ it.name }}">
@@ -58,11 +53,7 @@
       document.querySelectorAll('tr[data-item]').forEach(tr => {
         const qty = parseFloat(tr.querySelector('.qty-input').value);
         if (qty > 0) {
-          items.push({
-            id: tr.dataset.item,
-            name: tr.dataset.name,
-            qty: qty
-          });
+          items.push({ id: tr.dataset.item, name: tr.dataset.name, qty: qty });
         }
       });
       if (!items.length) return alert('Koi qty daalein');
