@@ -17,8 +17,19 @@
     </div>
   </header>
 
-  <!-- Date picker for total -->
-  <div style="padding:1.2rem 1.2rem .3rem; display:flex; gap:.6rem; align-items:center; flex-wrap:wrap;">
+  <!-- ✅ NEW: Department selector -->
+  <div style="padding:1.2rem 1.2rem .3rem;">
+    <label style="font-weight:600; font-size:.9rem; display:block; margin-bottom:.4rem;">🏢 Department चुनें:</label>
+    <select id="deptSelect"
+            style="width:100%; padding:.85rem 1rem; border:1.5px solid #e5e7eb; border-radius:12px; font-family:inherit; font-size:.95rem; font-weight:600; background:#fff;">
+      {% for d in departments %}
+        <option value="{{ d.id }}">{{ d.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <!-- Date picker -->
+  <div style="padding:.8rem 1.2rem .3rem; display:flex; gap:.6rem; align-items:center; flex-wrap:wrap;">
     <label style="font-weight:600; font-size:.9rem;">📅 Date:</label>
     <input type="date" id="vegDate" value="{{ today }}"
            style="padding:.55rem .9rem; border:1.5px solid #e5e7eb; border-radius:10px; font-family:inherit;">
@@ -29,14 +40,17 @@
   </div>
 
   <div style="padding:1.2rem; display:grid; gap:1rem;">
-    <a href="/veg/indent" style="text-decoration:none;">
+    <!-- ✅ Veg Indent — dept param ke saath -->
+    <a id="indentLink" href="#" style="text-decoration:none;">
       <div style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(16,185,129,.3);">
         <div style="font-size:2rem; margin-bottom:.5rem;">📝</div>
         <div style="font-size:1.3rem; font-weight:700;">Veg Indent</div>
         <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Naya indent banayein ya edit karein</div>
       </div>
     </a>
-    <a href="/veg/issue" style="text-decoration:none;">
+
+    <!-- Veg Issue -->
+    <a id="issueLink" href="#" style="text-decoration:none;">
       <div style="background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(245,158,11,.3);">
         <div style="font-size:2rem; margin-bottom:.5rem;">📤</div>
         <div style="font-size:1.3rem; font-weight:700;">Veg Issue</div>
@@ -45,21 +59,33 @@
     </a>
   </div>
 
-  <!-- Total output area -->
+  <!-- Total output -->
   <div id="totalArea" style="padding:0 1.2rem 2rem;"></div>
 
   <div style="padding:0 1.2rem 2rem; text-align:center;">
-    <button id="installBtn" style="display:none; padding:1rem 2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:14px; font-weight:700; font-size:1rem; cursor:pointer; box-shadow:0 8px 20px rgba(99,102,241,.4);">
+    <button id="installBtn" style="display:none; padding:1rem 2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:14px; font-weight:700; font-size:1rem; cursor:pointer;">
       📲 App Install Karein
     </button>
   </div>
 
   <script>
-    // ---- install prompt ----
+    // ---------- Department link updater ----------
+    const deptSelect = document.getElementById('deptSelect');
+    const indentLink = document.getElementById('indentLink');
+    const issueLink  = document.getElementById('issueLink');
+
+    function updateDeptLinks() {
+      const dept = deptSelect.value;
+      indentLink.href = `/indent/veg?dept=${dept}`;
+      issueLink.href  = `/veg/issue`;   // issue list sab dept ka rehta hai
+    }
+    deptSelect.addEventListener('change', updateDeptLinks);
+    updateDeptLinks();
+
+    // ---------- Install prompt ----------
     let deferredPrompt;
     window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
+      e.preventDefault(); deferredPrompt = e;
       document.getElementById('installBtn').style.display = 'block';
     });
     document.getElementById('installBtn').addEventListener('click', async () => {
@@ -71,7 +97,7 @@
       }
     });
 
-    // ---- TOTAL / COPY ----
+    // ---------- Total / Copy ----------
     document.getElementById('loadTotalBtn').onclick = loadTotal;
     window.addEventListener('DOMContentLoaded', loadTotal);
 
@@ -108,15 +134,12 @@
           });
           area.innerHTML = html;
 
-          // bind copy buttons
           document.querySelectorAll('#totalArea .copy-btn').forEach(btn => {
             btn.addEventListener('click', (ev) => {
-              ev.stopPropagation();
-              ev.preventDefault();
+              ev.stopPropagation(); ev.preventDefault();
               copyTotal(btn.dataset.catid, btn.dataset.catname, btn);
             });
           });
-          // bind toggle headers
           document.querySelectorAll('#totalArea .veg-cat-header').forEach(h => {
             h.addEventListener('click', (ev) => {
               if (ev.target.closest('.copy-btn')) return;
@@ -127,28 +150,21 @@
         .catch(() => { area.innerHTML = '<p class="empty">Load fail ho gaya.</p>'; });
     }
 
-    // ---- Copy helpers (same as home.html) ----
     function copyTotal(catId, catName, btn) {
       const rows = document.querySelectorAll(`#${catId} tr`);
       const lines = [];
       rows.forEach(tr => {
-        const name = tr.children[0].innerText.trim();
-        const qty = tr.children[1].innerText.trim();
-        const unit = tr.children[2].innerText.trim();
-        lines.push(`${name}\t:\t${qty}\t${unit}`);
+        lines.push(`${tr.children[0].innerText.trim()}\t:\t${tr.children[1].innerText.trim()}\t${tr.children[2].innerText.trim()}`);
       });
       const text = lines.join('\n');
       copyTextSafe(text).then(ok => {
         if (ok) {
           showToast(`✅ ${catName} copied (${lines.length} items)`);
           if (btn) {
-            btn.classList.add('copied');
-            btn.textContent = '✅ Copied';
+            btn.classList.add('copied'); btn.textContent = '✅ Copied';
             setTimeout(() => { btn.classList.remove('copied'); btn.textContent = '📋 Copy'; }, 1500);
           }
-        } else {
-          showManualCopy(text, catName);
-        }
+        } else { showManualCopy(text, catName); }
       });
     }
 
@@ -158,49 +174,36 @@
       }
       return Promise.resolve(legacyCopy(text));
     }
-
     function legacyCopy(text) {
       try {
         const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
-        ta.setAttribute('readonly', '');
-        document.body.appendChild(ta);
+        ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+        ta.setAttribute('readonly', ''); document.body.appendChild(ta);
         ta.select(); ta.setSelectionRange(0, 999999);
         const ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-        return ok;
+        document.body.removeChild(ta); return ok;
       } catch { return false; }
     }
-
     function showManualCopy(text, catName) {
       const modal = document.createElement('div');
       modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;';
-      modal.innerHTML = `
-        <div style="background:#fff;border-radius:16px;padding:1.2rem;max-width:500px;width:100%;max-height:80vh;display:flex;flex-direction:column;">
-          <h3 style="margin-bottom:.8rem;">📋 ${catName} — Manual Copy</h3>
-          <p style="font-size:.85rem;color:#64748b;margin-bottom:.8rem;">Text select karo (long-press) aur copy karo:</p>
-          <textarea style="flex:1;min-height:200px;padding:.8rem;border:1.5px solid #e5e7eb;border-radius:10px;font-family:monospace;font-size:.85rem;" readonly></textarea>
-          <button style="margin-top:.8rem;padding:.7rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;" onclick="this.parentElement.parentElement.remove()">Close</button>
-        </div>`;
-      const ta = modal.querySelector('textarea');
-      ta.value = text;
+      modal.innerHTML = `<div style="background:#fff;border-radius:16px;padding:1.2rem;max-width:500px;width:100%;max-height:80vh;display:flex;flex-direction:column;">
+        <h3 style="margin-bottom:.8rem;">📋 ${catName} — Manual Copy</h3>
+        <textarea style="flex:1;min-height:200px;padding:.8rem;border:1.5px solid #e5e7eb;border-radius:10px;font-family:monospace;font-size:.85rem;" readonly></textarea>
+        <button style="margin-top:.8rem;padding:.7rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;" onclick="this.parentElement.parentElement.remove()">Close</button>
+      </div>`;
+      modal.querySelector('textarea').value = text;
       document.body.appendChild(modal);
-      setTimeout(() => { ta.focus(); ta.select(); }, 100);
+      setTimeout(() => { const ta = modal.querySelector('textarea'); ta.focus(); ta.select(); }, 100);
     }
-
     function showToast(msg) {
       const t = document.createElement('div');
-      t.className = 'toast show';
-      t.textContent = msg;
+      t.className = 'toast show'; t.textContent = msg;
       document.body.appendChild(t);
       setTimeout(() => t.remove(), 2200);
     }
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(e => console.log('SW:', e));
-    }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
   </script>
 </body>
 </html>
