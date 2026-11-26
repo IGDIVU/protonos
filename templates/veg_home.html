@@ -17,6 +17,17 @@
     </div>
   </header>
 
+  <!-- Date picker for total -->
+  <div style="padding:1.2rem 1.2rem .3rem; display:flex; gap:.6rem; align-items:center; flex-wrap:wrap;">
+    <label style="font-weight:600; font-size:.9rem;">📅 Date:</label>
+    <input type="date" id="vegDate" value="{{ today }}"
+           style="padding:.55rem .9rem; border:1.5px solid #e5e7eb; border-radius:10px; font-family:inherit;">
+    <button id="loadTotalBtn"
+            style="padding:.55rem 1.1rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:10px; font-weight:700; cursor:pointer;">
+      📊 View Total
+    </button>
+  </div>
+
   <div style="padding:1.2rem; display:grid; gap:1rem;">
     <a href="/veg/indent" style="text-decoration:none;">
       <div style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(16,185,129,.3);">
@@ -34,13 +45,17 @@
     </a>
   </div>
 
-  <div style="padding:1.2rem; text-align:center;">
+  <!-- Total output area -->
+  <div id="totalArea" style="padding:0 1.2rem 2rem;"></div>
+
+  <div style="padding:0 1.2rem 2rem; text-align:center;">
     <button id="installBtn" style="display:none; padding:1rem 2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:14px; font-weight:700; font-size:1rem; cursor:pointer; box-shadow:0 8px 20px rgba(99,102,241,.4);">
       📲 App Install Karein
     </button>
   </div>
 
   <script>
+    // ---- install prompt ----
     let deferredPrompt;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -55,6 +70,134 @@
         document.getElementById('installBtn').style.display = 'none';
       }
     });
+
+    // ---- TOTAL / COPY ----
+    document.getElementById('loadTotalBtn').onclick = loadTotal;
+    window.addEventListener('DOMContentLoaded', loadTotal);
+
+    function loadTotal() {
+      const dateVal = document.getElementById('vegDate').value || '{{ today }}';
+      const area = document.getElementById('totalArea');
+      area.innerHTML = '<p class="empty">Loading...</p>';
+      fetch(`/api/indents/all?date=${dateVal}&type=VEG`)
+        .then(r => r.json())
+        .then(data => {
+          const grouped = data.grouped || {};
+          if (!Object.keys(grouped).length) {
+            area.innerHTML = `<p class="empty">Is date pe koi veg indent nahi hai.</p>`;
+            return;
+          }
+          let html = `<h3>Total Veg — ${dateVal}</h3>`;
+          Object.keys(grouped).forEach((cat, idx) => {
+            const items = grouped[cat];
+            const safeCatId = `vegcat_${idx}`;
+            html += `<div class="veg-cat open" data-cat="${cat}" style="margin-bottom:1rem;">
+              <div class="veg-cat-header" style="position:relative;">
+                <span class="cat-name">${cat} <span class="count">${items.length}</span></span>
+                <button type="button" class="copy-btn" data-catid="${safeCatId}" data-catname="${cat}">📋 Copy</button>
+                <span class="toggle-icon">▼</span>
+              </div>
+              <div class="veg-cat-body">
+                <table class="indent-table" style="margin:0; width:100%;">
+                  <thead><tr><th>Item</th><th>Total Qty</th><th>Unit</th></tr></thead>
+                  <tbody id="${safeCatId}">`;
+            items.forEach(it => {
+              html += `<tr><td>${it.name}</td><td><b>${it.total_qty}</b></td><td>${it.unit}</td></tr>`;
+            });
+            html += `</tbody></table></div></div>`;
+          });
+          area.innerHTML = html;
+
+          // bind copy buttons
+          document.querySelectorAll('#totalArea .copy-btn').forEach(btn => {
+            btn.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              ev.preventDefault();
+              copyTotal(btn.dataset.catid, btn.dataset.catname, btn);
+            });
+          });
+          // bind toggle headers
+          document.querySelectorAll('#totalArea .veg-cat-header').forEach(h => {
+            h.addEventListener('click', (ev) => {
+              if (ev.target.closest('.copy-btn')) return;
+              h.parentElement.classList.toggle('open');
+            });
+          });
+        })
+        .catch(() => { area.innerHTML = '<p class="empty">Load fail ho gaya.</p>'; });
+    }
+
+    // ---- Copy helpers (same as home.html) ----
+    function copyTotal(catId, catName, btn) {
+      const rows = document.querySelectorAll(`#${catId} tr`);
+      const lines = [];
+      rows.forEach(tr => {
+        const name = tr.children[0].innerText.trim();
+        const qty = tr.children[1].innerText.trim();
+        const unit = tr.children[2].innerText.trim();
+        lines.push(`${name}\t:\t${qty}\t${unit}`);
+      });
+      const text = lines.join('\n');
+      copyTextSafe(text).then(ok => {
+        if (ok) {
+          showToast(`✅ ${catName} copied (${lines.length} items)`);
+          if (btn) {
+            btn.classList.add('copied');
+            btn.textContent = '✅ Copied';
+            setTimeout(() => { btn.classList.remove('copied'); btn.textContent = '📋 Copy'; }, 1500);
+          }
+        } else {
+          showManualCopy(text, catName);
+        }
+      });
+    }
+
+    function copyTextSafe(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopy(text));
+      }
+      return Promise.resolve(legacyCopy(text));
+    }
+
+    function legacyCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.setAttribute('readonly', '');
+        document.body.appendChild(ta);
+        ta.select(); ta.setSelectionRange(0, 999999);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch { return false; }
+    }
+
+    function showManualCopy(text, catName) {
+      const modal = document.createElement('div');
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;';
+      modal.innerHTML = `
+        <div style="background:#fff;border-radius:16px;padding:1.2rem;max-width:500px;width:100%;max-height:80vh;display:flex;flex-direction:column;">
+          <h3 style="margin-bottom:.8rem;">📋 ${catName} — Manual Copy</h3>
+          <p style="font-size:.85rem;color:#64748b;margin-bottom:.8rem;">Text select karo (long-press) aur copy karo:</p>
+          <textarea style="flex:1;min-height:200px;padding:.8rem;border:1.5px solid #e5e7eb;border-radius:10px;font-family:monospace;font-size:.85rem;" readonly></textarea>
+          <button style="margin-top:.8rem;padding:.7rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;" onclick="this.parentElement.parentElement.remove()">Close</button>
+        </div>`;
+      const ta = modal.querySelector('textarea');
+      ta.value = text;
+      document.body.appendChild(modal);
+      setTimeout(() => { ta.focus(); ta.select(); }, 100);
+    }
+
+    function showToast(msg) {
+      const t = document.createElement('div');
+      t.className = 'toast show';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2200);
+    }
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(e => console.log('SW:', e));
     }
