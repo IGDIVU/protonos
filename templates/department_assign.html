@@ -14,6 +14,10 @@
     <button class="cat-tab" data-type="STORE">📦 Store Items</button>
   </div>
 
+  <div style="margin:1rem 1.2rem; padding:.7rem 1rem; background:#fef3c7; border-radius:10px; font-size:.85rem; color:#92400e;">
+    💡 <b>Daily Qty</b> — set a fixed quantity for items that are indented every day. These will be pre-filled on the indent page.
+  </div>
+
   <div id="itemContainer" style="padding:1rem;">
     <p style="color:#64748b;">Loading...</p>
   </div>
@@ -26,16 +30,24 @@
 
   <script>
     const DEPT_ID = {{ dept_id }};
-    const ASSIGNED_VEG = new Set({{ assigned_veg|list|tojson }});
-    const ASSIGNED_STORE = new Set({{ assigned_store|list|tojson }});
+    const ASSIGNED_VEG   = new Set({{ assigned_veg|list|tojson }}.map(Number));
+    const ASSIGNED_STORE = new Set({{ assigned_store|list|tojson }}.map(Number));
+    const FIXED_QTYS     = {{ fixed_qtys|tojson }};
     let currentType = 'VEG';
+
+    // Select all on focus
+    document.querySelectorAll('input[type="number"]').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+      });
+    });
 
     async function loadItems() {
       const res = await fetch(`/api/items/by_type?type=${currentType}`);
       const data = await res.json();
       const container = document.getElementById('itemContainer');
       if (!data.items.length) {
-        container.innerHTML = `<p class="empty">Koi ${currentType} item nahi hai. Pehle Item Master se add karein.</p>`;
+        container.innerHTML = `<p class="empty">No ${currentType} items found. Add them in Item Master first.</p>`;
         return;
       }
       const assigned = currentType === 'VEG' ? ASSIGNED_VEG : ASSIGNED_STORE;
@@ -53,18 +65,28 @@
             <span class="toggle-icon">▼</span>
           </div>
           <div class="veg-cat-body" style="max-height:none;">
-            <div style="padding:1rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:.6rem;">`;
+            <div style="padding:1rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:.6rem;">`;
         grouped[cat].forEach(it => {
           const checked = assigned.has(it.id) ? 'checked' : '';
-          html += `<label style="display:flex; align-items:center; gap:.5rem; padding:.6rem; background:#f8fafc; border-radius:10px; cursor:pointer; font-size:.9rem;">
+          const fq = FIXED_QTYS[it.id] !== undefined ? FIXED_QTYS[it.id] : '';
+          html += `<div style="display:flex; align-items:center; gap:.5rem; padding:.6rem; background:#f8fafc; border-radius:10px; font-size:.9rem;">
             <input type="checkbox" value="${it.id}" ${checked} class="item-check">
-            <span>${it.name}</span>
-            <small style="color:#94a3b8;">(${it.unit})</small>
-          </label>`;
+            <span style="flex:1;">${it.name} <small style="color:#94a3b8;">(${it.unit})</small></span>
+            <input type="number" class="fixed-qty-input" data-item="${it.id}"
+                   value="${fq}" placeholder="Daily" min="0" step="0.5"
+                   style="width:80px; padding:.35rem .5rem; border:1.5px solid #e5e7eb; border-radius:8px; font-size:.8rem; font-family:inherit;">
+          </div>`;
         });
         html += `</div></div></div>`;
       });
       container.innerHTML = html;
+
+      // Re-attach select-all to newly rendered inputs
+      container.querySelectorAll('input[type="number"]').forEach(inp => {
+        inp.addEventListener('focus', () => {
+          setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+        });
+      });
     }
 
     document.querySelectorAll('#typeTabs .cat-tab').forEach(tab => {
@@ -77,16 +99,31 @@
     });
 
     document.getElementById('saveBtn').onclick = async () => {
-      const ids = [];
-      document.querySelectorAll('.item-check:checked').forEach(cb => ids.push(parseInt(cb.value)));
+      const items = [];
+      document.querySelectorAll('.item-check:checked').forEach(cb => {
+        const iid = parseInt(cb.value);
+        const qtyInput = document.querySelector(`.fixed-qty-input[data-item="${iid}"]`);
+        const fq = qtyInput && qtyInput.value.trim() !== '' ? parseFloat(qtyInput.value) : null;
+        items.push({ id: iid, fixed_qty: fq });
+      });
       const res = await fetch(`/admin/departments/assign/${DEPT_ID}/save`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({type: currentType, item_ids: ids})
+        body: JSON.stringify({type: currentType, items: items})
       });
       const data = await res.json();
-      if (data.ok) alert('Save ho gaya!');
-      else alert('Error: ' + (data.error || 'Unknown'));
+      if (data.ok) {
+        alert('Saved! Daily qty is now set for the checked items.');
+        if (currentType === 'VEG') {
+          ASSIGNED_VEG.clear();
+          items.forEach(it => ASSIGNED_VEG.add(it.id));
+        } else {
+          ASSIGNED_STORE.clear();
+          items.forEach(it => ASSIGNED_STORE.add(it.id));
+        }
+      } else {
+        alert('Error: ' + (data.error || 'Unknown'));
+      }
     };
 
     loadItems();
