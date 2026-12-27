@@ -17,7 +17,7 @@
   {% endwith %}
 
   <form method="POST" action="/admin/users/edit/{{ edit_u.id }}" class="add-form">
-    <label style="width:100%"><b>User ID:</b> {{ edit_u.user_id }} (change nahi hoga)</label>
+    <label style="width:100%"><b>User ID:</b> {{ edit_u.user_id }} (cannot be changed)</label>
 
     <input type="text" name="full_name" placeholder="Full Name"
            value="{{ edit_u.full_name or '' }}">
@@ -30,7 +30,7 @@
       <option value="staff"   {% if edit_u.role=='staff'   %}selected{% endif %}>Staff</option>
     </select>
 
-    <input type="password" name="password" placeholder="Naya password (khali chhodne par purana rahega)">
+    <input type="password" name="password" placeholder="New password (leave blank to keep current)">
 
     <div class="perm-box">
       {% for p in all_perms %}
@@ -43,5 +43,13 @@
 
     <button type="submit">Save Changes</button>
   </form>
+
+  <script>
+    document.querySelectorAll('input[type="text"], input[type="password"]').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+      });
+    });
+  </script>
 </body>
 </html>
