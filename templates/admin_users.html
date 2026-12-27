@@ -55,7 +55,7 @@
           </form>
           {% if u.id != current_user_id %}
           <form method="POST" action="/admin/users/delete/{{ u.id }}" style="display:inline"
-                onsubmit="return confirm('Deactivate karna hai?');">
+                onsubmit="return confirm('Deactivate this user?');">
             <button type="submit" class="btn-sm btn-danger">Delete</button>
           </form>
           {% endif %}
@@ -64,5 +64,13 @@
       {% endfor %}
     </tbody>
   </table>
+
+  <script>
+    document.querySelectorAll('input[type="text"], input[type="password"]').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+      });
+    });
+  </script>
 </body>
 </html>
