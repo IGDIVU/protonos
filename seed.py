@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS departments (id SERIAL PRIMARY KEY, company_id INT RE
 CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE, user_id VARCHAR(50) NOT NULL, password_hash VARCHAR(255) NOT NULL, full_name VARCHAR(100), role VARCHAR(30) NOT NULL, is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, user_id));
 CREATE TABLE IF NOT EXISTS user_permissions (id SERIAL PRIMARY KEY, user_id INT REFERENCES users(id) ON DELETE CASCADE, permission VARCHAR(50) NOT NULL, UNIQUE(user_id, permission));
 CREATE TABLE IF NOT EXISTS items (id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE, name VARCHAR(150) NOT NULL, category VARCHAR(80), unit VARCHAR(20) DEFAULT 'KG', icon_url VARCHAR(255), is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW());
-CREATE TABLE IF NOT EXISTS department_items (id SERIAL PRIMARY KEY, department_id INT REFERENCES departments(id) ON DELETE CASCADE, item_id INT REFERENCES items(id) ON DELETE CASCADE, UNIQUE(department_id, item_id));
+CREATE TABLE IF NOT EXISTS department_items (id SERIAL PRIMARY KEY, department_id INT REFERENCES departments(id) ON DELETE CASCADE, item_id INT REFERENCES items(id) ON DELETE CASCADE, fixed_qty NUMERIC(10,2), UNIQUE(department_id, item_id));
 CREATE TABLE IF NOT EXISTS indents (id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE, department_id INT REFERENCES departments(id), indent_type VARCHAR(20) NOT NULL, indent_date DATE NOT NULL, status VARCHAR(20) DEFAULT 'PENDING', created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW(), authorized_by INT REFERENCES users(id), authorized_at TIMESTAMP);
 CREATE TABLE IF NOT EXISTS indent_items (id SERIAL PRIMARY KEY, indent_id INT REFERENCES indents(id) ON DELETE CASCADE, item_id INT REFERENCES items(id), qty NUMERIC(10,2) NOT NULL, approved_qty NUMERIC(10,2), issued_qty NUMERIC(10,2), remarks VARCHAR(255));
 CREATE TABLE IF NOT EXISTS stock (id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE, item_id INT REFERENCES items(id), qty NUMERIC(12,2) DEFAULT 0, updated_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, item_id));
@@ -18,11 +18,14 @@ CREATE TABLE IF NOT EXISTS stock_ledger (id SERIAL PRIMARY KEY, company_id INT R
 CREATE TABLE IF NOT EXISTS grn (id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE, grn_date DATE NOT NULL DEFAULT CURRENT_DATE, supplier_name VARCHAR(150), invoice_no VARCHAR(100), remarks VARCHAR(255), created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW());
 CREATE TABLE IF NOT EXISTS grn_items (id SERIAL PRIMARY KEY, grn_id INT REFERENCES grn(id) ON DELETE CASCADE, item_id INT REFERENCES items(id), qty NUMERIC(12,2) NOT NULL, rate NUMERIC(12,2));
 """)
-cur.execute("DROP TABLE IF EXISTS item_departments CASCADE;")
+
+# Migration: add fixed_qty column to existing department_items table
+cur.execute("ALTER TABLE department_items ADD COLUMN IF NOT EXISTS fixed_qty NUMERIC(10,2);")
 
 cur.execute("SELECT id FROM companies WHERE code='AMAR'")
 row = cur.fetchone()
-if row: company_id = row[0]
+if row:
+    company_id = row[0]
 else:
     cur.execute("INSERT INTO companies (code, name) VALUES ('AMAR','Amar Restaurant') RETURNING id")
     company_id = cur.fetchone()[0]
@@ -30,11 +33,13 @@ else:
 dept_names = ['Tandoor','Chinese','Chaat','Juice','Bakery','Main Kitchen','Store','Bar']
 cur.execute("SELECT COUNT(*) FROM departments WHERE company_id=%s", (company_id,))
 if cur.fetchone()[0] == 0:
-    for d in dept_names: cur.execute("INSERT INTO departments (company_id, name) VALUES (%s,%s)", (company_id, d))
+    for d in dept_names:
+        cur.execute("INSERT INTO departments (company_id, name) VALUES (%s,%s)", (company_id, d))
 
 cur.execute("SELECT id FROM users WHERE user_id='admin' AND company_id=%s", (company_id,))
 row = cur.fetchone()
-if row: admin_id = row[0]
+if row:
+    admin_id = row[0]
 else:
     pwd_hash = generate_password_hash("admin123")
     cur.execute("INSERT INTO users (company_id, user_id, password_hash, full_name, role) VALUES (%s,'admin',%s,'Admin','admin') RETURNING id", (company_id, pwd_hash))
@@ -65,9 +70,10 @@ if cur.fetchone()[0] == 0:
         if cat:
             cur.execute("SELECT id FROM departments WHERE company_id=%s AND name=%s", (company_id, cat))
             drow = cur.fetchone()
-            if drow: cur.execute("INSERT INTO department_items (department_id, item_id) VALUES (%s,%s) ON CONFLICT DO NOTHING", (drow[0], item_id))
+            if drow:
+                cur.execute("INSERT INTO department_items (department_id, item_id) VALUES (%s,%s) ON CONFLICT DO NOTHING", (drow[0], item_id))
 
 conn.commit()
 cur.close()
 conn.close()
-print("✅ Seed done! Login: AMAR / admin / admin123")
+print("Seed complete. Login: AMAR / admin / admin123")
