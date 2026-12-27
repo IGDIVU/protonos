@@ -1,6 +1,4 @@
-const CACHE_NAME = 'amar-erp-v2';
-self.addEventListener('install', (e) => { self.skipWaiting(); });
-self.addEventListener('fetch', (e) => {});const CACHE_NAME = 'amar-erp-v2';
+const CACHE_NAME = 'amar-erp-v3';
 const URLS_TO_CACHE = [
   '/login',
   '/static/css/style.css',
@@ -23,7 +21,6 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first strategy (data fresh rahe, offline pe cache se serve)
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -32,10 +29,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then(resp => {
-        // Static assets ko cache karo
         if (event.request.url.includes('/static/')) {
           const respClone = resp.clone();
-          caches.open(CACHE_NAME).then(c => c.put(event.request, respClone)).catch(()=>{});
+          caches.open(CACHE_NAME).then(c => c.put(event.request, respClone)).catch(() => {});
         }
         return resp;
       })
