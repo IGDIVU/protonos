@@ -23,23 +23,32 @@
     </form>
 
     <table class="indent-table">
-      <thead><tr><th>Name</th><th>Category</th><th>Unit</th><th>Actions</th><th>Icon URL</th></tr></thead>
+      <thead><tr><th>Edit Item</th><th>Actions</th><th>Icon URL</th></tr></thead>
       <tbody>
         {% for it in items %}{% if it.category %}
         <tr>
           <td>
-            <form method="POST" action="/admin/items/edit/{{ it.id }}" style="display:flex;gap:.3rem;align-items:center;">
-              <input type="text" name="name" value="{{ it.name }}" style="width:120px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+            <form method="POST" action="/admin/items/edit/{{ it.id }}"
+                  style="display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;">
+              <input type="text" name="name" value="{{ it.name }}"
+                     style="width:130px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+              <input type="text" name="category" value="{{ it.category }}"
+                     style="width:110px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+              <input type="text" name="unit" value="{{ it.unit }}"
+                     style="width:70px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+              <button type="submit" class="btn-sm">Save</button>
+            </form>
           </td>
-          <td><input type="text" name="category" value="{{ it.category }}" style="width:100px;padding:.35rem;border:1px solid #ddd;border-radius:6px;"></td>
-          <td><input type="text" name="unit" value="{{ it.unit }}" style="width:60px;padding:.35rem;border:1px solid #ddd;border-radius:6px;"></td>
-          <td>
-            <button type="submit" class="btn-sm">Save</button></form>
-            <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline" onsubmit="return confirm('Deactivate?');"><button type="submit" class="btn-sm btn-danger">Delete</button></form>
+          <td style="white-space:nowrap;">
+            <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline"
+                  onsubmit="return confirm('Deactivate this item?');">
+              <button type="submit" class="btn-sm btn-danger">Delete</button>
+            </form>
           </td>
           <td>
             <form method="POST" action="/admin/items/icon/{{ it.id }}" style="display:flex;gap:.3rem;">
-              <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..." style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
+              <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..."
+                     style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
               <button type="submit" class="btn-sm">Set</button>
             </form>
           </td>
@@ -58,25 +67,31 @@
     </form>
 
     <table class="indent-table">
-      <thead><tr><th>Name</th><th>Unit</th><th>Actions</th><th>Icon URL</th></tr></thead>
+      <thead><tr><th>Edit Item</th><th>Actions</th><th>Icon URL</th></tr></thead>
       <tbody>
         {% for it in items %}{% if not it.category %}
         <tr>
           <td>
-            <form method="POST" action="/admin/items/edit/{{ it.id }}" style="display:flex;gap:.3rem;align-items:center;">
-              <input type="text" name="name" value="{{ it.name }}" style="width:120px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+            <form method="POST" action="/admin/items/edit/{{ it.id }}"
+                  style="display:flex;gap:.3rem;align-items:center;">
+              <input type="text" name="name" value="{{ it.name }}"
+                     style="width:150px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+              <input type="text" name="unit" value="{{ it.unit }}"
+                     style="width:70px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+              <input type="hidden" name="category" value="">
+              <button type="submit" class="btn-sm">Save</button>
+            </form>
           </td>
-          <td>
-            <input type="text" name="unit" value="{{ it.unit }}" style="width:60px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-            <input type="hidden" name="category" value="">
-          </td>
-          <td>
-            <button type="submit" class="btn-sm">Save</button></form>
-            <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline" onsubmit="return confirm('Deactivate?');"><button type="submit" class="btn-sm btn-danger">Delete</button></form>
+          <td style="white-space:nowrap;">
+            <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline"
+                  onsubmit="return confirm('Deactivate this item?');">
+              <button type="submit" class="btn-sm btn-danger">Delete</button>
+            </form>
           </td>
           <td>
             <form method="POST" action="/admin/items/icon/{{ it.id }}" style="display:flex;gap:.3rem;">
-              <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..." style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
+              <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..."
+                     style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
               <button type="submit" class="btn-sm">Set</button>
             </form>
           </td>
@@ -87,6 +102,14 @@
   </div>
 
   <script>
+    // Select all on focus for inputs
+    document.querySelectorAll('input[type="text"], input[type="number"], input[type="password"]').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+      });
+    });
+
+    // Tab switching
     document.querySelectorAll('#itemTabs .cat-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('#itemTabs .cat-tab').forEach(t => t.classList.remove('active'));
