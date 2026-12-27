@@ -23,7 +23,7 @@
       <span class="item-unit">{{ it.unit }}</span>
       <span class="qty-box">
         <button class="minus" type="button">−</button>
-        <input type="number" class="qty" value="0" min="0" step="0.5">
+        <input type="number" class="qty" value="{{ it.qty or 0 }}" min="0" step="0.5">
         <button class="plus" type="button">+</button>
       </span>
     </li>

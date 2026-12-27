@@ -5,4 +5,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 def get_db():
-    return psycopg2.connect(os.getenv("DATABASE_URL"))
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    conn = psycopg2.connect(database_url)
+    cur = conn.cursor()
+    cur.execute("SELECT to_regclass('department_items')")
+    if cur.fetchone()[0]:
+        cur.execute("ALTER TABLE department_items ADD COLUMN IF NOT EXISTS fixed_qty NUMERIC(10,2)")
+        conn.commit()
+    cur.close()
+    return conn

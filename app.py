@@ -3,7 +3,10 @@ import secrets
 from datetime import date
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_from_directory, Response
 from werkzeug.security import check_password_hash, generate_password_hash
+from dotenv import load_dotenv
 from db import get_db
+
+load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
@@ -102,6 +105,11 @@ def pwa_icon(size):
         <text x="50%" y="55%" font-family="Arial" font-size="{int(size*0.6)}px" fill="#fff" text-anchor="middle" dominant-baseline="middle" font-weight="bold">A</text>
     </svg>'''
     return Response(svg, mimetype="image/svg+xml")
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return send_from_directory("static", "icon-192.png", mimetype="image/png")
 
 
 @app.route("/sw.js")
@@ -825,8 +833,9 @@ def indent_new():
 
         cur.close()
         conn.close()
-        return render_template("indent_store.html",
+        return render_template("indent_punch.html",
                                dept_id=dept_id, dept_name=dept_name,
+                               indent_type=indent_type,
                                items=items, indent_id=indent_id,
                                is_locked=is_locked,
                                status=status or "NEW",
@@ -835,6 +844,33 @@ def indent_new():
 
     # POST branch
     data = request.get_json()
+    if not data:
+        return jsonify({"ok": False, "error": "Invalid request"}), 400
+    indent_type = data.get("indent_type")
+    if indent_type not in ("STORE", "VEG"):
+        return jsonify({"ok": False, "error": "Invalid indent type"}), 400
+    dept_id = data.get("dept")
+    items = data.get("items")
+    if not dept_id or not isinstance(items, list):
+        return jsonify({"ok": False, "error": "Invalid request"}), 400
+    try:
+        dept_id = int(dept_id)
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Invalid department"}), 400
+    normalized_items = []
+    for it in items:
+        try:
+            item_id = int(it["id"])
+            qty = float(it["qty"])
+        except (KeyError, TypeError, ValueError):
+            return jsonify({"ok": False, "error": "Invalid item"}), 400
+        if qty < 0:
+            return jsonify({"ok": False, "error": "Quantity cannot be negative"}), 400
+        if qty > 0:
+            normalized_items.append({"id": item_id, "qty": qty})
+    if not normalized_items:
+        return jsonify({"ok": False, "error": "Please select at least one item"}), 400
+
     perms = user_perms(user["id"])
     if user["role"] not in ("admin", "store", "veg", "kitchen") and "indent_punch" not in perms:
         return jsonify({"ok": False, "error": "forbidden"}), 403
@@ -842,17 +878,26 @@ def indent_new():
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT 1 FROM departments WHERE id=%s AND company_id=%s AND is_active=TRUE",
-                (data["dept"], user["company_id"]))
+                (dept_id, user["company_id"]))
     if not cur.fetchone():
         cur.close()
         conn.close()
         return jsonify({"ok": False, "error": "Invalid department"}), 400
 
+    cur.execute("""SELECT id FROM indents
+                   WHERE company_id=%s AND department_id=%s
+                     AND indent_type=%s AND indent_date=CURRENT_DATE LIMIT 1""",
+                (user["company_id"], dept_id, indent_type))
+    if cur.fetchone():
+        cur.close()
+        conn.close()
+        return jsonify({"ok": False, "error": "Today's indent already exists"}), 400
+
     cur.execute("""INSERT INTO indents (company_id, department_id, indent_type, indent_date, status, created_by)
                    VALUES (%s,%s,%s,CURRENT_DATE,'PENDING',%s) RETURNING id""",
-                (user["company_id"], data["dept"], data["indent_type"], user["id"]))
+                (user["company_id"], dept_id, indent_type, user["id"]))
     indent_id = cur.fetchone()[0]
-    for it in data["items"]:
+    for it in normalized_items:
         cur.execute("INSERT INTO indent_items (indent_id, item_id, qty) VALUES (%s,%s,%s)",
                     (indent_id, it["id"], it["qty"]))
     conn.commit()
@@ -974,25 +1019,48 @@ def indent_veg_create():
     if not user:
         return jsonify({"error": "auth"}), 401
     data = request.get_json()
+    if not data:
+        return jsonify({"ok": False, "error": "Invalid request"}), 400
+    try:
+        dept_id = int(data["dept"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Invalid department"}), 400
+    items = data.get("items")
+    if not isinstance(items, list):
+        return jsonify({"ok": False, "error": "Invalid request"}), 400
+    normalized_items = []
+    for it in items:
+        try:
+            item_id = int(it["id"])
+            qty = float(it["qty"])
+        except (KeyError, TypeError, ValueError):
+            return jsonify({"ok": False, "error": "Invalid item"}), 400
+        if qty < 0:
+            return jsonify({"ok": False, "error": "Quantity cannot be negative"}), 400
+        if qty > 0:
+            normalized_items.append({"id": item_id, "qty": qty})
+    if not normalized_items:
+        return jsonify({"ok": False, "error": "Please select at least one item"}), 400
+
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT 1 FROM departments WHERE id=%s AND company_id=%s AND is_active=TRUE",
-                (data["dept"], user["company_id"]))
+                (dept_id, user["company_id"]))
     if not cur.fetchone():
         cur.close()
         conn.close()
         return jsonify({"ok": False, "error": "Invalid department"}), 400
     cur.execute("SELECT id FROM indents WHERE company_id=%s AND department_id=%s AND indent_type='VEG' AND indent_date=CURRENT_DATE LIMIT 1",
-                (user["company_id"], data["dept"]))
+                (user["company_id"], dept_id))
     if cur.fetchone():
         cur.close()
         conn.close()
         return jsonify({"ok": False, "error": "Today's Veg Indent already exists"}), 400
     cur.execute("""INSERT INTO indents (company_id, department_id, indent_type, indent_date, status, created_by)
                    VALUES (%s,%s,'VEG',CURRENT_DATE,'PENDING',%s) RETURNING id""",
-                (user["company_id"], data["dept"], user["id"]))
+                (user["company_id"], dept_id, user["id"]))
     indent_id = cur.fetchone()[0]
-    for it in data["items"]:
+    for it in normalized_items:
         cur.execute("INSERT INTO indent_items (indent_id, item_id, qty) VALUES (%s,%s,%s)",
                     (indent_id, it["id"], it["qty"]))
     conn.commit()
@@ -1255,6 +1323,8 @@ def indent_authorize(iid):
     user = current_user()
     if not user:
         return jsonify({"error": "auth"}), 401
+    if user["role"] not in ("admin", "store") and "indent_authorize" not in user_perms(user["id"]):
+        return jsonify({"ok": False, "error": "forbidden"}), 403
     data = request.get_json()
     if data.get("next_status") not in ("AUTHORIZED", "FINAL"):
         return jsonify({"ok": False, "error": "Invalid status"}), 400
