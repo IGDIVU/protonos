@@ -37,7 +37,7 @@
             <button type="submit" class="btn-sm">{{ 'Deactivate' if d.is_active else 'Activate' }}</button>
           </form>
           {% if d.is_active %}
-          <form method="POST" action="/admin/departments/delete/{{ d.id }}" style="display:inline" onsubmit="return confirm('Delete karna hai?');">
+          <form method="POST" action="/admin/departments/delete/{{ d.id }}" style="display:inline" onsubmit="return confirm('Delete this department?');">
             <button type="submit" class="btn-sm btn-danger">Delete</button>
           </form>
           {% endif %}
@@ -46,5 +46,13 @@
       {% endfor %}
     </tbody>
   </table>
+
+  <script>
+    document.querySelectorAll('input[type="text"]').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+      });
+    });
+  </script>
 </body>
 </html>
