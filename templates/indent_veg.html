@@ -18,8 +18,8 @@
 
   {% if is_locked %}
     <div style="margin:1.2rem; padding:1rem; background:#fef3c7; border-radius:12px; color:#92400e; font-weight:600">
-      ✅ Aaj ka Veg Indent ban chuka hai. Sirf edit kar sakte hain.
-      <a href="/indent/{{ indent_id }}/edit" style="margin-left:.5rem;color:#6366f1;font-weight:700;">✏️ Edit karo</a>
+      ✅ Today's Veg Indent already exists. You can edit it.
+      <a href="/indent/{{ indent_id }}/edit" style="margin-left:.5rem; color:#6366f1; font-weight:700;">✏️ Edit</a>
     </div>
   {% endif %}
 
@@ -42,7 +42,9 @@
         <ul class="item-list" style="padding-bottom:1rem">
           {% for it in items %}
           <li class="item-row" data-name="{{ it.name|lower }}" data-id="{{ it.id }}" data-unit="{{ it.unit }}" data-cat="{{ cat }}">
-            <span class="item-icon">{% if it.icon_url %}<img src="{{ it.icon_url }}">{% else %}{{ it.name[0]|upper }}{% endif %}</span>
+            <span class="item-icon">
+              {% if it.icon_url %}<img src="{{ it.icon_url }}">{% else %}{{ get_item_emoji(it.name) }}{% endif %}
+            </span>
             <span class="item-name">{{ it.name }}</span>
             <span class="item-unit">{{ it.unit }}</span>
             <span class="qty-box">
@@ -58,8 +60,7 @@
     {% endfor %}
   </div>
 
-  {% if not is_locked %}<button class="fab" id="confirmBtn">✓</button>
-  {% else %}<button class="fab" id="updateBtn">💾</button>{% endif %}
+  {% if not is_locked %}<button class="fab" id="confirmBtn">✓</button>{% endif %}
 
   <div class="modal" id="confirmModal">
     <div class="modal-card">
@@ -72,8 +73,15 @@
 
   <script>
     const DEPT = "{{ dept_id }}";
-    const INDENT_ID = "{{ indent_id or '' }}";
     const IS_LOCKED = {{ 'true' if is_locked else 'false' }};
+    let hasChanges = false;
+
+    // Select all on focus
+    document.querySelectorAll('input[type="text"], input[type="number"]').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+      });
+    });
 
     document.getElementById('vegSearch').addEventListener('input', (e) => {
       const q = e.target.value.toLowerCase().trim();
@@ -112,38 +120,76 @@
 
     document.querySelectorAll('.item-row').forEach(row => {
       const qty = row.querySelector('.qty');
-      row.querySelector('.plus').onclick = () => { if (!qty.disabled) qty.value = (parseFloat(qty.value || 0) + 0.5).toFixed(1); };
-      row.querySelector('.minus').onclick = () => { if (!qty.disabled) qty.value = Math.max(0, parseFloat(qty.value || 0) - 0.5).toFixed(1); };
+      row.querySelector('.plus').onclick = () => {
+        if (qty.disabled) return;
+        qty.value = (parseFloat(qty.value || 0) + 0.5).toFixed(1);
+        hasChanges = true;
+      };
+      row.querySelector('.minus').onclick = () => {
+        if (qty.disabled) return;
+        qty.value = Math.max(0, parseFloat(qty.value || 0) - 0.5).toFixed(1);
+        hasChanges = true;
+      };
+      qty.addEventListener('input', () => hasChanges = true);
     });
 
     function collectSelected() {
       const sel = [];
       document.querySelectorAll('.item-row').forEach(r => {
         const q = parseFloat(r.querySelector('.qty').value || 0);
-        if (q > 0) sel.push({ id: r.dataset.id, name: r.querySelector('.item-name').innerText, qty: q, unit: r.dataset.unit });
+        if (q > 0) sel.push({
+          id: r.dataset.id,
+          name: r.querySelector('.item-name').innerText,
+          qty: q,
+          unit: r.dataset.unit
+        });
       });
       return sel;
     }
 
-    function openModal() {
-      const sel = collectSelected();
-      if (!sel.length) return alert('Koi item select karein');
-      document.getElementById('selectedList').innerHTML = sel.map(s => `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`).join('');
-      document.getElementById('confirmModal').style.display = 'flex';
-      document.getElementById('finalConfirm').onclick = () => submit(sel);
+    if (document.getElementById('confirmBtn')) {
+      document.getElementById('confirmBtn').onclick = () => {
+        const sel = collectSelected();
+        if (!sel.length) return alert('Please select at least one item');
+        document.getElementById('selectedList').innerHTML = sel.map(s =>
+          `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`
+        ).join('');
+        document.getElementById('confirmModal').style.display = 'flex';
+        document.getElementById('finalConfirm').onclick = () => submit(sel);
+      };
     }
 
-    if (document.getElementById('confirmBtn')) document.getElementById('confirmBtn').onclick = openModal;
-    if (document.getElementById('updateBtn')) document.getElementById('updateBtn').onclick = openModal;
-    document.getElementById('cancelConfirm').onclick = () => { document.getElementById('confirmModal').style.display = 'none'; };
+    document.getElementById('cancelConfirm').onclick = () => {
+      document.getElementById('confirmModal').style.display = 'none';
+    };
 
     function submit(sel) {
-      const url = IS_LOCKED ? `/indent/veg/update/${INDENT_ID}` : '/indent/veg';
-      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dept: DEPT, items: sel }) })
-        .then(r => r.json()).then(res => { if (res.ok) location.href = '/home'; else alert(res.error || 'Error'); });
+      fetch('/indent/veg', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dept: DEPT, items: sel })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res.ok) { hasChanges = false; location.href = '/home'; }
+        else alert(res.error || 'Error');
+      });
     }
 
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    // Unsaved changes warning
+    window.addEventListener('beforeunload', (e) => {
+      if (hasChanges) { e.preventDefault(); e.returnValue = ''; }
+    });
+    const topBackLink = document.querySelector('.topbar a');
+    if (topBackLink) {
+      topBackLink.addEventListener('click', (e) => {
+        if (hasChanges) {
+          if (!confirm('You have unsaved changes. Leave anyway?')) e.preventDefault();
+        }
+      });
+    }
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   </script>
 </body>
 </html>
