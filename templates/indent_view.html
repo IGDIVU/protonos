@@ -10,6 +10,7 @@
 </head>
 <body>
   <header class="topbar"><a href="/home">← Back</a><b>Indent #{{ indent.id }}</b></header>
+
   <div class="indent-header">
     <p><b>Department:</b> {{ indent.dept_name }}</p>
     <p><b>Type:</b> {{ indent.indent_type }}</p>
@@ -22,12 +23,19 @@
     <thead><tr><th>Item</th><th>Qty</th><th>Approved</th><th>Issued</th><th>Remarks</th></tr></thead>
     <tbody>
       {% for it in items %}
-      <tr data-item-id="{{ it.id }}">
-        <td>{{ it.name }}</td><td>{{ it.qty }} {{ it.unit }}</td>
+      <tr data-row-id="{{ it.id }}"
+          data-item-id="{{ it.item_id }}"
+          data-approved="{{ it.approved_qty if it.approved_qty is not none else it.qty }}">
+        <td>{{ it.name }}</td>
+        <td>{{ it.qty }} {{ it.unit }}</td>
         <td>
           {% if indent.status == 'PENDING' and 'indent_authorize' in perms %}
-            <input type="number" class="approved-qty" data-item="{{ it.id }}" value="{{ it.approved_qty if it.approved_qty is not none else it.qty }}" step="0.5">
-          {% else %}{{ it.approved_qty if it.approved_qty is not none else it.qty }}{% endif %}
+            <input type="number" class="approved-qty" data-item="{{ it.id }}"
+                   value="{{ it.approved_qty if it.approved_qty is not none else it.qty }}"
+                   step="0.5" style="width:90px;padding:.4rem;border:1px solid #ddd;border-radius:8px;">
+          {% else %}
+            {{ it.approved_qty if it.approved_qty is not none else it.qty }}
+          {% endif %}
         </td>
         <td>{{ it.issued_qty if it.issued_qty is not none else '-' }}</td>
         <td>{{ it.remarks or '' }}</td>
@@ -38,10 +46,16 @@
 
   <div class="actions-bar">
     {% if edit_allowed %}
-      <a href="/indent/{{ indent.id }}/edit" class="btn-sm" style="padding:.9rem 1.8rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); text-decoration:none; display:inline-block;">✏️ Edit Indent</a>
+      <a href="/indent/{{ indent.id }}/edit" class="btn-sm"
+         style="padding:.9rem 1.8rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); text-decoration:none; display:inline-block;">
+        ✏️ Edit Indent
+      </a>
     {% endif %}
     {% if delete_allowed %}
-      <button id="deleteBtn" style="padding:.9rem 1.8rem; background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer; margin:0 .3rem;">🗑️ Permanent Delete</button>
+      <button id="deleteBtn"
+              style="padding:.9rem 1.8rem; background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer; margin:0 .3rem;">
+        🗑️ Permanent Delete
+      </button>
     {% endif %}
     {% if indent.status == 'PENDING' and 'indent_authorize' in perms %}
       <button id="authorizeBtn" data-next="AUTHORIZED">Authorize</button>
@@ -49,7 +63,7 @@
     {% if indent.status == 'AUTHORIZED' and 'indent_authorize' in perms %}
       <button id="finalBtn" data-next="FINAL">Final Approve</button>
     {% endif %}
-    {% if indent.status in ['AUTHORIZED', 'PENDING'] and role in ['admin','store'] %}
+    {% if indent.status in ['AUTHORIZED', 'PENDING'] and role in ['admin','store'] and indent.indent_type == 'STORE' %}
       <button id="issueBtn" style="background:#f59e0b;">📤 Issue Stock</button>
     {% endif %}
     {% if indent.status == 'ISSUED' %}<p class="final-msg">✅ Issued — Stock updated</p>{% endif %}
@@ -58,18 +72,35 @@
 
   <script>
     const INDENT_ID = {{ indent.id }};
+
+    // Select all on focus
+    document.querySelectorAll('input[type="number"]').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+      });
+    });
+
     function submitAuthorize(nextStatus) {
       const items = [];
-      document.querySelectorAll('.approved-qty').forEach(inp => items.push({ id: inp.dataset.item, approved_qty: parseFloat(inp.value) }));
-      fetch(`/indent/${INDENT_ID}/authorize`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ items, next_status: nextStatus }) })
-        .then(r => r.json()).then(res => { if (res.ok) location.reload(); else alert(res.error || 'Error'); });
+      document.querySelectorAll('.approved-qty').forEach(inp => {
+        items.push({ id: inp.dataset.item, approved_qty: parseFloat(inp.value) });
+      });
+      fetch(`/indent/${INDENT_ID}/authorize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items, next_status: nextStatus })
+      })
+        .then(r => r.json())
+        .then(res => { if (res.ok) location.reload(); else alert(res.error || 'Error'); });
     }
-    if (document.getElementById('authorizeBtn')) document.getElementById('authorizeBtn').onclick = () => submitAuthorize('AUTHORIZED');
-    if (document.getElementById('finalBtn')) document.getElementById('finalBtn').onclick = () => submitAuthorize('FINAL');
+    if (document.getElementById('authorizeBtn'))
+      document.getElementById('authorizeBtn').onclick = () => submitAuthorize('AUTHORIZED');
+    if (document.getElementById('finalBtn'))
+      document.getElementById('finalBtn').onclick = () => submitAuthorize('FINAL');
 
     if (document.getElementById('deleteBtn')) {
       document.getElementById('deleteBtn').onclick = () => {
-        if (!confirm('⚠️ Ye indent PERMANENTLY delete ho jayega. Confirm?')) return;
+        if (!confirm('⚠️ This indent will be PERMANENTLY deleted. Confirm?')) return;
         fetch(`/indent/${INDENT_ID}/delete`, { method: 'POST' })
           .then(r => r.json())
           .then(res => {
@@ -84,22 +115,30 @@
         const items = [];
         document.querySelectorAll('tr[data-item-id]').forEach(tr => {
           const itemId = parseInt(tr.dataset.itemId);
-          const approvedInp = tr.querySelector('.approved-qty');
-          let qty;
-          if (approvedInp) qty = parseFloat(approvedInp.value);
-          else {
-            const qtyText = tr.children[1]?.innerText.split(' ')[0];
-            qty = parseFloat(qtyText);
-          }
-          if (itemId && qty > 0) items.push({ item_id: itemId, name: tr.children[0].innerText, qty });
+          const rowId = parseInt(tr.dataset.rowId);
+          const qty = parseFloat(tr.dataset.approved || 0);
+          if (qty > 0) items.push({
+            item_id: itemId,
+            row_id: rowId,
+            name: tr.children[0].innerText,
+            qty
+          });
         });
-        if (!items.length) return alert('Koi items nahi mile');
-        fetch(`/indent/${INDENT_ID}/issue`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ items }) })
-          .then(r => r.json()).then(res => { if (res.ok) { alert('Stock issued!'); location.reload(); } else alert(res.error || 'Error'); });
+        if (!items.length) return alert('No items found');
+        fetch(`/indent/${INDENT_ID}/issue`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items })
+        })
+          .then(r => r.json())
+          .then(res => {
+            if (res.ok) { alert('Stock issued!'); location.reload(); }
+            else alert(res.error || 'Error');
+          });
       };
     }
 
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   </script>
 </body>
 </html>
