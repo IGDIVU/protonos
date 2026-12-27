@@ -18,6 +18,7 @@
       {% if role in ['admin','store'] %}<a href="/store/stock">Stock</a>{% endif %}
       {% if role in ['admin','store'] %}<a href="/store/grn">GRN</a>{% endif %}
       {% if role in ['admin','store'] %}<a href="/store/stock/ledger">Ledger</a>{% endif %}
+      {% if role in ['admin','store','veg'] or 'veg_issue' in perms %}<a href="/veg/report">Day Report</a>{% endif %}
       <a href="/logout">Logout</a>
     </div>
   </header>

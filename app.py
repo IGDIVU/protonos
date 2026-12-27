@@ -2,6 +2,7 @@ import os
 import unicodedata
 import secrets
 from datetime import date
+from decimal import Decimal
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_from_directory, Response
 from werkzeug.security import check_password_hash, generate_password_hash
 from dotenv import load_dotenv
@@ -293,6 +294,86 @@ def api_indents_all():
     cur.close()
     conn.close()
     return jsonify({"grouped": grouped})
+
+
+@app.route("/veg/report")
+def veg_daily_report():
+    user = current_user()
+    if not user:
+        return redirect(url_for("login_page"))
+    if user["role"] not in ("admin", "store", "veg") and "veg_issue" not in user_perms(user["id"]):
+        return redirect(url_for("home"))
+
+    report_date_raw = request.args.get("date", date.today().isoformat())
+    try:
+        report_date = date.fromisoformat(report_date_raw)
+    except ValueError:
+        return "Invalid report date", 400
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""SELECT DISTINCT d.id, d.name
+                   FROM indents i JOIN departments d ON d.id = i.department_id
+                   WHERE i.company_id=%s AND i.indent_type='VEG' AND i.indent_date=%s
+                   ORDER BY d.id""",
+                (user["company_id"], report_date))
+    departments = [{"id": row[0], "name": row[1]} for row in cur.fetchall()]
+
+    cur.execute("""SELECT it.id, it.name, it.unit, i.department_id, SUM(ii.qty)
+                   FROM indents i
+                   JOIN indent_items ii ON ii.indent_id = i.id
+                   JOIN items it ON it.id = ii.item_id
+                   WHERE i.company_id=%s AND i.indent_type='VEG' AND i.indent_date=%s
+                   GROUP BY it.id, it.name, it.unit, i.department_id
+                   ORDER BY it.name""",
+                (user["company_id"], report_date))
+
+    items_by_id = {}
+    for item_id, name, unit, department_id, quantity in cur.fetchall():
+        item = items_by_id.setdefault(item_id, {
+            "name": name,
+            "unit": unit,
+            "quantities": {department["id"]: Decimal("0") for department in departments},
+            "total": Decimal("0"),
+        })
+        quantity = Decimal(str(quantity))
+        item["quantities"][department_id] += quantity
+        item["total"] += quantity
+
+    cur.close()
+    conn.close()
+
+    def format_quantity(quantity):
+        value = format(quantity, "f")
+        return value.rstrip("0").rstrip(".") if "." in value else value
+
+    rows = [{
+        "name": item["name"],
+        "unit": item["unit"],
+        "quantities": {
+            department["id"]: format_quantity(item["quantities"][department["id"]])
+            for department in departments
+        },
+        "total": format_quantity(item["total"]),
+    } for item in items_by_id.values()]
+    report_data = {
+        "date": report_date.isoformat(),
+        "departments": departments,
+        "rows": [{
+            "name": row["name"],
+            "unit": row["unit"],
+            "quantities": row["quantities"],
+            "total": row["total"],
+        } for row in rows],
+    }
+    return render_template(
+        "veg_daily_report.html",
+        report_date=report_date,
+        display_date=report_date.strftime("%d/%m/%Y"),
+        departments=departments,
+        rows=rows,
+        report_data=report_data,
+    )
 
 
 # ---------- Departments admin ----------
