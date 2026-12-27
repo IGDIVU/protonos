@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
@@ -24,7 +24,9 @@
       <tr>
         <td>{{ it.name }}</td>
         <td>{{ it.qty }} {{ it.unit }}</td>
-        <td><input type="number" class="issue-qty" data-item="{{ it.id }}" value="{{ it.issued_qty or it.qty }}" step="0.5" style="width:100px;padding:.4rem;border:1px solid #ddd;border-radius:8px;"></td>
+        <td><input type="number" class="issue-qty" data-item="{{ it.id }}"
+                   value="{{ it.issued_qty or it.qty }}" step="0.5"
+                   style="width:100px;padding:.4rem;border:1px solid #ddd;border-radius:8px;"></td>
       </tr>
       {% endfor %}
     </tbody>
@@ -38,6 +40,14 @@
 
   <script>
     const INDENT_ID = {{ indent.id }};
+
+    // Select all on focus
+    document.querySelectorAll('input[type="number"]').forEach(inp => {
+      inp.addEventListener('focus', () => {
+        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+      });
+    });
+
     document.getElementById('issueBtn').onclick = () => {
       const items = [];
       document.querySelectorAll('.issue-qty').forEach(inp => {
@@ -48,11 +58,11 @@
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({items})
       }).then(r => r.json()).then(res => {
-        if (res.ok) { alert('Issue ho gaya!'); location.href = '/veg/issue'; }
+        if (res.ok) { alert('Issue complete!'); location.href = '/veg/issue'; }
         else alert(res.error || 'Error');
       });
     };
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   </script>
 </body>
 </html>
