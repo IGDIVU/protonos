@@ -1,4 +1,5 @@
 import os
+import unicodedata
 import secrets
 from datetime import date
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_from_directory, Response
@@ -16,33 +17,90 @@ app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 def get_item_emoji(name):
     if not name:
         return "📦"
-    n = name.lower()
-    if any(x in n for x in ["milk", "doodh", "dahi", "curd", "paneer", "cheese", "butter"]):
+
+    def normalize(value):
+        value = unicodedata.normalize("NFKC", value).casefold()
+        chars = (
+            char if char.isalnum() or char.isspace() or unicodedata.category(char).startswith("M")
+            else " "
+            for char in value
+        )
+        return " ".join("".join(chars).split())
+
+    normalized_name = f" {normalize(name)} "
+
+    def matches(*terms):
+        return any(f" {normalize(term)} " in normalized_name for term in terms)
+
+    produce_emojis = [
+        ("🍉", ("watermelon", "water melon", "tarbooz", "tarbuj", "तरबूज")),
+        ("🍍", ("pineapple", "ananas", "अनानास")),
+        ("🍓", ("strawberry", "strawberries", "स्ट्रॉबेरी")),
+        ("🍊", ("mosambi", "mousambi", "mausambi", "sweet lime", "मौसंबी", "मौसमी")),
+        ("🍊", ("orange", "santra", "santara", "संतरा", "नारंगी")),
+        ("🍈", ("sitafal", "sitaphal", "sita fal", "custard apple", "sharifa", "सीताफल", "शरीफा")),
+        ("🫑", ("shimla mirch", "shimla", "capsicum", "bell pepper", "शिमला मिर्च", "शिमला", "कैप्सिकम")),
+        ("🍅", ("tomato", "tamatar", "टमाटर")),
+        ("🍃", ("mint", "pudina", "पुदीना")),
+        ("🥬", ("spinach", "palak", "पालक", "lettuce", "सलाद पत्ता")),
+        ("🍋", ("lemon", "nimbu", "नींबू")),
+        ("🥭", ("mango", "aam", "आम")),
+        ("🍌", ("banana", "kela", "केला")),
+        ("🍎", ("apple", "seb", "सेब")),
+        ("🍇", ("grapes", "grape", "angoor", "अंगूर")),
+        ("🧅", ("onion", "pyaz", "pyaaz", "प्याज", "प्याज़")),
+        ("🥔", ("potato", "aloo", "आलू")),
+        ("🧄", ("garlic", "lehsun", "लहसुन")),
+        ("🫚", ("ginger", "adrak", "अदरक")),
+        ("🌶️", ("chili", "chilli", "mirchi", "हरी मिर्च", "मिर्च")),
+        ("🌿", ("coriander", "cilantro", "dhania", "धनिया")),
+        ("🥕", ("carrot", "gajar", "गाजर")),
+        ("🥦", ("cauliflower", "gobhi", "gobi", "फूलगोभी", "गोभी")),
+        ("🥒", ("cucumber", "kheera", "खीरा")),
+        ("🍆", ("eggplant", "brinjal", "baingan", "बैंगन")),
+    ]
+    for emoji, terms in produce_emojis:
+        if matches(*terms):
+            return emoji
+
+    if matches("curd", "dahi", "yogurt", "yoghurt", "दही"):
+        return "🥣"
+    if matches("paneer", "cheese", "पनीर", "चीज़"):
+        return "🧀"
+    if matches("butter", "मक्खन"):
+        return "🧈"
+    if matches("milk", "doodh", "दूध"):
         return "🥛"
-    if any(x in n for x in ["tomato", "tamatar", "onion", "pyaz", "potato", "aloo", "veg", "sabzi", "garlic", "ginger", "lehsun", "adrak"]):
-        return "🥬"
-    if any(x in n for x in ["chicken", "mutton", "fish", "egg", "anda", "gosht"]):
+    if matches("egg", "anda", "अंडा"):
+        return "🥚"
+    if matches("fish", "मछली"):
+        return "🐟"
+    if matches("mutton", "gosht", "मटन", "गोश्त"):
+        return "🍖"
+    if matches("chicken", "मुर्गा", "चिकन"):
         return "🍗"
-    if any(x in n for x in ["apple", "orange", "mango", "banana", "fruit", "seb", "santra", "aam", "kela"]):
+    if matches("fruit", "fruits", "फल"):
         return "🍎"
-    if any(x in n for x in ["oil", "tel", "ghee"]):
+    if matches("oil", "tel", "तेल", "ghee", "घी"):
         return "🛢️"
-    if any(x in n for x in ["sauce", "ketchup", "vinegar", "sirka", "soya", "schezwan"]):
+    if matches("sauce", "ketchup", "vinegar", "sirka", "soya", "schezwan", "सॉस", "सिरका"):
         return "🥫"
-    if any(x in n for x in ["soap", "detergent", "clean", "scrub", "wash", "tissue", "foil", "glove"]):
+    if matches("soap", "detergent", "clean", "scrub", "wash", "tissue", "foil", "glove", "साबुन"):
         return "🧼"
-    if any(x in n for x in ["atta", "maida", "aata", "flour", "besan"]):
+    if matches("atta", "maida", "aata", "flour", "besan", "आटा", "मैदा", "बेसन"):
         return "🌾"
-    if any(x in n for x in ["sugar", "cheeni", "salt", "namak"]):
+    if matches("sugar", "cheeni", "salt", "namak", "चीनी", "नमक"):
         return "🧂"
-    if any(x in n for x in ["rice", "chawal", "pulao"]):
+    if matches("rice", "chawal", "pulao", "चावल", "पुलाव"):
         return "🍚"
-    if any(x in n for x in ["dal", "daal", "lentil"]):
+    if matches("dal", "daal", "lentil", "दाल"):
         return "🫘"
-    if any(x in n for x in ["ice"]):
+    if matches("ice", "baraf", "बर्फ"):
         return "🧊"
-    if any(x in n for x in ["cola", "pepsi", "drink", "beverage", "juice", "sharbat"]):
+    if matches("cola", "pepsi", "drink", "beverage", "juice", "sharbat", "जूस", "शरबत"):
         return "🥤"
+    if matches("veg", "vegetable", "vegetables", "sabzi", "sabji", "सब्जी", "शाक"):
+        return "🥬"
     return "📦"
 
 
