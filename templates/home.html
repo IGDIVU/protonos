@@ -43,7 +43,7 @@
 
   <div class="cat-tabs" id="typeTabs">
     <button class="cat-tab active" data-type="STORE">🛒 Store Indent</button>
-    <button class="cat-tab" data-type="VEG">🥬 Veg Indent</button>
+    <button class="cat-tab" data-type="VEG">🥬 Veg Order</button>
   </div>
 
   <main class="dept-content" id="deptContent"></main>
@@ -220,8 +220,8 @@
 
     function renderIndents(rows) {
       const el = document.getElementById('deptContent');
-      let html = `<h3>Date: ${selectedDate} — ${currentType} Indent</h3>`;
-      if (!rows.length) html += `<p class="empty">No ${currentType} indent for this date.</p>`;
+      let html = `<h3>Date: ${selectedDate} — ${currentType === 'VEG' ? 'Veg Order' : 'Store Indent'}</h3>`;
+      if (!rows.length) html += `<p class="empty">No ${currentType === 'VEG' ? 'Veg Order' : 'Store Indent'} for this date.</p>`;
       else {
         html += `<ul class="indent-list">`;
         rows.forEach(r => {
@@ -236,7 +236,7 @@
       if (ROLE !== 'store' && !currentDept) return alert('Pehle department select karein');
       if (currentType === 'VEG') {
         if (ROLE === 'store') return alert('Store se veg indent nahi banta, kitchen se banta hai');
-        location.href = `/indent/veg?dept=${currentDept}`;
+        location.href = `/indent/veg?dept=${currentDept}&date=${selectedDate}`;
       } else {
         const deptParam = currentDept || STORE_DEPT_ID;
         location.href = `/indent/new?dept=${deptParam}&type=STORE`;

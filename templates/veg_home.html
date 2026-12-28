@@ -12,14 +12,13 @@
   <header class="topbar">
     <div class="profile">🥬 {{ user_name }} <small>{{ role }}</small></div>
     <div class="actions">
-      <a href="/veg/issue">Issue</a>
       <a href="/logout">Logout</a>
     </div>
   </header>
 
   <!-- ✅ NEW: Department selector -->
   <div style="padding:1.2rem 1.2rem .3rem;">
-    <label style="font-weight:600; font-size:.9rem; display:block; margin-bottom:.4rem;">🏢 Department चुनें:</label>
+    <label for="deptSelect" style="font-weight:600; font-size:.9rem; display:block; margin-bottom:.4rem;">🏢 Department चुनें:</label>
     <select id="deptSelect"
             style="width:100%; padding:.85rem 1rem; border:1.5px solid #e5e7eb; border-radius:12px; font-family:inherit; font-size:.95rem; font-weight:600; background:#fff;">
       {% for d in departments %}
@@ -30,8 +29,8 @@
 
   <!-- Date picker -->
   <div style="padding:.8rem 1.2rem .3rem; display:flex; gap:.6rem; align-items:center; flex-wrap:wrap;">
-    <label style="font-weight:600; font-size:.9rem;">📅 Date:</label>
-    <input type="date" id="vegDate" value="{{ today }}"
+    <label for="vegDate" style="font-weight:600; font-size:.9rem;">📅 Delivery Date:</label>
+    <input type="date" id="vegDate" value="{{ today }}" min="{{ today }}"
            style="padding:.55rem .9rem; border:1.5px solid #e5e7eb; border-radius:10px; font-family:inherit;">
     <button id="loadTotalBtn"
             style="padding:.55rem 1.1rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:10px; font-weight:700; cursor:pointer;">
@@ -40,21 +39,12 @@
   </div>
 
   <div style="padding:1.2rem; display:grid; gap:1rem;">
-    <!-- ✅ Veg Indent — dept param ke saath -->
+    <!-- Veg Order -->
     <a id="indentLink" href="#" style="text-decoration:none;">
       <div style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(16,185,129,.3);">
         <div style="font-size:2rem; margin-bottom:.5rem;">📝</div>
-        <div style="font-size:1.3rem; font-weight:700;">Veg Indent</div>
-        <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Naya indent banayein ya edit karein</div>
-      </div>
-    </a>
-
-    <!-- Veg Issue -->
-    <a id="issueLink" href="#" style="text-decoration:none;">
-      <div style="background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(245,158,11,.3);">
-        <div style="font-size:2rem; margin-bottom:.5rem;">📤</div>
-        <div style="font-size:1.3rem; font-weight:700;">Veg Issue</div>
-        <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Indent ke against issue karein</div>
+        <div style="font-size:1.3rem; font-weight:700;">Veg Order</div>
+        <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Department aur delivery date select karke order banayein</div>
       </div>
     </a>
   </div>
@@ -72,14 +62,14 @@
     // ---------- Department link updater ----------
     const deptSelect = document.getElementById('deptSelect');
     const indentLink = document.getElementById('indentLink');
-    const issueLink  = document.getElementById('issueLink');
+    const vegDate = document.getElementById('vegDate');
 
     function updateDeptLinks() {
       const dept = deptSelect.value;
-      indentLink.href = `/indent/veg?dept=${dept}`;
-      issueLink.href  = `/veg/issue`;   // issue list sab dept ka rehta hai
+      indentLink.href = `/indent/veg?dept=${dept}&date=${vegDate.value}`;
     }
     deptSelect.addEventListener('change', updateDeptLinks);
+    vegDate.addEventListener('change', updateDeptLinks);
     updateDeptLinks();
 
     // ---------- Install prompt ----------
