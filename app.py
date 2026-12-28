@@ -299,6 +299,10 @@ def home():
     user = current_user()
     if not user:
         return redirect(url_for("login_page"))
+    if user["role"] == "store":
+        return render_template("store_home.html",
+                               user_name=user["full_name"] or user["user_id"],
+                               role=user["role"])
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT id, name FROM departments WHERE company_id=%s AND is_active=TRUE ORDER BY id", (user["company_id"],))
@@ -940,6 +944,230 @@ def stock_ledger():
     return render_template("stock_ledger.html", entries=entries, page=page, page_count=page_count)
 
 
+@app.route("/store/reports")
+def store_reports():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return redirect(url_for("home"))
+
+    report_type = request.args.get("report_type", "current_stock")
+    if report_type not in {"current_stock", "stock_as_of", "issues", "purchases"}:
+        report_type = "current_stock"
+    group_by = request.args.get("group_by", "")
+    date_from_text = request.args.get("date_from", date.today().isoformat())
+    date_to_text = request.args.get("date_to", date.today().isoformat())
+    as_of_text = request.args.get("as_of_date", date.today().isoformat())
+    item_id_text = request.args.get("item_id", "")
+    department_id_text = request.args.get("department_id", "")
+    supplier_id_text = request.args.get("supplier_id", "")
+    error = None
+    rows = []
+    columns = []
+
+    try:
+        date_from = date.fromisoformat(date_from_text)
+        date_to = date.fromisoformat(date_to_text)
+        as_of_date = date.fromisoformat(as_of_text)
+        if date_from > date_to:
+            raise ValueError("Start date must be on or before end date")
+        item_id = int(item_id_text) if item_id_text else None
+        department_id = int(department_id_text) if department_id_text else None
+        supplier_id = int(supplier_id_text) if supplier_id_text else None
+    except (TypeError, ValueError):
+        error = "Enter valid dates and filters."
+        date_from = date.today()
+        date_to = date.today()
+        as_of_date = date.today()
+        item_id = department_id = supplier_id = None
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id, name, category, unit FROM items WHERE company_id=%s AND item_type='STORE' AND is_active=TRUE ORDER BY category, name",
+                (user["company_id"],))
+    items = [{"id": row[0], "name": row[1], "category": row[2], "unit": row[3]} for row in cur.fetchall()]
+    cur.execute("SELECT id, name FROM departments WHERE company_id=%s AND is_active=TRUE ORDER BY name",
+                (user["company_id"],))
+    departments = [{"id": row[0], "name": row[1]} for row in cur.fetchall()]
+    cur.execute("SELECT id, name FROM suppliers WHERE company_id=%s AND is_active=TRUE ORDER BY name",
+                (user["company_id"],))
+    suppliers = [{"id": row[0], "name": row[1]} for row in cur.fetchall()]
+
+    if not error and report_type == "current_stock":
+        query = """SELECT i.category, i.name, i.unit, COALESCE(s.qty, 0)
+                   FROM items i LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=i.company_id
+                   WHERE i.company_id=%s AND i.item_type='STORE' AND i.is_active=TRUE"""
+        params = [user["company_id"]]
+        if item_id:
+            query += " AND i.id=%s"
+            params.append(item_id)
+        query += " ORDER BY i.category, i.name"
+        cur.execute(query, params)
+        columns = [("category", "Category"), ("item", "Item"), ("unit", "Unit"), ("quantity", "Current Stock")]
+        rows = [{"category": row[0] or "Other", "item": row[1], "unit": row[2], "quantity": row[3]}
+                for row in cur.fetchall()]
+
+    elif not error and report_type == "stock_as_of":
+        query = """WITH later_movements AS (
+                       SELECT item_id, SUM(qty_change) AS qty_change
+                       FROM stock_ledger
+                       WHERE company_id=%s AND created_at >= (%s::date + INTERVAL '1 day')
+                       GROUP BY item_id
+                   )
+                   SELECT i.category, i.name, i.unit,
+                          COALESCE(s.qty, 0) - COALESCE(l.qty_change, 0)
+                   FROM items i
+                   LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=i.company_id
+                   LEFT JOIN later_movements l ON l.item_id=i.id
+                   WHERE i.company_id=%s AND i.item_type='STORE' AND i.is_active=TRUE"""
+        params = [user["company_id"], as_of_date, user["company_id"]]
+        if item_id:
+            query += " AND i.id=%s"
+            params.append(item_id)
+        query += " ORDER BY i.category, i.name"
+        cur.execute(query, params)
+        columns = [("category", "Category"), ("item", "Item"), ("unit", "Unit"), ("quantity", "Stock on Date")]
+        rows = [{"category": row[0] or "Other", "item": row[1], "unit": row[2], "quantity": row[3]}
+                for row in cur.fetchall()]
+
+    elif not error and report_type == "issues":
+        selected_group = group_by if group_by in {"item", "department", "transaction"} else "item"
+        where = ["sl.company_id=%s", "sl.ref_type='ISSUE'",
+                 "sl.created_at >= %s::date", "sl.created_at < (%s::date + INTERVAL '1 day')"]
+        params = [user["company_id"], date_from, date_to]
+        if item_id:
+            where.append("sl.item_id=%s")
+            params.append(item_id)
+        if department_id:
+            where.append("sl.department_id=%s")
+            params.append(department_id)
+        if selected_group == "department":
+            query = f"""SELECT COALESCE(d.name, 'Unassigned'), SUM(-sl.qty_change), COUNT(*)
+                        FROM stock_ledger sl LEFT JOIN departments d ON d.id=sl.department_id
+                        WHERE {' AND '.join(where)}
+                        GROUP BY d.name ORDER BY d.name"""
+            columns = [("department", "Department"), ("quantity", "Qty Issued"), ("transactions", "Issues")]
+            keys = ("department", "quantity", "transactions")
+        elif selected_group == "transaction":
+            query = f"""SELECT sl.created_at, i.name, i.unit, COALESCE(d.name, 'Unassigned'),
+                               -sl.qty_change, sl.ref_id, sl.remarks
+                        FROM stock_ledger sl JOIN items i ON i.id=sl.item_id
+                        LEFT JOIN departments d ON d.id=sl.department_id
+                        WHERE {' AND '.join(where)}
+                        ORDER BY sl.created_at DESC, i.name"""
+            columns = [("date", "Date"), ("item", "Item"), ("unit", "Unit"), ("department", "Department"),
+                       ("quantity", "Qty Issued"), ("reference", "Reference"), ("remarks", "Details")]
+            keys = ("date", "item", "unit", "department", "quantity", "reference", "remarks")
+        else:
+            query = f"""SELECT i.category, i.name, i.unit, SUM(-sl.qty_change), COUNT(*)
+                        FROM stock_ledger sl JOIN items i ON i.id=sl.item_id
+                        WHERE {' AND '.join(where)}
+                        GROUP BY i.category, i.name, i.unit ORDER BY i.category, i.name"""
+            columns = [("category", "Category"), ("item", "Item"), ("unit", "Unit"),
+                       ("quantity", "Qty Issued"), ("transactions", "Issues")]
+            keys = ("category", "item", "unit", "quantity", "transactions")
+        cur.execute(query, params)
+        rows = [dict(zip(keys, row)) for row in cur.fetchall()]
+        group_by = selected_group
+
+    elif not error and report_type == "purchases":
+        selected_group = group_by if group_by in {"date", "item", "supplier", "transaction"} else "date"
+        header_where = ["g.company_id=%s", "COALESCE(g.invoice_date, g.grn_date) >= %s::date",
+                        "COALESCE(g.invoice_date, g.grn_date) < (%s::date + INTERVAL '1 day')"]
+        header_params = [user["company_id"], date_from, date_to]
+        if supplier_id:
+            header_where.append("g.supplier_id=%s")
+            header_params.append(supplier_id)
+        if item_id:
+            header_where.append("EXISTS (SELECT 1 FROM grn_items filter_gi WHERE filter_gi.grn_id=g.id AND filter_gi.item_id=%s)")
+            header_params.append(item_id)
+        where_sql = " AND ".join(header_where)
+
+        if selected_group == "date":
+            query = f"""SELECT COALESCE(g.invoice_date, g.grn_date), COUNT(*), SUM(g.gross_amount),
+                               SUM(g.discount_amount), SUM(g.gst_amount), SUM(g.freight), SUM(g.invoice_amount)
+                        FROM grn g WHERE {where_sql}
+                        GROUP BY COALESCE(g.invoice_date, g.grn_date)
+                        ORDER BY COALESCE(g.invoice_date, g.grn_date) DESC"""
+            columns = [("date", "Bill Date"), ("bills", "Bills"), ("gross", "Gross"),
+                       ("discount", "Discount"), ("gst", "GST"), ("freight", "Freight"), ("total", "Bill Total")]
+            keys = ("date", "bills", "gross", "discount", "gst", "freight", "total")
+            cur.execute(query, header_params)
+        elif selected_group == "supplier":
+            query = f"""SELECT COALESCE(g.supplier_name, s.name, 'Unknown'), COUNT(*), SUM(g.gross_amount),
+                               SUM(g.discount_amount), SUM(g.gst_amount), SUM(g.freight), SUM(g.invoice_amount)
+                        FROM grn g LEFT JOIN suppliers s ON s.id=g.supplier_id
+                        WHERE {where_sql}
+                        GROUP BY COALESCE(g.supplier_name, s.name, 'Unknown')
+                        ORDER BY COALESCE(g.supplier_name, s.name, 'Unknown')"""
+            columns = [("supplier", "Supplier"), ("bills", "Bills"), ("gross", "Gross"),
+                       ("discount", "Discount"), ("gst", "GST"), ("freight", "Freight"), ("total", "Bill Total")]
+            keys = ("supplier", "bills", "gross", "discount", "gst", "freight", "total")
+            cur.execute(query, header_params)
+        elif selected_group == "item":
+            line_where = ["g.company_id=%s", "COALESCE(g.invoice_date, g.grn_date) >= %s::date",
+                          "COALESCE(g.invoice_date, g.grn_date) < (%s::date + INTERVAL '1 day')"]
+            line_params = [user["company_id"], date_from, date_to]
+            if supplier_id:
+                line_where.append("g.supplier_id=%s")
+                line_params.append(supplier_id)
+            if item_id:
+                line_where.append("gi.item_id=%s")
+                line_params.append(item_id)
+            query = f"""SELECT i.category, i.name, i.unit, SUM(gi.qty), SUM(gi.free_qty),
+                               COUNT(DISTINCT g.id), SUM(gi.line_total)
+                        FROM grn g JOIN grn_items gi ON gi.grn_id=g.id JOIN items i ON i.id=gi.item_id
+                        WHERE {' AND '.join(line_where)}
+                        GROUP BY i.category, i.name, i.unit ORDER BY i.category, i.name"""
+            columns = [("category", "Category"), ("item", "Item"), ("unit", "Unit"),
+                       ("quantity", "Purchased Qty"), ("free_qty", "Free Qty"), ("bills", "Bills"), ("total", "Line Total")]
+            keys = ("category", "item", "unit", "quantity", "free_qty", "bills", "total")
+            cur.execute(query, line_params)
+        else:
+            line_where = ["g.company_id=%s", "COALESCE(g.invoice_date, g.grn_date) >= %s::date",
+                          "COALESCE(g.invoice_date, g.grn_date) < (%s::date + INTERVAL '1 day')"]
+            line_params = [user["company_id"], date_from, date_to]
+            if supplier_id:
+                line_where.append("g.supplier_id=%s")
+                line_params.append(supplier_id)
+            if item_id:
+                line_where.append("gi.item_id=%s")
+                line_params.append(item_id)
+            query = f"""SELECT COALESCE(g.invoice_date, g.grn_date), COALESCE(g.supplier_name, s.name, 'Unknown'),
+                               g.invoice_no, i.name, i.unit, gi.qty, gi.free_qty, gi.rate,
+                               gi.tax_percent, gi.line_total
+                        FROM grn g JOIN grn_items gi ON gi.grn_id=g.id JOIN items i ON i.id=gi.item_id
+                        LEFT JOIN suppliers s ON s.id=g.supplier_id
+                        WHERE {' AND '.join(line_where)}
+                        ORDER BY COALESCE(g.invoice_date, g.grn_date) DESC, g.id DESC, i.name"""
+            columns = [("date", "Bill Date"), ("supplier", "Supplier"), ("invoice", "Invoice No."),
+                       ("item", "Item"), ("unit", "Unit"), ("quantity", "Qty"), ("free_qty", "Free Qty"),
+                       ("rate", "Rate"), ("gst_percent", "GST %"), ("total", "Line Total")]
+            keys = ("date", "supplier", "invoice", "item", "unit", "quantity", "free_qty",
+                    "rate", "gst_percent", "total")
+            cur.execute(query, line_params)
+        rows = [dict(zip(keys, row)) for row in cur.fetchall()]
+        group_by = selected_group
+
+    group_options = {
+        "current_stock": [],
+        "stock_as_of": [],
+        "issues": [("item", "Item-wise"), ("department", "Department-wise"), ("transaction", "Transactions")],
+        "purchases": [("date", "Date-wise"), ("item", "Item-wise"), ("supplier", "Supplier-wise"), ("transaction", "Bill details")],
+    }[report_type]
+    if report_type in {"current_stock", "stock_as_of"}:
+        group_by = ""
+
+    cur.close()
+    conn.close()
+    return render_template(
+        "store_reports.html", report_type=report_type, group_by=group_by,
+        date_from=date_from.isoformat(), date_to=date_to.isoformat(), as_of_date=as_of_date.isoformat(),
+        item_id=item_id, department_id=department_id, supplier_id=supplier_id, items=items,
+        departments=departments, suppliers=suppliers, columns=columns, rows=rows, error=error,
+        group_options=group_options,
+    )
+
+
 @app.route("/store/grn")
 def store_grn():
     user = current_user()
@@ -1158,6 +1386,51 @@ def store_grn_detail(grn_id):
     return render_template("grn_detail.html", grn=grn, lines=lines)
 
 
+@app.route("/store/indent")
+def store_indent():
+    user = current_user()
+    if not user or user["role"] != "store":
+        return redirect(url_for("home"))
+    date_text = request.args.get("date", date.today().isoformat())
+    department_text = request.args.get("dept", "")
+    error = None
+    try:
+        selected_date = date.fromisoformat(date_text)
+        department_id = int(department_text) if department_text else None
+    except (TypeError, ValueError):
+        selected_date = date.today()
+        department_id = None
+        error = "Select a valid date and department."
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""SELECT id, name FROM departments
+                   WHERE company_id=%s AND is_active=TRUE AND LOWER(name)<>'store'
+                   ORDER BY name""", (user["company_id"],))
+    departments = [{"id": row[0], "name": row[1]} for row in cur.fetchall()]
+    department_names = {dept["id"]: dept["name"] for dept in departments}
+    if department_id and department_id not in department_names:
+        error = "Select a valid department."
+        department_id = None
+
+    existing_indent = None
+    if department_id and not error:
+        cur.execute("""SELECT id, status FROM indents
+                       WHERE company_id=%s AND department_id=%s AND indent_type='STORE' AND indent_date=%s
+                       ORDER BY id DESC LIMIT 1""",
+                    (user["company_id"], department_id, selected_date))
+        row = cur.fetchone()
+        if row:
+            existing_indent = {"id": row[0], "status": row[1]}
+    cur.close()
+    conn.close()
+    return render_template(
+        "store_indent_select.html", departments=departments, department_id=department_id,
+        department_name=department_names.get(department_id), selected_date=selected_date.isoformat(),
+        existing_indent=existing_indent, created=request.args.get("created") == "1", error=error,
+    )
+
+
 # ---------- Store Indent (new simplified page) ----------
 @app.route("/indent/new", methods=["GET", "POST"])
 def indent_new():
@@ -1168,16 +1441,29 @@ def indent_new():
     if request.method == "GET":
         indent_type = request.args.get("type", "STORE")
         dept_id = request.args.get("dept")
+        try:
+            dept_id = int(dept_id)
+            indent_date = date.fromisoformat(request.args.get("date", date.today().isoformat()))
+        except (TypeError, ValueError):
+            return "Select a valid department and date", 400
+        if indent_type not in ("STORE", "VEG"):
+            return "Invalid indent type", 400
         conn = get_db()
         cur = conn.cursor()
-        cur.execute("SELECT name FROM departments WHERE id=%s AND company_id=%s", (dept_id, user["company_id"]))
+        cur.execute("SELECT name FROM departments WHERE id=%s AND company_id=%s AND is_active=TRUE",
+                    (dept_id, user["company_id"]))
         drow = cur.fetchone()
-        dept_name = drow[0] if drow else "Store"
+        if not drow:
+            cur.close()
+            conn.close()
+            return "Invalid department", 400
+        dept_name = drow[0]
+        item_type = "STORE" if indent_type == "STORE" else "VEG"
 
         cur.execute("""SELECT id, status FROM indents
                        WHERE company_id=%s AND department_id=%s AND indent_type=%s
-                         AND indent_date=CURRENT_DATE LIMIT 1""",
-                    (user["company_id"], dept_id, indent_type))
+                         AND indent_date=%s ORDER BY id DESC LIMIT 1""",
+                    (user["company_id"], dept_id, indent_type, indent_date))
         existing = cur.fetchone()
         is_locked = existing is not None
         indent_id = existing[0] if existing else None
@@ -1185,13 +1471,13 @@ def indent_new():
 
         cur.execute("""SELECT i.id, i.name, i.icon_url, i.unit, i.category, di.fixed_qty
                        FROM items i JOIN department_items di ON di.item_id = i.id
-                       WHERE di.department_id=%s AND i.item_type='STORE' AND i.is_active=TRUE
-                       ORDER BY i.category, i.name""", (dept_id,))
+                       WHERE di.department_id=%s AND i.item_type=%s AND i.is_active=TRUE
+                       ORDER BY i.category, i.name""", (dept_id, item_type))
         rows = cur.fetchall()
         if not rows:
             cur.execute("""SELECT id, name, icon_url, unit, category, NULL::numeric AS fixed_qty
-                           FROM items WHERE company_id=%s AND item_type='STORE' AND is_active=TRUE
-                           ORDER BY category, name""", (user["company_id"],))
+                           FROM items WHERE company_id=%s AND item_type=%s AND is_active=TRUE
+                           ORDER BY category, name""", (user["company_id"], item_type))
             rows = cur.fetchall()
 
         items = []
@@ -1205,7 +1491,7 @@ def indent_new():
         if indent_id:
             cur.execute("""SELECT ii.item_id, ii.qty FROM indent_items ii
                            JOIN items i ON i.id=ii.item_id
-                           WHERE ii.indent_id=%s AND i.item_type='STORE'""", (indent_id,))
+                           WHERE ii.indent_id=%s AND i.item_type=%s""", (indent_id, item_type))
             qty_map = {r[0]: float(r[1]) for r in cur.fetchall()}
             for it in items:
                 if it["id"] in qty_map:
@@ -1227,16 +1513,17 @@ def indent_new():
         return render_template("indent_punch.html",
                                dept_id=dept_id, dept_name=dept_name,
                                indent_type=indent_type,
+                               role=user["role"],
                                items=items, indent_id=indent_id,
                                grouped=grouped, categories=categories,
                                is_locked=is_locked,
                                status=status or "NEW",
                                status_class=status.lower() if status else "pending",
-                               today=date.today().isoformat())
+                               today=date.today().isoformat(), indent_date=indent_date.isoformat())
 
     # POST branch
-    data = request.get_json()
-    if not data:
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "Invalid request"}), 400
     indent_type = data.get("indent_type")
     if indent_type not in ("STORE", "VEG"):
@@ -1249,16 +1536,28 @@ def indent_new():
         dept_id = int(dept_id)
     except (TypeError, ValueError):
         return jsonify({"ok": False, "error": "Invalid department"}), 400
+    try:
+        indent_date = date.fromisoformat(data.get("indent_date", date.today().isoformat()))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Invalid indent date"}), 400
+    if user["role"] == "store" and indent_type != "STORE":
+        return jsonify({"ok": False, "error": "Store users can only create store indents"}), 403
     normalized_items = []
+    seen_item_ids = set()
     for it in items:
+        if not isinstance(it, dict):
+            return jsonify({"ok": False, "error": "Invalid item"}), 400
         try:
             item_id = int(it["id"])
-            qty = float(it["qty"])
+            qty = _decimal(it.get("qty"), "quantity")
         except (KeyError, TypeError, ValueError):
             return jsonify({"ok": False, "error": "Invalid item"}), 400
         if qty < 0:
             return jsonify({"ok": False, "error": "Quantity cannot be negative"}), 400
         if qty > 0:
+            if item_id in seen_item_ids:
+                return jsonify({"ok": False, "error": "An item can only appear once in an indent"}), 400
+            seen_item_ids.add(item_id)
             normalized_items.append({"id": item_id, "qty": qty})
     if not normalized_items:
         return jsonify({"ok": False, "error": "Please select at least one item"}), 400
@@ -1276,18 +1575,26 @@ def indent_new():
         conn.close()
         return jsonify({"ok": False, "error": "Invalid department"}), 400
 
+    item_type = "STORE" if indent_type == "STORE" else "VEG"
+    cur.execute("SELECT id FROM items WHERE company_id=%s AND item_type=%s AND is_active=TRUE AND id=ANY(%s)",
+                (user["company_id"], item_type, [item["id"] for item in normalized_items]))
+    if {row[0] for row in cur.fetchall()} != {item["id"] for item in normalized_items}:
+        cur.close()
+        conn.close()
+        return jsonify({"ok": False, "error": "Indent contains an invalid item"}), 400
+
     cur.execute("""SELECT id FROM indents
                    WHERE company_id=%s AND department_id=%s
-                     AND indent_type=%s AND indent_date=CURRENT_DATE LIMIT 1""",
-                (user["company_id"], dept_id, indent_type))
+                     AND indent_type=%s AND indent_date=%s LIMIT 1""",
+                (user["company_id"], dept_id, indent_type, indent_date))
     if cur.fetchone():
         cur.close()
         conn.close()
-        return jsonify({"ok": False, "error": "Today's indent already exists"}), 400
+        return jsonify({"ok": False, "error": "An indent already exists for this department and date"}), 400
 
     cur.execute("""INSERT INTO indents (company_id, department_id, indent_type, indent_date, status, created_by)
-                   VALUES (%s,%s,%s,CURRENT_DATE,'PENDING',%s) RETURNING id""",
-                (user["company_id"], dept_id, indent_type, user["id"]))
+                   VALUES (%s,%s,%s,%s,'PENDING',%s) RETURNING id""",
+                (user["company_id"], dept_id, indent_type, indent_date, user["id"]))
     indent_id = cur.fetchone()[0]
     for it in normalized_items:
         cur.execute("INSERT INTO indent_items (indent_id, item_id, qty) VALUES (%s,%s,%s)",
@@ -1295,7 +1602,9 @@ def indent_new():
     conn.commit()
     cur.close()
     conn.close()
-    return jsonify({"ok": True, "indent_id": indent_id})
+    redirect_url = url_for("store_indent", dept=dept_id, date=indent_date.isoformat(), created=1) \
+        if user["role"] == "store" else url_for("home")
+    return jsonify({"ok": True, "indent_id": indent_id, "redirect": redirect_url})
 
 
 # ---------- Veg Indent ----------

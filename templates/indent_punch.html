@@ -9,7 +9,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>{{ dept_name }} — {{ indent_type }} Indent</b></header>
+  <header class="topbar"><a href="{% if role == 'store' %}/store/indent{% else %}/home{% endif %}">← Back</a><b>{{ dept_name }} — {{ indent_type }} Indent</b></header>
+  <div class="indent-header" style="margin:1rem">
+    <p><b>Indent Date:</b> {{ indent_date }}</p>
+    <p><b>Status:</b> <span class="status {{ status_class }}">{{ status }}</span></p>
+    {% if is_locked %}<p>This date already has an indent. <a href="/indent/{{ indent_id }}">Open existing indent</a></p>{% endif %}
+  </div>
 
   <input type="text" id="search" placeholder="Search item..." class="search-box">
 
@@ -30,7 +35,7 @@
             <span class="item-unit">{{ it.unit }}</span>
             <span class="qty-box">
               <button class="minus" type="button">−</button>
-              <input type="number" class="qty" value="{{ it.qty or 0 }}" min="0" step="0.5">
+              <input type="number" class="qty" value="{{ it.qty or 0 }}" min="0" step="0.5" {% if is_locked %}disabled{% endif %}>
               <button class="plus" type="button">+</button>
             </span>
           </li>
@@ -49,7 +54,7 @@
       <span class="item-unit">{{ it.unit }}</span>
       <span class="qty-box">
         <button class="minus" type="button">−</button>
-        <input type="number" class="qty" value="{{ it.qty or 0 }}" min="0" step="0.5">
+        <input type="number" class="qty" value="{{ it.qty or 0 }}" min="0" step="0.5" {% if is_locked %}disabled{% endif %}>
         <button class="plus" type="button">+</button>
       </span>
     </li>
@@ -57,7 +62,7 @@
   </ul>
   {% endif %}
 
-  <button class="fab" id="confirmBtn">✓</button>
+  {% if not is_locked %}<button class="fab" id="confirmBtn">✓</button>{% endif %}
 
   <div class="modal" id="confirmModal">
     <div class="modal-card">
@@ -71,6 +76,7 @@
   <script>
     const DEPT = "{{ dept_id }}";
     const INDENT_TYPE = "{{ indent_type }}";
+    const INDENT_DATE = "{{ indent_date }}";
 
     document.getElementById('search').addEventListener('input', e => {
       const q = e.target.value.toLowerCase();
@@ -89,17 +95,20 @@
       header.onclick = () => header.closest('.veg-cat').classList.toggle('open');
     });
 
-    document.getElementById('confirmBtn').onclick = () => {
-      const sel = [];
-      document.querySelectorAll('.item-row').forEach(r => {
-        const q = parseFloat(r.querySelector('.qty').value);
-        if (q > 0) sel.push({ id: r.dataset.id, name: r.querySelector('.item-name').innerText, qty: q, unit: r.dataset.unit });
-      });
-      if (!sel.length) return alert('Koi item select karein');
-      document.getElementById('selectedList').innerHTML = sel.map(s => `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`).join('');
-      document.getElementById('confirmModal').style.display = 'flex';
-      document.getElementById('finalConfirm').onclick = () => submitIndent(sel);
-    };
+    const confirmButton = document.getElementById('confirmBtn');
+    if (confirmButton) {
+      confirmButton.onclick = () => {
+        const sel = [];
+        document.querySelectorAll('.item-row').forEach(r => {
+          const q = parseFloat(r.querySelector('.qty').value);
+          if (q > 0) sel.push({ id: r.dataset.id, name: r.querySelector('.item-name').innerText, qty: q, unit: r.dataset.unit });
+        });
+        if (!sel.length) return alert('Koi item select karein');
+        document.getElementById('selectedList').innerHTML = sel.map(s => `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`).join('');
+        document.getElementById('confirmModal').style.display = 'flex';
+        document.getElementById('finalConfirm').onclick = () => submitIndent(sel);
+      };
+    }
 
     document.getElementById('cancelConfirm').onclick = () => { document.getElementById('confirmModal').style.display = 'none'; };
 
@@ -107,10 +116,11 @@
       fetch('/indent/new', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dept: DEPT, indent_type: INDENT_TYPE, items: sel })
+        body: JSON.stringify({ dept: DEPT, indent_type: INDENT_TYPE, indent_date: INDENT_DATE, items: sel })
       })
       .then(r => r.json())
-      .then(res => { if (res.ok) location.href = '/home'; else alert(res.error || 'Error'); });
+      .then(res => { if (res.ok) location.href = res.redirect || '/home'; else alert(res.error || 'Error'); })
+      .catch(() => alert('Indent could not be saved. Check your connection and try again.'));
     }
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});

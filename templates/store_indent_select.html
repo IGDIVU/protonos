@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Store Indent</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar"><a href="/home">← Dashboard</a><b>📝 Store Indent</b></header>
+  {% if error %}<div class="error" style="margin:1rem">{{ error }}</div>{% endif %}
+  {% if created %}<div class="success-message">Indent submitted successfully.</div>{% endif %}
+
+  <main class="store-indent-page">
+    <section class="store-indent-card">
+      <h1>Choose Indent Date and Department</h1>
+      <p>Select the receiving department and indent date before entering quantities.</p>
+      <form method="GET" action="/store/indent" class="store-indent-form">
+        <label for="indentDate">Indent Date</label>
+        <input id="indentDate" name="date" type="date" value="{{ selected_date }}" required>
+        <label for="department">Department</label>
+        <select id="department" name="dept" required>
+          <option value="">Select department</option>
+          {% for dept in departments %}
+          <option value="{{ dept.id }}" {% if department_id == dept.id %}selected{% endif %}>{{ dept.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">Continue</button>
+      </form>
+      {% if department_id %}
+        {% if existing_indent %}
+        <div class="existing-indent">
+          <p>An indent already exists for {{ department_name }} on {{ selected_date }}.</p>
+          <a class="btn-sm" href="/indent/{{ existing_indent.id }}">Open Indent — {{ existing_indent.status }}</a>
+        </div>
+        {% else %}
+        <a class="start-indent-button" href="/indent/new?type=STORE&dept={{ department_id }}&date={{ selected_date }}">
+          Start Store Indent
+        </a>
+        {% endif %}
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
