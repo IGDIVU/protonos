@@ -93,6 +93,7 @@ class StoreDashboardTests(unittest.TestCase):
         self.assertIn("/indent/veg?dept=", html)
         self.assertIn("/indent/new?type=STORE", html)
         self.assertIn("Order Totals", html)
+        self.assertIn("order-copy-button", html)
 
     def test_item_master_template_supports_quick_and_bulk_add(self):
         with app.test_request_context("/admin/items"):

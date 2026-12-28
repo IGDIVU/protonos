@@ -89,13 +89,17 @@
           { title: 'Store Order', grouped: storeData.grouped || {} }
         ];
         let html = '';
-        sections.forEach(section => {
+        sections.forEach((section, sectionIndex) => {
           html += `<div class="order-total-section"><h3>${section.title}</h3>`;
           if (!Object.keys(section.grouped).length) {
             html += '<p class="empty">No orders found.</p>';
           } else {
-            Object.keys(section.grouped).forEach(category => {
-              html += `<div class="order-category"><b>${escapeHtml(category)}</b><div class="order-total-items">`;
+            Object.keys(section.grouped).forEach((category, categoryIndex) => {
+              const copyId = `storetotals_${sectionIndex}_${categoryIndex}`;
+              html += `<div class="order-category">`;
+              html += `<div class="order-category-heading"><b>${escapeHtml(category)}</b>`;
+              html += `<button type="button" class="order-copy-button" data-copy-id="${copyId}" data-category="${escapeHtml(category)}">📋 Copy</button></div>`;
+              html += `<div class="order-total-items" id="${copyId}">`;
               section.grouped[category].forEach(item => {
                 html += `<span><em>${escapeHtml(item.name)}</em><strong>${escapeHtml(item.total_qty)} ${escapeHtml(item.unit)}</strong></span>`;
               });
@@ -105,9 +109,75 @@
           html += '</div>';
         });
         area.innerHTML = html;
+        bindCopyButtons();
       } catch (error) {
         area.innerHTML = '<p class="empty">Totals could not be loaded.</p>';
       }
+    }
+
+    function bindCopyButtons() {
+      document.querySelectorAll('.order-copy-button').forEach(button => {
+        button.addEventListener('click', async () => {
+          const container = document.getElementById(button.dataset.copyId);
+          const lines = Array.from(container.querySelectorAll('span')).map(row =>
+            `${row.querySelector('em').textContent.trim()}\t:\t${row.querySelector('strong').textContent.trim()}`
+          );
+          const text = lines.join('\n');
+          try {
+            await copyText(text);
+            button.textContent = '✅ Copied';
+            showCopyToast(`${button.dataset.category} copied (${lines.length} items)`);
+            setTimeout(() => button.textContent = '📋 Copy', 1500);
+          } catch (error) {
+            showManualCopy(text, button.dataset.category);
+          }
+        });
+      });
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      textarea.remove();
+      if (!copied) throw new Error('Copy failed');
+    }
+
+    function showCopyToast(message) {
+      let toast = document.getElementById('orderCopyToast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'orderCopyToast';
+        toast.className = 'toast';
+        document.body.appendChild(toast);
+      }
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    function showManualCopy(text, category) {
+      const modal = document.createElement('div');
+      modal.className = 'order-manual-copy-modal';
+      modal.innerHTML = `<div><h3>📋 ${escapeHtml(category)} - Copy</h3>
+        <textarea readonly></textarea>
+        <button type="button">Close</button></div>`;
+      modal.querySelector('textarea').value = text;
+      modal.querySelector('button').addEventListener('click', () => modal.remove());
+      document.body.appendChild(modal);
+      setTimeout(() => {
+        const textarea = modal.querySelector('textarea');
+        textarea.focus();
+        textarea.select();
+      });
     }
 
     departmentSelect.addEventListener('change', updateLinks);
