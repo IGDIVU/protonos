@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 from datetime import date, timedelta
+from flask import render_template
 
 from app import app, can_edit_indent
 
@@ -60,6 +61,21 @@ class StoreDashboardTests(unittest.TestCase):
 
         self.assertTrue(allowed)
         self.assertFalse(blocked)
+
+    def test_veg_dashboard_has_veg_and_store_order_cards(self):
+        with app.test_request_context("/home"):
+            html = render_template(
+                "veg_home.html",
+                user_name="Veg Manager",
+                role="veg",
+                departments=[{"id": 4, "name": "Kitchen"}],
+                today=(date.today() + timedelta(days=1)).isoformat(),
+            )
+
+        self.assertIn("Veg Order", html)
+        self.assertIn("Store Order", html)
+        self.assertIn("/indent/new?type=STORE", html)
+        self.assertNotIn("Veg Issue", html)
 
 
 if __name__ == "__main__":

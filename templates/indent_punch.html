@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar"><a href="{% if role == 'store' %}/store/indent{% else %}/home{% endif %}">← Back</a><b>{{ dept_name }} — {% if indent_type == 'VEG' %}Veg Order{% else %}Store Indent{% endif %}</b></header>
+  <header class="topbar"><a href="{% if role == 'store' or role == 'veg' %}{% if role == 'veg' %}/home{% else %}/store/indent{% endif %}{% else %}/home{% endif %}">← Back</a><b>{{ dept_name }} — {% if indent_type == 'VEG' %}Veg Order{% elif role == 'veg' %}Store Order{% else %}Store Indent{% endif %}</b></header>
   <div class="indent-header" style="margin:1rem">
     <p><b>Indent Date:</b> {{ indent_date }}</p>
     <p><b>Status:</b> <span class="status {{ status_class }}">{{ status }}</span></p>
@@ -66,7 +66,7 @@
 
   <div class="modal" id="confirmModal">
     <div class="modal-card">
-      <h3>Selected Items</h3>
+      <h3>Selected Items — {% if indent_type == 'VEG' %}Veg Order{% elif role == 'veg' %}Store Order{% else %}Store Indent{% endif %}</h3>
       <ul id="selectedList"></ul>
       <button id="finalConfirm">Confirm Indent</button>
       <button id="cancelConfirm">Cancel</button>

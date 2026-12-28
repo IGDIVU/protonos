@@ -39,12 +39,19 @@
   </div>
 
   <div style="padding:1.2rem; display:grid; gap:1rem;">
-    <!-- Veg Order -->
-    <a id="indentLink" href="#" style="text-decoration:none;">
+    <!-- Veg and Store Orders -->
+    <a id="vegOrderLink" href="#" style="text-decoration:none;">
       <div style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(16,185,129,.3);">
         <div style="font-size:2rem; margin-bottom:.5rem;">📝</div>
         <div style="font-size:1.3rem; font-weight:700;">Veg Order</div>
         <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Department aur delivery date select karke order banayein</div>
+      </div>
+    </a>
+    <a id="storeOrderLink" href="#" style="text-decoration:none;">
+      <div style="background:linear-gradient(135deg,#3b82f6,#6366f1); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(99,102,241,.28);">
+        <div style="font-size:2rem; margin-bottom:.5rem;">📦</div>
+        <div style="font-size:1.3rem; font-weight:700;">Store Order</div>
+        <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Department aur delivery date ke liye store items ka order</div>
       </div>
     </a>
   </div>
@@ -61,12 +68,14 @@
   <script>
     // ---------- Department link updater ----------
     const deptSelect = document.getElementById('deptSelect');
-    const indentLink = document.getElementById('indentLink');
+    const vegOrderLink = document.getElementById('vegOrderLink');
+    const storeOrderLink = document.getElementById('storeOrderLink');
     const vegDate = document.getElementById('vegDate');
 
     function updateDeptLinks() {
       const dept = deptSelect.value;
-      indentLink.href = `/indent/veg?dept=${dept}&date=${vegDate.value}`;
+      vegOrderLink.href = `/indent/veg?dept=${dept}&date=${vegDate.value}`;
+      storeOrderLink.href = `/indent/new?type=STORE&dept=${dept}&date=${vegDate.value}`;
     }
     deptSelect.addEventListener('change', updateDeptLinks);
     vegDate.addEventListener('change', updateDeptLinks);
@@ -95,32 +104,40 @@
       const dateVal = document.getElementById('vegDate').value || '{{ today }}';
       const area = document.getElementById('totalArea');
       area.innerHTML = '<p class="empty">Loading...</p>';
-      fetch(`/api/indents/all?date=${dateVal}&type=VEG`)
-        .then(r => r.json())
-        .then(data => {
-          const grouped = data.grouped || {};
-          if (!Object.keys(grouped).length) {
-            area.innerHTML = `<p class="empty">Is date pe koi veg indent nahi hai.</p>`;
-            return;
-          }
-          let html = `<h3>Total Veg — ${dateVal}</h3>`;
-          Object.keys(grouped).forEach((cat, idx) => {
-            const items = grouped[cat];
-            const safeCatId = `vegcat_${idx}`;
-            html += `<div class="veg-cat open" data-cat="${cat}" style="margin-bottom:1rem;">
-              <div class="veg-cat-header" style="position:relative;">
-                <span class="cat-name">${cat} <span class="count">${items.length}</span></span>
-                <button type="button" class="copy-btn" data-catid="${safeCatId}" data-catname="${cat}">📋 Copy</button>
-                <span class="toggle-icon">▼</span>
-              </div>
-              <div class="veg-cat-body">
-                <table class="indent-table" style="margin:0; width:100%;">
-                  <thead><tr><th>Item</th><th>Total Qty</th><th>Unit</th></tr></thead>
-                  <tbody id="${safeCatId}">`;
-            items.forEach(it => {
-              html += `<tr><td>${it.name}</td><td><b>${it.total_qty}</b></td><td>${it.unit}</td></tr>`;
+      Promise.all([
+        fetch(`/api/indents/all?date=${dateVal}&type=VEG`).then(r => r.json()),
+        fetch(`/api/indents/all?date=${dateVal}&type=STORE`).then(r => r.json())
+      ])
+        .then(([vegData, storeData]) => {
+          let html = `<h3>Order Totals — ${dateVal}</h3>`;
+          const sections = [
+            { title: 'Veg Order', grouped: vegData.grouped || {}, prefix: 'veg' },
+            { title: 'Store Order', grouped: storeData.grouped || {}, prefix: 'store' }
+          ];
+          sections.forEach(section => {
+            html += `<h4 style="margin:1rem 0 .6rem;">${section.title}</h4>`;
+            if (!Object.keys(section.grouped).length) {
+              html += `<p class="empty">No ${section.title} found.</p>`;
+              return;
+            }
+            Object.keys(section.grouped).forEach((cat, idx) => {
+              const items = section.grouped[cat];
+              const safeCatId = `${section.prefix}cat_${idx}`;
+              html += `<div class="veg-cat open" data-cat="${cat}" style="margin-bottom:1rem;">
+                <div class="veg-cat-header" style="position:relative;">
+                  <span class="cat-name">${cat} <span class="count">${items.length}</span></span>
+                  <button type="button" class="copy-btn" data-catid="${safeCatId}" data-catname="${cat}">📋 Copy</button>
+                  <span class="toggle-icon">▼</span>
+                </div>
+                <div class="veg-cat-body">
+                  <table class="indent-table" style="margin:0; width:100%;">
+                    <thead><tr><th>Item</th><th>Total Qty</th><th>Unit</th></tr></thead>
+                    <tbody id="${safeCatId}">`;
+              items.forEach(it => {
+                html += `<tr><td>${it.name}</td><td><b>${it.total_qty}</b></td><td>${it.unit}</td></tr>`;
+              });
+              html += `</tbody></table></div></div>`;
             });
-            html += `</tbody></table></div></div>`;
           });
           area.innerHTML = html;
 
