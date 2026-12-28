@@ -2,6 +2,8 @@ import os
 import unicodedata
 import secrets
 from datetime import date
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from psycopg2.errors import UniqueViolation
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_from_directory, Response
 from werkzeug.security import check_password_hash, generate_password_hash
 from dotenv import load_dotenv
@@ -11,6 +13,85 @@ load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+
+
+def _decimal(value, field, default=None):
+    if value in (None, "") and default is not None:
+        return Decimal(str(default))
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError(f"Invalid {field}")
+    if not result.is_finite():
+        raise ValueError(f"Invalid {field}")
+    return result
+
+
+def _money(value):
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def calculate_grn_totals(items, discount_percent, freight, bill_discount_amount=0):
+    discount_percent = _decimal(discount_percent, "discount", Decimal("0"))
+    freight = _decimal(freight, "freight", Decimal("0"))
+    bill_discount_amount = _decimal(bill_discount_amount, "bill discount", Decimal("0"))
+    if not Decimal("0") <= discount_percent <= Decimal("100") or freight < 0 or bill_discount_amount < 0:
+        raise ValueError("Discount must be 0-100%; flat discount and freight cannot be negative")
+    normalized = []
+    subtotal = Decimal("0")
+    for item in items:
+        qty = _decimal(item.get("qty"), "quantity")
+        free_qty = _decimal(item.get("free_qty"), "free quantity", Decimal("0"))
+        rate = _decimal(item.get("rate"), "purchase rate", Decimal("0"))
+        tax_percent = _decimal(item.get("tax_percent"), "GST rate", Decimal("0"))
+        item_discount_percent = _decimal(item.get("discount_percent"), "item discount", Decimal("0"))
+        if qty <= 0 or free_qty < 0 or rate < 0:
+            raise ValueError("Quantity must be positive; free quantity and rate cannot be negative")
+        if not Decimal("0") <= tax_percent <= Decimal("100") or not Decimal("0") <= item_discount_percent <= Decimal("100"):
+            raise ValueError("GST and item discount must be between 0 and 100%")
+        gross = _money(qty * rate)
+        line_discount = _money(gross * item_discount_percent / Decimal("100"))
+        line_subtotal = gross - line_discount
+        subtotal += line_subtotal
+        normalized.append({
+            **item,
+            "qty": qty,
+            "free_qty": free_qty,
+            "rate": rate,
+            "tax_percent": tax_percent,
+            "gross": gross,
+            "line_discount": line_discount,
+            "line_subtotal": line_subtotal,
+        })
+
+    subtotal = _money(subtotal)
+    header_discount = _money(subtotal * discount_percent / Decimal("100")) + _money(bill_discount_amount)
+    if header_discount > subtotal:
+        raise ValueError("Bill discount cannot exceed the item subtotal")
+    discount_left = header_discount
+    tax_total = Decimal("0")
+    for index, item in enumerate(normalized):
+        if index == len(normalized) - 1:
+            allocated_discount = discount_left
+        elif subtotal:
+            allocated_discount = min(discount_left, _money(header_discount * item["line_subtotal"] / subtotal))
+            discount_left -= allocated_discount
+        else:
+            allocated_discount = Decimal("0")
+        taxable = item["line_subtotal"] - allocated_discount
+        item["discount_amount"] = item["line_discount"] + allocated_discount
+        item["tax_amount"] = _money(taxable * item["tax_percent"] / Decimal("100"))
+        item["line_total"] = taxable + item["tax_amount"]
+        tax_total += item["tax_amount"]
+
+    return {
+        "items": normalized,
+        "gross_amount": _money(sum((item["gross"] for item in normalized), Decimal("0"))),
+        "discount_amount": _money(header_discount + sum((item["line_discount"] for item in normalized), Decimal("0"))),
+        "gst_amount": _money(tax_total),
+        "freight": _money(freight),
+        "invoice_amount": _money(subtotal - header_discount + tax_total + freight),
+    }
 
 
 # ---------- Auto emoji icons ----------
@@ -704,14 +785,17 @@ def store_stock():
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("""SELECT i.id, i.name, i.unit, COALESCE(s.qty, 0) as qty FROM items i
+    cur.execute("""SELECT i.id, i.name, i.category, i.unit, COALESCE(s.qty, 0) as qty FROM items i
                    LEFT JOIN stock s ON s.item_id = i.id AND s.company_id = %s
                    WHERE i.company_id = %s AND i.is_active = TRUE AND i.item_type='STORE' ORDER BY i.category, i.name""",
                 (user["company_id"], user["company_id"]))
-    items = [{"id": r[0], "name": r[1], "unit": r[2], "qty": float(r[3])} for r in cur.fetchall()]
+    items = [{"id": r[0], "name": r[1], "category": r[2] or "Other", "unit": r[3], "qty": float(r[4])} for r in cur.fetchall()]
+    cur.execute("SELECT id, name FROM departments WHERE company_id=%s AND is_active=TRUE AND LOWER(name)<>'store' ORDER BY name",
+                (user["company_id"],))
+    departments = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
     cur.close()
     conn.close()
-    return render_template("store_stock.html", items=items)
+    return render_template("store_stock.html", items=items, departments=departments)
 
 
 @app.route("/store/stock/count", methods=["POST"])
@@ -719,25 +803,52 @@ def stock_count():
     user = current_user()
     if not user or user["role"] not in ["admin", "store"]:
         return jsonify({"error": "auth"}), 401
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "Invalid request"}), 400
+    if not isinstance(data.get("items"), list) or not data["items"]:
+        return jsonify({"ok": False, "error": "Select at least one item"}), 400
+    try:
+        if any(not isinstance(item, dict) for item in data["items"]):
+            raise ValueError("Invalid stock count item")
+        entries = [(int(it["id"]), _decimal(it.get("qty"), "quantity")) for it in data["items"]]
+        if any(qty < 0 for _, qty in entries):
+            raise ValueError("Stock quantity cannot be negative")
+        if len({item_id for item_id, _ in entries}) != len(entries):
+            raise ValueError("An item can only appear once in a stock count")
+    except (KeyError, TypeError, ValueError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
     conn = get_db()
     cur = conn.cursor()
-    for it in data["items"]:
-        item_id = int(it["id"])
-        new_qty = float(it["qty"])
-        cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s", (user["company_id"], item_id))
-        srow = cur.fetchone()
-        old_qty = float(srow[0]) if srow else 0.0
-        delta = new_qty - old_qty
-        cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s, %s, %s)
-                       ON CONFLICT (company_id, item_id) DO UPDATE SET qty=%s, updated_at=NOW()""",
-                    (user["company_id"], item_id, new_qty, new_qty))
-        cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, qty_change, remarks, created_by)
-                       VALUES (%s, %s, 'COUNT', %s, %s, %s)""",
-                    (user["company_id"], item_id, delta, f"Physical: {old_qty} -> {new_qty}", user["id"]))
-    conn.commit()
-    cur.close()
-    conn.close()
+    try:
+        for item_id, requested_qty in entries:
+            cur.execute("SELECT id FROM items WHERE id=%s AND company_id=%s AND item_type='STORE' AND is_active=TRUE",
+                        (item_id, user["company_id"]))
+            if not cur.fetchone():
+                conn.rollback()
+                return jsonify({"ok": False, "error": "Invalid store item"}), 400
+            cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s FOR UPDATE", (user["company_id"], item_id))
+            srow = cur.fetchone()
+            old_qty = Decimal(str(srow[0])) if srow else Decimal("0")
+            new_qty = requested_qty
+            delta = new_qty - old_qty
+            cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s, %s, %s)
+                           ON CONFLICT (company_id, item_id) DO UPDATE SET qty=%s, updated_at=NOW()
+                           RETURNING qty""",
+                        (user["company_id"], item_id, new_qty, new_qty))
+            balance = cur.fetchone()[0]
+            cur.execute("""INSERT INTO stock_ledger
+                           (company_id, item_id, ref_type, qty_change, balance_after, remarks, created_by)
+                           VALUES (%s, %s, 'COUNT', %s, %s, %s, %s)""",
+                        (user["company_id"], item_id, delta, balance,
+                         f"Physical count: {old_qty} -> {new_qty}", user["id"]))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
     return jsonify({"ok": True})
 
 
@@ -746,28 +857,60 @@ def store_issue_manual():
     user = current_user()
     if not user or user["role"] not in ["admin", "store"]:
         return jsonify({"error": "auth"}), 401
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "Invalid request"}), 400
+    if not isinstance(data.get("items"), list) or not data["items"]:
+        return jsonify({"ok": False, "error": "Select at least one item"}), 400
+    try:
+        if any(not isinstance(item, dict) for item in data["items"]):
+            raise ValueError("Invalid issue item")
+        department_id = int(data.get("department_id"))
+        entries = [(int(it["id"]), _decimal(it.get("qty"), "quantity"), it.get("name", "")) for it in data["items"]]
+        if any(qty <= 0 for _, qty, _ in entries):
+            raise ValueError("Issue quantity must be greater than zero")
+        if len({item_id for item_id, _, _ in entries}) != len(entries):
+            raise ValueError("An item can only appear once in an issue")
+    except (KeyError, TypeError, ValueError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
     conn = get_db()
     cur = conn.cursor()
-    for it in data["items"]:
-        iid, qty = int(it["id"]), float(it["qty"])
-        cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s", (user["company_id"], iid))
-        srow = cur.fetchone()
-        current = float(srow[0]) if srow else 0
-        new_qty = current - qty
-        if new_qty < 0:
-            cur.close()
-            conn.close()
-            return jsonify({"ok": False, "error": f"Stock kam hai: {it.get('name','')}"}), 400
-        cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s,%s,%s)
-                       ON CONFLICT (company_id, item_id) DO UPDATE SET qty=%s, updated_at=NOW()""",
-                    (user["company_id"], iid, new_qty, new_qty))
-        cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, ref_id, qty_change, remarks, created_by)
-                       VALUES (%s,%s,'ISSUE',NULL,%s,'Manual issue',%s)""",
-                    (user["company_id"], iid, -qty, user["id"]))
-    conn.commit()
-    cur.close()
-    conn.close()
+    try:
+        cur.execute("SELECT name FROM departments WHERE id=%s AND company_id=%s AND is_active=TRUE",
+                    (department_id, user["company_id"]))
+        department = cur.fetchone()
+        if not department:
+            return jsonify({"ok": False, "error": "Select a valid department"}), 400
+        for item_id, qty, name in entries:
+            cur.execute("SELECT id FROM items WHERE id=%s AND company_id=%s AND item_type='STORE' AND is_active=TRUE",
+                        (item_id, user["company_id"]))
+            if not cur.fetchone():
+                conn.rollback()
+                return jsonify({"ok": False, "error": "Invalid store item"}), 400
+            cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s, %s, 0)
+                           ON CONFLICT (company_id, item_id) DO NOTHING""",
+                        (user["company_id"], item_id))
+            cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s FOR UPDATE",
+                        (user["company_id"], item_id))
+            current = Decimal(str(cur.fetchone()[0]))
+            new_qty = current - qty
+            if new_qty < 0:
+                conn.rollback()
+                return jsonify({"ok": False, "error": f"Insufficient stock: {name or item_id}"}), 400
+            cur.execute("UPDATE stock SET qty=%s, updated_at=NOW() WHERE company_id=%s AND item_id=%s",
+                        (new_qty, user["company_id"], item_id))
+            cur.execute("""INSERT INTO stock_ledger
+                           (company_id, item_id, ref_type, department_id, qty_change, balance_after, remarks, created_by)
+                           VALUES (%s, %s, 'ISSUE', %s, %s, %s, %s, %s)""",
+                        (user["company_id"], item_id, department_id, -qty, new_qty,
+                         f"Manual issue to {department[0]}", user["id"]))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
     return jsonify({"ok": True})
 
 
@@ -778,15 +921,23 @@ def stock_ledger():
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("""SELECT sl.id, i.name, sl.qty_change, sl.ref_type, sl.remarks, sl.created_at, COALESCE(u.full_name, u.user_id)
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    page_size = 100
+    cur.execute("SELECT COUNT(*) FROM stock_ledger WHERE company_id=%s", (user["company_id"],))
+    total_entries = cur.fetchone()[0]
+    page_count = max(1, (total_entries + page_size - 1) // page_size)
+    page = min(page, page_count)
+    cur.execute("""SELECT sl.id, i.name, sl.qty_change, sl.ref_type, sl.remarks, sl.created_at,
+                          COALESCE(u.full_name, u.user_id), d.name, sl.balance_after, sl.ref_id
                    FROM stock_ledger sl JOIN items i ON i.id = sl.item_id JOIN users u ON u.id = sl.created_by
-                   WHERE sl.company_id = %s ORDER BY sl.id DESC LIMIT 100""",
-                (user["company_id"],))
+                   LEFT JOIN departments d ON d.id = sl.department_id
+                   WHERE sl.company_id = %s ORDER BY sl.id DESC LIMIT %s OFFSET %s""",
+                (user["company_id"], page_size, (page - 1) * page_size))
     entries = [{"id": r[0], "item": r[1], "change": float(r[2]), "ref": r[3], "remarks": r[4],
-                "date": str(r[5]), "by": r[6]} for r in cur.fetchall()]
+                "date": str(r[5]), "by": r[6], "department": r[7], "balance": r[8], "ref_id": r[9]} for r in cur.fetchall()]
     cur.close()
     conn.close()
-    return render_template("stock_ledger.html", entries=entries)
+    return render_template("stock_ledger.html", entries=entries, page=page, page_count=page_count)
 
 
 @app.route("/store/grn")
@@ -796,13 +947,72 @@ def store_grn():
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("""SELECT g.id, g.grn_date, g.supplier_name, g.invoice_no, u.full_name FROM grn g
+    cur.execute("""SELECT g.id, g.grn_date, g.invoice_date, g.supplier_name, g.invoice_no,
+                          g.invoice_amount, u.full_name FROM grn g
                    JOIN users u ON u.id = g.created_by WHERE g.company_id = %s ORDER BY g.id DESC LIMIT 50""",
                 (user["company_id"],))
-    grns = [{"id": r[0], "date": str(r[1]), "supplier": r[2], "invoice": r[3], "by": r[4]} for r in cur.fetchall()]
+    grns = [{"id": r[0], "date": str(r[1]), "invoice_date": str(r[2]) if r[2] else "-",
+             "supplier": r[3], "invoice": r[4], "amount": float(r[5] or 0), "by": r[6]} for r in cur.fetchall()]
     cur.close()
     conn.close()
     return render_template("store_grn.html", grns=grns)
+
+
+@app.route("/store/suppliers", methods=["GET", "POST"])
+def store_suppliers():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return redirect(url_for("home"))
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        code = request.form.get("code", "").strip() or None
+        discount = request.form.get("discount_percent", "0").strip() or "0"
+        purchase_type = request.form.get("purchase_type", "CREDIT").strip().upper()
+        if not name:
+            flash("Supplier name is required")
+            return redirect(url_for("store_suppliers"))
+        if purchase_type not in ("CASH", "CREDIT"):
+            flash("Choose a valid purchase type")
+            return redirect(url_for("store_suppliers"))
+        try:
+            discount_value = _decimal(discount, "discount")
+            if not Decimal("0") <= discount_value <= Decimal("100"):
+                raise ValueError("Discount must be between 0 and 100%")
+        except ValueError as exc:
+            flash(str(exc))
+            return redirect(url_for("store_suppliers"))
+        conn = get_db()
+        cur = conn.cursor()
+        try:
+            cur.execute("""INSERT INTO suppliers
+                           (company_id, code, name, phone, email, address, gst_no, state, discount_percent, purchase_type)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                        (user["company_id"], code, name, request.form.get("phone", "").strip() or None,
+                         request.form.get("email", "").strip() or None, request.form.get("address", "").strip() or None,
+                         request.form.get("gst_no", "").strip() or None, request.form.get("state", "").strip() or None,
+                         discount_value, purchase_type))
+            conn.commit()
+            flash("Supplier created")
+        except Exception as exc:
+            conn.rollback()
+            flash(f"Could not create supplier: {exc}")
+        finally:
+            cur.close()
+            conn.close()
+        return redirect(url_for("store_suppliers"))
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""SELECT id, code, name, phone, email, gst_no, state, discount_percent, purchase_type
+                   FROM suppliers WHERE company_id=%s AND is_active=TRUE ORDER BY name""",
+                (user["company_id"],))
+    suppliers = [{
+        "id": row[0], "code": row[1], "name": row[2], "phone": row[3], "email": row[4],
+        "gst_no": row[5], "state": row[6], "discount_percent": float(row[7] or 0), "purchase_type": row[8],
+    } for row in cur.fetchall()]
+    cur.close()
+    conn.close()
+    return render_template("store_suppliers.html", suppliers=suppliers)
 
 
 @app.route("/store/grn/new", methods=["GET", "POST"])
@@ -813,30 +1023,139 @@ def grn_new():
     conn = get_db()
     cur = conn.cursor()
     if request.method == "POST":
-        data = request.get_json()
-        cur.execute("""INSERT INTO grn (company_id, grn_date, supplier_name, invoice_no, remarks, created_by)
-                       VALUES (%s, CURRENT_DATE, %s, %s, %s, %s) RETURNING id""",
-                    (user["company_id"], data.get("supplier"), data.get("invoice"), data.get("remarks"), user["id"]))
-        grn_id = cur.fetchone()[0]
-        for it in data["items"]:
-            cur.execute("INSERT INTO grn_items (grn_id, item_id, qty, rate) VALUES (%s,%s,%s,%s)",
-                        (grn_id, it["id"], it["qty"], it.get("rate")))
-            cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s, %s, %s)
-                           ON CONFLICT (company_id, item_id) DO UPDATE SET qty = stock.qty + %s, updated_at = NOW()""",
-                        (user["company_id"], it["id"], it["qty"], it["qty"]))
-            cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, ref_id, qty_change, remarks, created_by)
-                           VALUES (%s, %s, 'GRN', %s, %s, 'GRN received', %s)""",
-                        (user["company_id"], it["id"], grn_id, it["qty"], user["id"]))
-        conn.commit()
-        cur.close()
-        conn.close()
-        return jsonify({"ok": True, "grn_id": grn_id})
-    cur.execute("SELECT id, name, unit FROM items WHERE company_id=%s AND is_active=TRUE AND item_type='STORE' ORDER BY name",
+        data = request.get_json(silent=True) or {}
+        if not isinstance(data, dict):
+            conn.close()
+            return jsonify({"ok": False, "error": "Invalid request"}), 400
+        invoice_no = str(data.get("invoice_no", "")).strip()
+        try:
+            supplier_id = int(data.get("supplier_id"))
+            if not invoice_no:
+                raise ValueError("Supplier invoice number is required")
+            grn_date = date.fromisoformat(data.get("grn_date") or date.today().isoformat())
+            invoice_date = date.fromisoformat(data.get("invoice_date") or date.today().isoformat())
+            purchase_type = str(data.get("purchase_type", "CREDIT")).upper()
+            if purchase_type not in ("CASH", "CREDIT"):
+                raise ValueError("Invalid purchase type")
+            raw_items = data.get("items")
+            if not isinstance(raw_items, list) or not raw_items:
+                raise ValueError("Add at least one item to the bill")
+            if any(not isinstance(item, dict) for item in raw_items):
+                raise ValueError("Invalid bill item")
+            totals = calculate_grn_totals(
+                raw_items, data.get("discount_percent", 0), data.get("freight", 0),
+                data.get("bill_discount_amount", 0))
+            item_ids = [int(item["id"]) for item in totals["items"]]
+            if len(set(item_ids)) != len(item_ids):
+                raise ValueError("An item can only appear once in the bill")
+        except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
+            conn.close()
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
+        cur.execute("""SELECT id, name, gst_no FROM suppliers
+                       WHERE id=%s AND company_id=%s AND is_active=TRUE""",
+                    (supplier_id, user["company_id"]))
+        supplier = cur.fetchone()
+        if not supplier:
+            conn.close()
+            return jsonify({"ok": False, "error": "Select a valid supplier"}), 400
+        cur.execute("""SELECT id FROM items WHERE company_id=%s AND item_type='STORE' AND is_active=TRUE
+                       AND id = ANY(%s)""", (user["company_id"], item_ids))
+        if {row[0] for row in cur.fetchall()} != set(item_ids):
+            conn.close()
+            return jsonify({"ok": False, "error": "Bill contains an invalid store item"}), 400
+        cur.execute("""SELECT 1 FROM grn WHERE company_id=%s AND supplier_id=%s AND invoice_no=%s""",
+                    (user["company_id"], supplier_id, invoice_no))
+        if cur.fetchone():
+            conn.close()
+            return jsonify({"ok": False, "error": "This supplier invoice is already recorded"}), 409
+
+        gst_number = str(data.get("gst_number", supplier[2] or "")).strip() or None
+        try:
+            cur.execute("""INSERT INTO grn
+                           (company_id, grn_date, invoice_date, supplier_id, supplier_name, invoice_no,
+                            gst_number, purchase_type, gross_amount, discount_amount, gst_amount,
+                            freight, invoice_amount, remarks, created_by)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        (user["company_id"], grn_date, invoice_date, supplier_id, supplier[1], invoice_no,
+                         gst_number, purchase_type, totals["gross_amount"], totals["discount_amount"],
+                         totals["gst_amount"], totals["freight"], totals["invoice_amount"],
+                         str(data.get("remarks", "")).strip() or None, user["id"]))
+            grn_id = cur.fetchone()[0]
+            for item in totals["items"]:
+                qty_in = item["qty"] + item["free_qty"]
+                cur.execute("""INSERT INTO grn_items
+                               (grn_id, item_id, qty, free_qty, rate, tax_percent, discount_amount, tax_amount, line_total)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                            (grn_id, item["id"], item["qty"], item["free_qty"], item["rate"],
+                             item["tax_percent"], item["discount_amount"], item["tax_amount"], item["line_total"]))
+                cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s, %s, %s)
+                               ON CONFLICT (company_id, item_id) DO UPDATE
+                               SET qty = stock.qty + EXCLUDED.qty, updated_at = NOW()
+                               RETURNING qty""",
+                            (user["company_id"], item["id"], qty_in))
+                balance = cur.fetchone()[0]
+                cur.execute("""INSERT INTO stock_ledger
+                               (company_id, item_id, ref_type, ref_id, qty_change, balance_after, remarks, created_by)
+                               VALUES (%s, %s, 'GRN', %s, %s, %s, %s, %s)""",
+                            (user["company_id"], item["id"], grn_id, qty_in, balance,
+                             f"Supplier {supplier[1]} invoice {invoice_no}", user["id"]))
+            conn.commit()
+        except UniqueViolation:
+            conn.rollback()
+            return jsonify({"ok": False, "error": "This supplier invoice is already recorded"}), 409
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+        return jsonify({"ok": True, "grn_id": grn_id, "totals": {
+            key: str(totals[key]) for key in ("gross_amount", "discount_amount", "gst_amount", "freight", "invoice_amount")
+        }})
+    cur.execute("SELECT id, name, unit, category FROM items WHERE company_id=%s AND is_active=TRUE AND item_type='STORE' ORDER BY category, name",
                 (user["company_id"],))
-    items = [{"id": r[0], "name": r[1], "unit": r[2]} for r in cur.fetchall()]
+    items = [{"id": r[0], "name": r[1], "unit": r[2], "category": r[3] or "Other"} for r in cur.fetchall()]
+    cur.execute("""SELECT id, code, name, gst_no, discount_percent, purchase_type
+                   FROM suppliers WHERE company_id=%s AND is_active=TRUE ORDER BY name""",
+                (user["company_id"],))
+    suppliers = [{"id": r[0], "code": r[1], "name": r[2], "gst_no": r[3],
+                  "discount_percent": float(r[4] or 0), "purchase_type": r[5]} for r in cur.fetchall()]
     cur.close()
     conn.close()
-    return render_template("grn_new.html", items=items)
+    return render_template("grn_new.html", items=items, suppliers=suppliers, today=date.today().isoformat())
+
+
+@app.route("/store/grn/<int:grn_id>")
+def store_grn_detail(grn_id):
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return redirect(url_for("home"))
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""SELECT id, grn_date, invoice_date, supplier_name, invoice_no, gst_number, purchase_type,
+                          gross_amount, discount_amount, gst_amount, freight, invoice_amount, remarks
+                   FROM grn WHERE id=%s AND company_id=%s""", (grn_id, user["company_id"]))
+    row = cur.fetchone()
+    if not row:
+        cur.close()
+        conn.close()
+        return "GRN not found", 404
+    grn = {"id": row[0], "date": str(row[1]), "invoice_date": str(row[2]) if row[2] else "-",
+           "supplier": row[3], "invoice": row[4], "gst_number": row[5], "purchase_type": row[6],
+           "gross": float(row[7] or 0), "discount": float(row[8] or 0), "gst": float(row[9] or 0),
+           "freight": float(row[10] or 0), "amount": float(row[11] or 0), "remarks": row[12]}
+    cur.execute("""SELECT i.name, i.unit, gi.qty, gi.free_qty, gi.rate, gi.tax_percent,
+                          gi.discount_amount, gi.tax_amount, gi.line_total
+                   FROM grn_items gi JOIN items i ON i.id=gi.item_id
+                   WHERE gi.grn_id=%s ORDER BY i.name""", (grn_id,))
+    lines = [{"item": r[0], "unit": r[1], "qty": float(r[2]), "free_qty": float(r[3] or 0),
+              "rate": float(r[4] or 0), "tax_percent": float(r[5] or 0),
+              "discount": float(r[6] or 0), "tax": float(r[7] or 0), "total": float(r[8] or 0)}
+             for r in cur.fetchall()]
+    cur.close()
+    conn.close()
+    return render_template("grn_detail.html", grn=grn, lines=lines)
 
 
 # ---------- Store Indent (new simplified page) ----------
@@ -1425,11 +1744,28 @@ def indent_issue(iid):
     user = current_user()
     if not user or user["role"] not in ["admin", "store"]:
         return jsonify({"error": "auth"}), 401
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "Invalid request"}), 400
+    if not isinstance(data.get("items"), list) or not data["items"]:
+        return jsonify({"ok": False, "error": "Select at least one item"}), 400
+    try:
+        entries = []
+        if any(not isinstance(item, dict) for item in data["items"]):
+            raise ValueError("Invalid indent item")
+        for item in data["items"]:
+            qty = _decimal(item.get("qty"), "issue quantity")
+            if qty <= 0:
+                raise ValueError("Issue quantity must be greater than zero")
+            entries.append((int(item["item_id"]), int(item["row_id"]), qty, item.get("name", "")))
+        if len({row_id for _, row_id, _, _ in entries}) != len(entries):
+            raise ValueError("An indent row can only be issued once")
+    except (KeyError, TypeError, ValueError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
     conn = get_db()
     cur = conn.cursor()
 
-    cur.execute("SELECT status, indent_type FROM indents WHERE id=%s AND company_id=%s",
+    cur.execute("SELECT status, indent_type, department_id FROM indents WHERE id=%s AND company_id=%s FOR UPDATE",
                 (iid, user["company_id"]))
     row = cur.fetchone()
     if not row:
@@ -1445,35 +1781,55 @@ def indent_issue(iid):
         conn.close()
         return jsonify({"ok": False, "error": "Indent is not authorized"}), 400
 
-    for it in data["items"]:
-        qty = float(it["qty"])
-        item_id = int(it["item_id"])
-        row_id = int(it["row_id"])
+    try:
+        for item_id, row_id, qty, item_name in entries:
+            cur.execute("""SELECT qty, approved_qty FROM indent_items
+                           WHERE id=%s AND indent_id=%s AND item_id=%s FOR UPDATE""",
+                        (row_id, iid, item_id))
+            indent_item = cur.fetchone()
+            if not indent_item:
+                conn.rollback()
+                return jsonify({"ok": False, "error": "Indent item not found"}), 400
+            max_qty = Decimal(str(indent_item[1] if indent_item[1] is not None else indent_item[0]))
+            if qty > max_qty:
+                conn.rollback()
+                return jsonify({"ok": False, "error": f"Issue quantity exceeds approved quantity for {item_name}"}), 400
+            cur.execute("""SELECT 1 FROM items WHERE id=%s AND company_id=%s
+                           AND item_type='STORE' AND is_active=TRUE""", (item_id, user["company_id"]))
+            if not cur.fetchone():
+                conn.rollback()
+                return jsonify({"ok": False, "error": "Invalid item or issue quantity"}), 400
+            cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s, %s, 0)
+                           ON CONFLICT (company_id, item_id) DO NOTHING""", (user["company_id"], item_id))
+            cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s FOR UPDATE",
+                        (user["company_id"], item_id))
+            current = Decimal(str(cur.fetchone()[0]))
+            new_qty = current - qty
+            if new_qty < 0:
+                conn.rollback()
+                return jsonify({"ok": False, "error": f"Insufficient stock: {item_name}"}), 400
 
-        cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s",
-                    (user["company_id"], item_id))
-        srow = cur.fetchone()
-        current = float(srow[0]) if srow else 0
-        new_qty = current - qty
-        if new_qty < 0:
-            conn.rollback()
-            cur.close()
-            conn.close()
-            return jsonify({"ok": False, "error": f"Insufficient stock: {it.get('name','')}"}), 400
+            cur.execute("UPDATE stock SET qty=%s, updated_at=NOW() WHERE company_id=%s AND item_id=%s",
+                        (new_qty, user["company_id"], item_id))
+            cur.execute("""INSERT INTO stock_ledger
+                           (company_id, item_id, ref_type, ref_id, department_id, qty_change, balance_after, remarks, created_by)
+                           VALUES (%s, %s, 'ISSUE', %s, %s, %s, %s, %s, %s)""",
+                        (user["company_id"], item_id, iid, row[2], -qty, new_qty,
+                         f"Indent #{iid} issued to department #{row[2]}", user["id"]))
+            cur.execute("UPDATE indent_items SET issued_qty=%s WHERE id=%s AND indent_id=%s AND item_id=%s",
+                        (qty, row_id, iid, item_id))
+            if cur.rowcount != 1:
+                conn.rollback()
+                return jsonify({"ok": False, "error": "Indent item not found"}), 400
 
-        cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s,%s,%s)
-                       ON CONFLICT (company_id, item_id) DO UPDATE SET qty=%s, updated_at=NOW()""",
-                    (user["company_id"], item_id, new_qty, new_qty))
-        cur.execute("""INSERT INTO stock_ledger (company_id, item_id, ref_type, ref_id, qty_change, remarks, created_by)
-                       VALUES (%s, %s, 'ISSUE', %s, %s, %s, %s)""",
-                    (user["company_id"], item_id, iid, -qty, f"Indent #{iid} issued", user["id"]))
-        cur.execute("UPDATE indent_items SET issued_qty=%s WHERE id=%s AND indent_id=%s",
-                    (qty, row_id, iid))
-
-    cur.execute("UPDATE indents SET status='ISSUED' WHERE id=%s", (iid,))
-    conn.commit()
-    cur.close()
-    conn.close()
+        cur.execute("UPDATE indents SET status='ISSUED' WHERE id=%s", (iid,))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
     return jsonify({"ok": True})
 
 

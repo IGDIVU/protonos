@@ -9,16 +9,27 @@
 <body>
   <header class="topbar"><a href="/home">← Back</a><b>📒 Stock Ledger</b></header>
   <table class="indent-table">
-    <thead><tr><th>ID</th><th>Item</th><th>Change</th><th>Type</th><th>Remarks</th><th>Date</th><th>By</th></tr></thead>
+    <thead><tr><th>ID</th><th>Item</th><th>Movement</th><th>Department</th><th>Qty Change</th><th>Stock After</th><th>Reference</th><th>Remarks</th><th>Date</th><th>By</th></tr></thead>
     <tbody>
       {% for e in entries %}
       <tr>
-        <td>{{ e.id }}</td><td>{{ e.item }}</td>
+        <td>{{ e.id }}</td><td>{{ e.item }}</td><td>{{ e.ref }}</td><td>{{ e.department or '-' }}</td>
         <td style="color:{{ 'green' if e.change > 0 else 'red' }}; font-weight:700;">{{ '%+.2f'|format(e.change) }}</td>
-        <td>{{ e.ref }}</td><td>{{ e.remarks or '-' }}</td><td>{{ e.date[:16] }}</td><td>{{ e.by }}</td>
+        <td>{{ '%.2f'|format(e.balance) if e.balance is not none else '-' }}</td>
+        <td>
+          {% if e.ref == 'GRN' and e.ref_id %}<a href="/store/grn/{{ e.ref_id }}">GRN #{{ e.ref_id }}</a>
+          {% elif e.ref_id %}<a href="/indent/{{ e.ref_id }}">Indent #{{ e.ref_id }}</a>
+          {% else %}-{% endif %}
+        </td>
+        <td>{{ e.remarks or '-' }}</td><td>{{ e.date[:16] }}</td><td>{{ e.by }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  <div style="margin:1rem;display:flex;justify-content:center;gap:1rem;align-items:center;">
+    {% if page > 1 %}<a class="btn-sm" href="/store/stock/ledger?page={{ page - 1 }}">← Newer</a>{% endif %}
+    <span>Page {{ page }} of {{ page_count }}</span>
+    {% if page < page_count %}<a class="btn-sm" href="/store/stock/ledger?page={{ page + 1 }}">Older →</a>{% endif %}
+  </div>
 </body>
 </html>
