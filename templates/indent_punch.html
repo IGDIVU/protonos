@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar"><a href="{% if role == 'store' %}/store/indent{% else %}/home{% endif %}">← Back</a><b>{{ dept_name }} — {{ indent_type }} Indent</b></header>
+  <header class="topbar"><a href="{% if role == 'store' %}/store/indent{% else %}/home{% endif %}">← Back</a><b>{{ dept_name }} — {% if indent_type == 'VEG' %}Veg Order{% else %}Store Indent{% endif %}</b></header>
   <div class="indent-header" style="margin:1rem">
     <p><b>Indent Date:</b> {{ indent_date }}</p>
     <p><b>Status:</b> <span class="status {{ status_class }}">{{ status }}</span></p>

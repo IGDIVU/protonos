@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#6366f1">
   <link rel="manifest" href="/manifest.json">
-  <title>Veg Indent</title>
+  <title>Veg Order</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>🥬 Veg Indent — {{ dept_name }}</b></header>
+  <header class="topbar"><a href="/home">← Back</a><b>🥬 Veg Order — {{ dept_name }}</b></header>
 
   <div class="indent-header" style="margin:1.2rem">
-    <p><b>Date:</b> {{ today }}</p>
+    <p><b>Delivery Date:</b> {{ today }}</p>
     <p><b>Status:</b> <span class="status {{ status_class }}">{{ status }}</span></p>
   </div>
 
   {% if is_locked %}
     <div style="margin:1.2rem; padding:1rem; background:#fef3c7; border-radius:12px; color:#92400e; font-weight:600">
-      ✅ Today's Veg Indent already exists. You can edit it.
+      ✅ Veg Order already exists for this delivery date. You can edit it.
       <a href="/indent/{{ indent_id }}/edit" style="margin-left:.5rem; color:#6366f1; font-weight:700;">✏️ Edit</a>
     </div>
   {% endif %}
@@ -73,6 +73,7 @@
 
   <script>
     const DEPT = "{{ dept_id }}";
+    const DELIVERY_DATE = "{{ today }}";
     const IS_LOCKED = {{ 'true' if is_locked else 'false' }};
     let hasChanges = false;
 
@@ -167,7 +168,7 @@
       fetch('/indent/veg', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dept: DEPT, items: sel })
+        body: JSON.stringify({ dept: DEPT, delivery_date: DELIVERY_DATE, items: sel })
       })
       .then(r => r.json())
       .then(res => {

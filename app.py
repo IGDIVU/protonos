@@ -1,7 +1,7 @@
 import os
 import unicodedata
 import secrets
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from psycopg2.errors import UniqueViolation
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_from_directory, Response
@@ -216,11 +216,40 @@ def user_perms(user_pk):
 
 
 def can_edit_indent(user, indent_row):
+    if (user["role"] == "store" and indent_row["indent_type"] == "VEG"
+            and indent_row["status"] == "FINAL"
+            and indent_row["indent_date"] == date.today().isoformat()):
+        return True
     if indent_row["status"] in ("ISSUED", "FINAL"):
         return False
     if user["role"] in ("admin", "store", "veg", "kitchen"):
         return True
     return False
+
+
+def finalize_due_veg_orders(company_id):
+    """Approve veg orders on their delivery date and set approved quantities."""
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""UPDATE indent_items ii
+                   SET approved_qty=ii.qty
+                   WHERE ii.approved_qty IS NULL
+                     AND EXISTS (
+                         SELECT 1 FROM indents i
+                         WHERE i.id=ii.indent_id AND i.company_id=%s
+                           AND i.indent_type='VEG' AND i.indent_date<=CURRENT_DATE
+                           AND i.status IN ('PENDING','AUTHORIZED')
+                     )""", (company_id,))
+    cur.execute("""UPDATE indents
+                   SET status='FINAL',
+                       authorized_by=COALESCE(authorized_by,created_by),
+                       authorized_at=COALESCE(authorized_at,NOW())
+                   WHERE company_id=%s AND indent_type='VEG'
+                     AND indent_date<=CURRENT_DATE
+                     AND status IN ('PENDING','AUTHORIZED')""", (company_id,))
+    conn.commit()
+    cur.close()
+    conn.close()
 
 
 # ---------- PWA files ----------
@@ -299,6 +328,8 @@ def home():
     user = current_user()
     if not user:
         return redirect(url_for("login_page"))
+    if user["role"] in ("store", "veg"):
+        finalize_due_veg_orders(user["company_id"])
     if user["role"] == "store":
         return render_template("store_home.html",
                                user_name=user["full_name"] or user["user_id"],
@@ -318,7 +349,7 @@ def home():
         return render_template("veg_home.html", departments=departments,
                                user_name=user["full_name"] or user["user_id"],
                                role=user["role"], perms=perms,
-                               today=date.today().isoformat())
+                               today=(date.today() + timedelta(days=1)).isoformat())
 
     return render_template("home.html", departments=departments,
                            user_name=user["full_name"] or user["user_id"],
@@ -333,6 +364,7 @@ def api_indents():
     user = current_user()
     if not user:
         return jsonify({"indents": []}), 401
+    finalize_due_veg_orders(user["company_id"])
     dept = request.args.get("dept")
     date_q = request.args.get("date")
     indent_type = request.args.get("type", "STORE")
@@ -362,6 +394,7 @@ def api_indents_all():
     user = current_user()
     if not user:
         return jsonify({"items": []}), 401
+    finalize_due_veg_orders(user["company_id"])
     date_q = request.args.get("date")
     indent_type = request.args.get("type", "VEG")
     conn = get_db()
@@ -1613,7 +1646,15 @@ def indent_veg():
     user = current_user()
     if not user:
         return redirect(url_for("login_page"))
+    finalize_due_veg_orders(user["company_id"])
     dept_id = request.args.get("dept")
+    delivery_date_text = request.args.get("date")
+    try:
+        delivery_date = date.fromisoformat(delivery_date_text) if delivery_date_text else date.today() + timedelta(days=1)
+    except ValueError:
+        delivery_date = date.today() + timedelta(days=1)
+    if delivery_date < date.today():
+        delivery_date = date.today()
     if not dept_id:
         conn = get_db()
         cur = conn.cursor()
@@ -1638,8 +1679,8 @@ def indent_veg():
 
     cur.execute("""SELECT id, status FROM indents
                    WHERE company_id=%s AND department_id=%s AND indent_type='VEG'
-                     AND indent_date=CURRENT_DATE LIMIT 1""",
-                (user["company_id"], dept_id))
+                     AND indent_date=%s LIMIT 1""",
+                (user["company_id"], dept_id, delivery_date))
     existing = cur.fetchone()
     is_locked = existing is not None
     indent_id = existing[0] if existing else None
@@ -1691,7 +1732,7 @@ def indent_veg():
                            indent_id=indent_id, is_locked=is_locked,
                            status=status or "NEW",
                            status_class=status.lower() if status else "pending",
-                           today=date.today().isoformat())
+                           today=delivery_date.isoformat())
 
 
 @app.route("/veg/indent")
@@ -1719,13 +1760,20 @@ def indent_veg_create():
     user = current_user()
     if not user:
         return jsonify({"error": "auth"}), 401
-    data = request.get_json()
+    finalize_due_veg_orders(user["company_id"])
+    data = request.get_json(silent=True)
     if not data:
         return jsonify({"ok": False, "error": "Invalid request"}), 400
     try:
         dept_id = int(data["dept"])
     except (KeyError, TypeError, ValueError):
         return jsonify({"ok": False, "error": "Invalid department"}), 400
+    try:
+        delivery_date = date.fromisoformat(data.get("delivery_date", (date.today() + timedelta(days=1)).isoformat()))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Invalid delivery date"}), 400
+    if delivery_date < date.today():
+        return jsonify({"ok": False, "error": "Delivery date cannot be in the past"}), 400
     items = data.get("items")
     if not isinstance(items, list):
         return jsonify({"ok": False, "error": "Invalid request"}), 400
@@ -1751,15 +1799,17 @@ def indent_veg_create():
         cur.close()
         conn.close()
         return jsonify({"ok": False, "error": "Invalid department"}), 400
-    cur.execute("SELECT id FROM indents WHERE company_id=%s AND department_id=%s AND indent_type='VEG' AND indent_date=CURRENT_DATE LIMIT 1",
-                (user["company_id"], dept_id))
+    cur.execute("""SELECT id FROM indents
+                   WHERE company_id=%s AND department_id=%s AND indent_type='VEG'
+                     AND indent_date=%s LIMIT 1""",
+                (user["company_id"], dept_id, delivery_date))
     if cur.fetchone():
         cur.close()
         conn.close()
-        return jsonify({"ok": False, "error": "Today's Veg Indent already exists"}), 400
+        return jsonify({"ok": False, "error": "Veg Order already exists for this department and delivery date"}), 400
     cur.execute("""INSERT INTO indents (company_id, department_id, indent_type, indent_date, status, created_by)
-                   VALUES (%s,%s,'VEG',CURRENT_DATE,'PENDING',%s) RETURNING id""",
-                (user["company_id"], dept_id, user["id"]))
+                   VALUES (%s,%s,'VEG',%s,'PENDING',%s) RETURNING id""",
+                (user["company_id"], dept_id, delivery_date, user["id"]))
     indent_id = cur.fetchone()[0]
     for it in normalized_items:
         cur.execute("INSERT INTO indent_items (indent_id, item_id, qty) VALUES (%s,%s,%s)",
@@ -1777,12 +1827,19 @@ def indent_veg_update(iid):
         return jsonify({"error": "auth"}), 401
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("SELECT id FROM indents WHERE id=%s AND company_id=%s AND indent_type='VEG' AND indent_date=CURRENT_DATE AND status IN ('PENDING','AUTHORIZED')",
+    cur.execute("""SELECT id, status, indent_date FROM indents
+                   WHERE id=%s AND company_id=%s AND indent_type='VEG'
+                     AND status IN ('PENDING','AUTHORIZED','FINAL')""",
                 (iid, user["company_id"]))
-    if not cur.fetchone():
+    row = cur.fetchone()
+    if not row:
         cur.close()
         conn.close()
         return jsonify({"ok": False, "error": "Indent locked or not found"}), 403
+    if row[1] == "FINAL" and not (user["role"] == "store" and row[2] == date.today()):
+        cur.close()
+        conn.close()
+        return jsonify({"ok": False, "error": "Approved Veg Orders can only be changed by Store on delivery date"}), 403
     data = request.get_json()
     cur.execute("DELETE FROM indent_items WHERE indent_id=%s", (iid,))
     for it in data["items"]:
@@ -1798,7 +1855,11 @@ def indent_veg_update(iid):
 @app.route("/veg/issue")
 def veg_issue_list():
     user = current_user()
-    if not user or user["role"] not in ["admin", "veg"]:
+    if not user:
+        return redirect(url_for("home"))
+    if user["role"] == "veg":
+        return redirect(url_for("home"))
+    if user["role"] != "admin":
         return redirect(url_for("home"))
 
     date_from_raw = request.args.get("from", "").strip()
@@ -1839,7 +1900,7 @@ def veg_issue_detail(iid):
         if request.method == "POST":
             return jsonify({"ok": False, "error": "auth"}), 401
         return redirect(url_for("login_page"))
-    if user["role"] not in ("admin", "veg"):
+    if user["role"] != "admin":
         if request.method == "POST":
             return jsonify({"ok": False, "error": "forbidden"}), 403
         return redirect(url_for("home"))
@@ -1888,6 +1949,7 @@ def indent_view(iid):
     user = current_user()
     if not user:
         return redirect(url_for("login_page"))
+    finalize_due_veg_orders(user["company_id"])
     conn = get_db()
     cur = conn.cursor()
     cur.execute("""SELECT i.id, i.indent_type, i.indent_date, i.status, d.name, COALESCE(u.full_name,u.user_id), i.department_id
@@ -1925,6 +1987,7 @@ def indent_edit(iid):
     user = current_user()
     if not user:
         return redirect(url_for("login_page"))
+    finalize_due_veg_orders(user["company_id"])
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT id, indent_type, indent_date, status, department_id FROM indents WHERE id=%s AND company_id=%s",
@@ -1948,7 +2011,12 @@ def indent_edit(iid):
         for it in data["items"]:
             cur.execute("INSERT INTO indent_items (indent_id, item_id, qty) VALUES (%s,%s,%s)",
                         (iid, it["id"], it["qty"]))
-        cur.execute("UPDATE indents SET status='PENDING', authorized_by=NULL, authorized_at=NULL WHERE id=%s", (iid,))
+        if user["role"] == "store" and indent["indent_type"] == "VEG" and indent["indent_date"] == date.today().isoformat():
+            cur.execute("UPDATE indent_items SET approved_qty=qty WHERE indent_id=%s", (iid,))
+            cur.execute("UPDATE indents SET status='FINAL', authorized_by=COALESCE(authorized_by,%s), authorized_at=COALESCE(authorized_at,NOW()) WHERE id=%s",
+                        (user["id"], iid))
+        else:
+            cur.execute("UPDATE indents SET status='PENDING', authorized_by=NULL, authorized_at=NULL WHERE id=%s", (iid,))
         conn.commit()
         cur.close()
         conn.close()
