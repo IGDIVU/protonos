@@ -16,7 +16,8 @@
       {% if 'item_manage' in perms or role in ['admin','store'] %}<a href="/admin/items">Items</a>{% endif %}
       {% if 'dept_manage' in perms or role in ['admin','store'] %}<a href="/admin/departments">Departments</a>{% endif %}
       {% if role in ['admin','store'] %}<a href="/store/stock">Stock</a>{% endif %}
-      {% if role in ['admin','store'] %}<a href="/store/grn">GRN</a>{% endif %}
+      {% if role in ['admin','store'] %}<a href="/store/grn">Purchase / GRN</a>{% endif %}
+      {% if role in ['admin','store'] %}<a href="/store/suppliers">Suppliers</a>{% endif %}
       {% if role in ['admin','store'] %}<a href="/store/stock/ledger">Ledger</a>{% endif %}
       <a href="/logout">Logout</a>
     </div>

@@ -11,20 +11,24 @@
 
   <div style="margin:1.2rem;">
     <a href="/store/grn/new" class="btn-sm" style="padding:.7rem 1.2rem; text-decoration:none;">+ New GRN</a>
+    <a href="/store/suppliers" class="btn-sm" style="padding:.7rem 1.2rem; text-decoration:none;">Manage Suppliers</a>
   </div>
 
   <table class="indent-table">
-    <thead><tr><th>ID</th><th>Date</th><th>Supplier</th><th>Invoice</th><th>By</th></tr></thead>
+    <thead><tr><th>GRN</th><th>Received Date</th><th>Bill Date</th><th>Supplier</th><th>Invoice No.</th><th>Bill Amount</th><th>By</th></tr></thead>
     <tbody>
       {% for g in grns %}
       <tr>
-        <td>{{ g.id }}</td>
+        <td><a href="/store/grn/{{ g.id }}">#{{ g.id }}</a></td>
         <td>{{ g.date }}</td>
+        <td>{{ g.invoice_date }}</td>
         <td>{{ g.supplier or '-' }}</td>
         <td>{{ g.invoice or '-' }}</td>
+        <td>{{ '%.2f'|format(g.amount) }}</td>
         <td>{{ g.by }}</td>
       </tr>
       {% endfor %}
+      {% if not grns %}<tr><td colspan="7" class="empty">No GRNs recorded yet.</td></tr>{% endif %}
     </tbody>
   </table>
 </body>

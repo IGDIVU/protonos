@@ -3,90 +3,203 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>New GRN</title>
+  <title>New Purchase / GRN</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar"><a href="/store/grn">← Back</a><b>New GRN</b></header>
+  <header class="topbar"><a href="/store/grn">← Back</a><b>📥 Purchase Bill / GRN</b></header>
 
-  <div class="add-form" style="flex-direction:column; align-items:stretch;">
-    <input type="text" id="supplier" placeholder="Supplier Name">
-    <input type="text" id="invoice" placeholder="Invoice No">
-    <input type="text" id="remarks" placeholder="Remarks (optional)">
+  {% if not suppliers %}
+  <div class="add-form" style="display:block;margin:1rem;">
+    <b>Create a supplier before entering a purchase bill.</b>
+    <a href="/store/suppliers" class="btn-sm" style="margin-left:1rem;">Create Supplier</a>
+  </div>
+  {% endif %}
+
+  <section class="add-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end;">
+    <label>Supplier
+      <select id="supplier" required style="width:100%;padding:.7rem;border:1px solid #ddd;border-radius:8px;">
+        <option value="">Select supplier</option>
+        {% for supplier in suppliers %}
+        <option value="{{ supplier.id }}" data-gst="{{ supplier.gst_no or '' }}"
+                data-discount="{{ supplier.discount_percent }}" data-purchase-type="{{ supplier.purchase_type }}">
+          {{ supplier.name }}{% if supplier.code %} ({{ supplier.code }}){% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Supplier GST No.
+      <input type="text" id="gstNumber" placeholder="GSTIN">
+    </label>
+    <label>Supplier Invoice No.
+      <input type="text" id="invoiceNo" required placeholder="Invoice number">
+    </label>
+    <label>GRN / Received Date
+      <input type="date" id="grnDate" value="{{ today }}" required>
+    </label>
+    <label>Invoice Date
+      <input type="date" id="invoiceDate" value="{{ today }}" required>
+    </label>
+    <label>Purchase Type
+      <select id="purchaseType" style="width:100%;padding:.7rem;border:1px solid #ddd;border-radius:8px;">
+        <option value="CREDIT">Credit</option><option value="CASH">Cash</option>
+      </select>
+    </label>
+    <label>Bill Discount (%)
+      <input type="number" id="discountPercent" value="0" min="0" max="100" step="0.01">
+    </label>
+    <label>Additional Bill Discount
+      <input type="number" id="billDiscountAmount" value="0" min="0" step="0.01">
+    </label>
+    <label>Freight / Other Charges
+      <input type="number" id="freight" value="0" min="0" step="0.01">
+    </label>
+    <label style="grid-column:1/-1;">Remarks
+      <input type="text" id="remarks" placeholder="Optional notes">
+    </label>
+  </section>
+
+  <div style="overflow-x:auto;margin:1rem;">
+    <table class="indent-table" id="billItems">
+      <thead><tr><th>Category</th><th>Item</th><th>Unit</th><th>Qty</th><th>Free Qty</th><th>Purchase Rate</th><th>Item Disc. %</th><th>GST %</th><th>Amount</th></tr></thead>
+      <tbody>
+        {% for it in items %}
+        <tr data-item="{{ it.id }}" data-name="{{ it.name }}">
+          <td>{{ it.category }}</td>
+          <td>{{ it.name }}</td>
+          <td>{{ it.unit }}</td>
+          <td><input type="number" class="qty-input" value="0" min="0" step="0.01" style="width:90px;"></td>
+          <td><input type="number" class="free-input" value="0" min="0" step="0.01" style="width:90px;"></td>
+          <td><input type="number" class="rate-input" value="0" min="0" step="0.01" style="width:100px;"></td>
+          <td><input type="number" class="item-discount-input" value="0" min="0" max="100" step="0.01" style="width:90px;"></td>
+          <td><input type="number" class="tax-input" value="0" min="0" max="100" step="0.01" style="width:80px;"></td>
+          <td class="line-amount">0.00</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 
-  <table class="indent-table">
-    <thead><tr><th>Item</th><th>Unit</th><th>Qty Received</th><th>Rate (optional)</th></tr></thead>
-    <tbody>
-      {% for it in items %}
-      <tr data-item="{{ it.id }}" data-name="{{ it.name }}">
-        <td>{{ it.name }}</td>
-        <td>{{ it.unit }}</td>
-        <td><input type="number" class="qty-input" value="0" min="0" step="0.5"
-                   style="width:90px;padding:.4rem;border:1px solid #ddd;border-radius:8px;"></td>
-        <td><input type="number" class="rate-input" value="0" min="0" step="0.01"
-                   style="width:90px;padding:.4rem;border:1px solid #ddd;border-radius:8px;"></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  <div style="margin:1.2rem; text-align:center;">
-    <button id="submitBtn" style="padding:.9rem 2rem; background:linear-gradient(135deg,#10b981,#059669); color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer;">
-      Submit GRN
-    </button>
+  <section class="add-form" style="display:flex;justify-content:flex-end;gap:1.5rem;flex-wrap:wrap;">
+    <span>Gross: <b id="grossTotal">0.00</b></span>
+    <span>Discount: <b id="discountTotal">0.00</b></span>
+    <span>GST: <b id="gstTotal">0.00</b></span>
+    <span>Freight: <b id="freightTotal">0.00</b></span>
+    <span>Invoice Total: <b id="invoiceTotal">0.00</b></span>
+  </section>
+  <div style="margin:1.2rem;text-align:center;">
+    <button id="submitBtn" class="btn-sm" style="padding:.9rem 2rem;">Save Bill & Receive Stock</button>
   </div>
 
   <script>
     let hasChanges = false;
+    const money = value => (Number.isFinite(value) ? value : 0).toFixed(2);
+    const supplier = document.getElementById('supplier');
 
-    // Select all on focus
-    document.querySelectorAll('input[type="text"], input[type="number"]').forEach(inp => {
-      inp.addEventListener('focus', () => {
-        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
-      });
-      inp.addEventListener('input', () => hasChanges = true);
+    supplier.addEventListener('change', () => {
+      const option = supplier.selectedOptions[0];
+      document.getElementById('gstNumber').value = option.dataset.gst || '';
+      document.getElementById('discountPercent').value = option.dataset.discount || '0';
+      document.getElementById('purchaseType').value = option.dataset.purchaseType || 'CREDIT';
+      hasChanges = true;
+      updateTotals();
     });
 
-    document.getElementById('submitBtn').onclick = () => {
+    function updateTotals() {
+      const lines = [];
+      let gross = 0;
+      let subtotal = 0;
+      document.querySelectorAll('#billItems tbody tr').forEach(row => {
+        const qty = Number(row.querySelector('.qty-input').value || 0);
+        const rate = Number(row.querySelector('.rate-input').value || 0);
+        const itemDiscount = Number(row.querySelector('.item-discount-input').value || 0);
+        const lineGross = qty * rate;
+        const lineNet = lineGross * (1 - itemDiscount / 100);
+        gross += lineGross;
+        subtotal += lineNet;
+        lines.push({row, qty, lineGross, lineNet, tax: Number(row.querySelector('.tax-input').value || 0)});
+      });
+      const headerDiscount = subtotal * Number(document.getElementById('discountPercent').value || 0) / 100
+        + Number(document.getElementById('billDiscountAmount').value || 0);
+      let gst = 0;
+      lines.forEach(line => {
+        const net = line.lineNet - (subtotal ? headerDiscount * line.lineNet / subtotal : 0);
+        const tax = net * line.tax / 100;
+        gst += tax;
+        line.row.querySelector('.line-amount').textContent = money(net + tax);
+      });
+      const freight = Number(document.getElementById('freight').value || 0);
+      document.getElementById('grossTotal').textContent = money(gross);
+      document.getElementById('discountTotal').textContent = money(headerDiscount + gross - subtotal);
+      document.getElementById('gstTotal').textContent = money(gst);
+      document.getElementById('freightTotal').textContent = money(freight);
+      document.getElementById('invoiceTotal').textContent = money(subtotal - headerDiscount + gst + freight);
+    }
+
+    document.querySelectorAll('input').forEach(input => {
+      input.addEventListener('input', () => {
+        hasChanges = true;
+        updateTotals();
+      });
+      input.addEventListener('focus', () => setTimeout(() => input.select(), 10));
+    });
+
+    document.getElementById('submitBtn').onclick = async () => {
       const items = [];
-      document.querySelectorAll('tr[data-item]').forEach(tr => {
-        const qty = parseFloat(tr.querySelector('.qty-input').value);
-        const rate = parseFloat(tr.querySelector('.rate-input').value);
+      document.querySelectorAll('#billItems tbody tr').forEach(row => {
+        const qty = Number(row.querySelector('.qty-input').value || 0);
         if (qty > 0) {
-          items.push({ id: tr.dataset.item, name: tr.dataset.name, qty: qty, rate: rate || null });
+          items.push({
+            id: row.dataset.item,
+            qty,
+            free_qty: Number(row.querySelector('.free-input').value || 0),
+            rate: Number(row.querySelector('.rate-input').value || 0),
+            discount_percent: Number(row.querySelector('.item-discount-input').value || 0),
+            tax_percent: Number(row.querySelector('.tax-input').value || 0)
+          });
         }
       });
-      if (!items.length) return alert('Enter qty for at least one item');
-      fetch('/store/grn/new', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          supplier: document.getElementById('supplier').value,
-          invoice: document.getElementById('invoice').value,
-          remarks: document.getElementById('remarks').value,
-          items: items
-        })
-      })
-      .then(r => r.json())
-      .then(res => {
-        if (res.ok) { hasChanges = false; alert('GRN saved! Stock updated.'); location.href = '/store/grn'; }
-        else alert(res.error || 'Error');
-      });
+      if (!supplier.value) return alert('Select a supplier');
+      if (!document.getElementById('invoiceNo').value.trim()) return alert('Enter supplier invoice number');
+      if (!items.length) return alert('Enter quantity for at least one item');
+      try {
+        const response = await fetch('/store/grn/new', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            supplier_id: supplier.value,
+            invoice_no: document.getElementById('invoiceNo').value.trim(),
+            grn_date: document.getElementById('grnDate').value,
+            invoice_date: document.getElementById('invoiceDate').value,
+            gst_number: document.getElementById('gstNumber').value.trim(),
+            purchase_type: document.getElementById('purchaseType').value,
+            discount_percent: Number(document.getElementById('discountPercent').value || 0),
+            bill_discount_amount: Number(document.getElementById('billDiscountAmount').value || 0),
+            freight: Number(document.getElementById('freight').value || 0),
+            remarks: document.getElementById('remarks').value.trim(),
+            items
+          })
+        });
+        const result = await response.json();
+        if (result.ok) {
+          hasChanges = false;
+          alert(`Purchase saved. Invoice total: ${result.totals.invoice_amount}. Stock updated.`);
+          location.href = `/store/grn/${result.grn_id}`;
+        } else {
+          alert(result.error || 'Could not save the purchase');
+        }
+      } catch (error) {
+        alert('Purchase could not be saved. Check your connection and try again.');
+      }
     };
 
-    // Unsaved changes warning
-    window.addEventListener('beforeunload', (e) => {
-      if (hasChanges) { e.preventDefault(); e.returnValue = ''; }
+    window.addEventListener('beforeunload', event => {
+      if (hasChanges) { event.preventDefault(); event.returnValue = ''; }
     });
-    const topBackLink = document.querySelector('.topbar a');
-    if (topBackLink) {
-      topBackLink.addEventListener('click', (e) => {
-        if (hasChanges) {
-          if (!confirm('You have unsaved changes. Leave anyway?')) e.preventDefault();
-        }
-      });
-    }
+    document.querySelector('.topbar a').addEventListener('click', event => {
+      if (hasChanges && !confirm('You have unsaved changes. Leave anyway?')) event.preventDefault();
+    });
+    updateTotals();
   </script>
 </body>
 </html>

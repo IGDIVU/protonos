@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Purchase / GRN #{{ grn.id }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar"><a href="/store/grn">← GRN List</a><b>Purchase Bill / GRN #{{ grn.id }}</b></header>
+  <section class="add-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+    <p><b>Supplier:</b> {{ grn.supplier }}</p>
+    <p><b>Supplier Invoice:</b> {{ grn.invoice }}</p>
+    <p><b>Invoice Date:</b> {{ grn.invoice_date }}</p>
+    <p><b>Received Date:</b> {{ grn.date }}</p>
+    <p><b>GSTIN:</b> {{ grn.gst_number or '-' }}</p>
+    <p><b>Purchase Type:</b> {{ grn.purchase_type }}</p>
+    {% if grn.remarks %}<p style="grid-column:1/-1;"><b>Remarks:</b> {{ grn.remarks }}</p>{% endif %}
+  </section>
+  <table class="indent-table">
+    <thead><tr><th>Item</th><th>Quantity</th><th>Free Qty</th><th>Rate</th><th>Discount</th><th>GST %</th><th>GST</th><th>Line Total</th></tr></thead>
+    <tbody>
+      {% for line in lines %}
+      <tr>
+        <td>{{ line.item }}</td><td>{{ line.qty }} {{ line.unit }}</td><td>{{ line.free_qty }}</td>
+        <td>{{ '%.2f'|format(line.rate) }}</td><td>{{ '%.2f'|format(line.discount) }}</td>
+        <td>{{ '%.2f'|format(line.tax_percent) }}%</td><td>{{ '%.2f'|format(line.tax) }}</td>
+        <td>{{ '%.2f'|format(line.total) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <section class="add-form" style="display:flex;justify-content:flex-end;gap:1.5rem;flex-wrap:wrap;">
+    <span>Gross: <b>{{ '%.2f'|format(grn.gross) }}</b></span>
+    <span>Discount: <b>{{ '%.2f'|format(grn.discount) }}</b></span>
+    <span>GST: <b>{{ '%.2f'|format(grn.gst) }}</b></span>
+    <span>Freight: <b>{{ '%.2f'|format(grn.freight) }}</b></span>
+    <span>Invoice Total: <b>{{ '%.2f'|format(grn.amount) }}</b></span>
+  </section>
+</body>
+</html>

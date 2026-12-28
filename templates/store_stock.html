@@ -9,16 +9,21 @@
 <body>
   <header class="topbar"><a href="/home">← Back</a><b>📦 Stock Management</b></header>
 
-  <div style="margin:1.2rem; display:flex; gap:1rem;">
+  <div style="margin:1.2rem; display:flex; gap:1rem; flex-wrap:wrap; align-items:center;">
     <button id="countModeBtn" class="btn-sm" style="padding:.7rem 1.2rem;">📋 Physical Count</button>
     <button id="issueModeBtn" class="btn-sm" style="padding:.7rem 1.2rem; background:#f59e0b;">📤 Issue to Kitchen</button>
+    <select id="departmentSelect" style="padding:.7rem 1rem;border:1px solid #ddd;border-radius:8px;display:none;">
+      <option value="">Issue to department...</option>
+      {% for dept in departments %}<option value="{{ dept.id }}">{{ dept.name }}</option>{% endfor %}
+    </select>
   </div>
 
   <table class="indent-table">
-    <thead><tr><th>Item</th><th>Unit</th><th>Current Stock</th><th>Enter Qty</th></tr></thead>
+    <thead><tr><th>Category</th><th>Item</th><th>Unit</th><th>Current Stock</th><th>Enter Qty</th></tr></thead>
     <tbody>
       {% for it in items %}
       <tr data-item="{{ it.id }}" data-name="{{ it.name }}">
+        <td>{{ it.category }}</td>
         <td>{{ it.name }}</td>
         <td>{{ it.unit }}</td>
         <td class="current-qty">{{ it.qty }}</td>
@@ -51,11 +56,13 @@
       mode = 'count';
       document.getElementById('countModeBtn').style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)';
       document.getElementById('issueModeBtn').style.background = '#f59e0b';
+      document.getElementById('departmentSelect').style.display = 'none';
     };
     document.getElementById('issueModeBtn').onclick = () => {
       mode = 'issue';
       document.getElementById('issueModeBtn').style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)';
       document.getElementById('countModeBtn').style.background = '#e5e7eb';
+      document.getElementById('departmentSelect').style.display = '';
     };
 
     document.getElementById('submitBtn').onclick = () => {
@@ -67,17 +74,20 @@
         }
       });
       if (!items.length) return alert('Enter qty for at least one item');
+      const departmentId = document.getElementById('departmentSelect').value;
+      if (mode === 'issue' && !departmentId) return alert('Select a department');
       const url = mode === 'count' ? '/store/stock/count' : '/store/issue';
       fetch(url, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({items})
+        body: JSON.stringify({items, department_id: departmentId})
       })
       .then(r => r.json())
       .then(res => {
         if (res.ok) { hasChanges = false; alert('Success!'); location.reload(); }
         else alert(res.error || 'Error');
-      });
+      })
+      .catch(() => alert('Stock update could not be saved. Check your connection and try again.'));
     };
 
     // Unsaved changes warning
