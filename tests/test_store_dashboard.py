@@ -17,6 +17,7 @@ class StoreDashboardTests(unittest.TestCase):
         self.assertIn(b'href="/store/indent"', response.data)
         self.assertIn(b'href="/store/reports"', response.data)
         self.assertIn(b'href="/admin/items"', response.data)
+        self.assertIn(b'href="/store/orders"', response.data)
         self.assertNotIn(b'id="typeTabs"', response.data)
 
     def test_store_indent_page_keeps_selected_date_and_department(self):
@@ -77,6 +78,21 @@ class StoreDashboardTests(unittest.TestCase):
         self.assertIn("Store Order", html)
         self.assertIn("/indent/new?type=STORE", html)
         self.assertNotIn("Veg Issue", html)
+
+    def test_store_orders_page_has_both_order_options(self):
+        with app.test_request_context("/store/orders"):
+            html = render_template(
+                "store_orders.html",
+                departments=[{"id": 4, "name": "Kitchen"}],
+                department_id=4,
+                selected_date=(date.today() + timedelta(days=1)).isoformat(),
+            )
+
+        self.assertIn("Veg Order", html)
+        self.assertIn("Store Order", html)
+        self.assertIn("/indent/veg?dept=", html)
+        self.assertIn("/indent/new?type=STORE", html)
+        self.assertIn("Order Totals", html)
 
     def test_item_delete_falls_back_to_deactivation_when_in_use(self):
         class Cursor:

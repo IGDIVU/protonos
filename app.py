@@ -1439,6 +1439,42 @@ def store_grn_detail(grn_id):
     return render_template("grn_detail.html", grn=grn, lines=lines)
 
 
+@app.route("/store/orders")
+def store_orders():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return redirect(url_for("home"))
+    try:
+        selected_date = date.fromisoformat(request.args.get("date"))
+    except (TypeError, ValueError):
+        selected_date = date.today() + timedelta(days=1)
+
+    department_text = request.args.get("dept", "")
+    try:
+        department_id = int(department_text) if department_text else None
+    except (TypeError, ValueError):
+        department_id = None
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""SELECT id, name FROM departments
+                   WHERE company_id=%s AND is_active=TRUE
+                   ORDER BY name""", (user["company_id"],))
+    departments = [{"id": row[0], "name": row[1]} for row in cur.fetchall()]
+    cur.close()
+    conn.close()
+    if department_id and department_id not in {d["id"] for d in departments}:
+        department_id = None
+    if department_id is None and departments:
+        department_id = departments[0]["id"]
+    return render_template(
+        "store_orders.html",
+        departments=departments,
+        department_id=department_id,
+        selected_date=selected_date.isoformat(),
+    )
+
+
 @app.route("/store/indent")
 def store_indent():
     user = current_user()
