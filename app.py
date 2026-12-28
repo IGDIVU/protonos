@@ -412,9 +412,9 @@ def api_items_by_type():
     conn = get_db()
     cur = conn.cursor()
     if item_type == "VEG":
-        cur.execute("SELECT id, name, category, unit FROM items WHERE company_id=%s AND category IS NOT NULL AND is_active=TRUE ORDER BY category, name", (user["company_id"],))
+        cur.execute("SELECT id, name, category, unit FROM items WHERE company_id=%s AND item_type='VEG' AND is_active=TRUE ORDER BY category, name", (user["company_id"],))
     else:
-        cur.execute("SELECT id, name, category, unit FROM items WHERE company_id=%s AND category IS NULL AND is_active=TRUE ORDER BY name", (user["company_id"],))
+        cur.execute("SELECT id, name, category, unit FROM items WHERE company_id=%s AND item_type='STORE' AND is_active=TRUE ORDER BY category, name", (user["company_id"],))
     items = [{"id": r[0], "name": r[1], "category": r[2], "unit": r[3]} for r in cur.fetchall()]
     cur.close()
     conn.close()
@@ -442,9 +442,9 @@ def save_department_assign(did):
         items_raw = [{"id": iid, "fixed_qty": None} for iid in data.get("item_ids", [])]
 
     if item_type == "VEG":
-        cur.execute("DELETE FROM department_items WHERE department_id=%s AND item_id IN (SELECT id FROM items WHERE category IS NOT NULL)", (did,))
+        cur.execute("DELETE FROM department_items WHERE department_id=%s AND item_id IN (SELECT id FROM items WHERE item_type='VEG')", (did,))
     else:
-        cur.execute("DELETE FROM department_items WHERE department_id=%s AND item_id IN (SELECT id FROM items WHERE category IS NULL)", (did,))
+        cur.execute("DELETE FROM department_items WHERE department_id=%s AND item_id IN (SELECT id FROM items WHERE item_type='STORE')", (did,))
 
     for it in items_raw:
         if isinstance(it, dict):
@@ -611,8 +611,8 @@ def admin_items():
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("SELECT id, name, category, unit, icon_url, is_active FROM items WHERE company_id=%s ORDER BY category NULLS LAST, name", (user["company_id"],))
-    items = [{"id": r[0], "name": r[1], "category": r[2], "unit": r[3], "icon_url": r[4], "is_active": r[5]} for r in cur.fetchall()]
+    cur.execute("SELECT id, name, item_type, category, unit, icon_url, is_active FROM items WHERE company_id=%s ORDER BY item_type, category NULLS LAST, name", (user["company_id"],))
+    items = [{"id": r[0], "name": r[1], "item_type": r[2], "category": r[3], "unit": r[4], "icon_url": r[5], "is_active": r[6]} for r in cur.fetchall()]
     cur.close()
     conn.close()
     return render_template("admin_items.html", items=items)
@@ -626,12 +626,15 @@ def add_item():
     name = request.form.get("name", "").strip()
     category = request.form.get("category", "").strip() or None
     unit = request.form.get("unit", "KG").strip()
+    item_type = request.form.get("item_type", "VEG").strip().upper()
+    if item_type not in ("VEG", "STORE"):
+        item_type = "VEG"
     if name:
         conn = get_db()
         cur = conn.cursor()
         try:
-            cur.execute("INSERT INTO items (company_id, name, category, unit) VALUES (%s,%s,%s,%s)",
-                        (user["company_id"], name, category, unit))
+            cur.execute("INSERT INTO items (company_id, name, item_type, category, unit) VALUES (%s,%s,%s,%s,%s)",
+                        (user["company_id"], name, item_type, category, unit))
             conn.commit()
         except Exception as e:
             conn.rollback()
@@ -650,11 +653,14 @@ def edit_item(iid):
     name = request.form.get("name", "").strip()
     category = request.form.get("category", "").strip() or None
     unit = request.form.get("unit", "KG").strip()
+    item_type = request.form.get("item_type", "VEG").strip().upper()
+    if item_type not in ("VEG", "STORE"):
+        item_type = "VEG"
     if name:
         conn = get_db()
         cur = conn.cursor()
-        cur.execute("UPDATE items SET name=%s, category=%s, unit=%s WHERE id=%s AND company_id=%s",
-                    (name, category, unit, iid, user["company_id"]))
+        cur.execute("UPDATE items SET name=%s, item_type=%s, category=%s, unit=%s WHERE id=%s AND company_id=%s",
+                    (name, item_type, category, unit, iid, user["company_id"]))
         conn.commit()
         cur.close()
         conn.close()
@@ -700,7 +706,7 @@ def store_stock():
     cur = conn.cursor()
     cur.execute("""SELECT i.id, i.name, i.unit, COALESCE(s.qty, 0) as qty FROM items i
                    LEFT JOIN stock s ON s.item_id = i.id AND s.company_id = %s
-                   WHERE i.company_id = %s AND i.is_active = TRUE AND i.category IS NULL ORDER BY i.name""",
+                   WHERE i.company_id = %s AND i.is_active = TRUE AND i.item_type='STORE' ORDER BY i.category, i.name""",
                 (user["company_id"], user["company_id"]))
     items = [{"id": r[0], "name": r[1], "unit": r[2], "qty": float(r[3])} for r in cur.fetchall()]
     cur.close()
@@ -825,7 +831,7 @@ def grn_new():
         cur.close()
         conn.close()
         return jsonify({"ok": True, "grn_id": grn_id})
-    cur.execute("SELECT id, name, unit FROM items WHERE company_id=%s AND is_active=TRUE AND category IS NULL ORDER BY name",
+    cur.execute("SELECT id, name, unit FROM items WHERE company_id=%s AND is_active=TRUE AND item_type='STORE' ORDER BY name",
                 (user["company_id"],))
     items = [{"id": r[0], "name": r[1], "unit": r[2]} for r in cur.fetchall()]
     cur.close()
@@ -858,29 +864,29 @@ def indent_new():
         indent_id = existing[0] if existing else None
         status = existing[1] if existing else None
 
-        cur.execute("""SELECT i.id, i.name, i.icon_url, i.unit, di.fixed_qty
+        cur.execute("""SELECT i.id, i.name, i.icon_url, i.unit, i.category, di.fixed_qty
                        FROM items i JOIN department_items di ON di.item_id = i.id
-                       WHERE di.department_id=%s AND i.category IS NULL AND i.is_active=TRUE
-                       ORDER BY i.name""", (dept_id,))
+                       WHERE di.department_id=%s AND i.item_type='STORE' AND i.is_active=TRUE
+                       ORDER BY i.category, i.name""", (dept_id,))
         rows = cur.fetchall()
         if not rows:
-            cur.execute("""SELECT id, name, icon_url, unit, NULL::numeric AS fixed_qty
-                           FROM items WHERE company_id=%s AND category IS NULL AND is_active=TRUE
-                           ORDER BY name""", (user["company_id"],))
+            cur.execute("""SELECT id, name, icon_url, unit, category, NULL::numeric AS fixed_qty
+                           FROM items WHERE company_id=%s AND item_type='STORE' AND is_active=TRUE
+                           ORDER BY category, name""", (user["company_id"],))
             rows = cur.fetchall()
 
         items = []
         for r in rows:
             items.append({
-                "id": r[0], "name": r[1], "icon_url": r[2], "unit": r[3],
-                "fixed_qty": float(r[4]) if r[4] is not None else 0,
+                "id": r[0], "name": r[1], "icon_url": r[2], "unit": r[3], "category": r[4] or "Other",
+                "fixed_qty": float(r[5]) if r[5] is not None else 0,
                 "qty": 0
             })
 
         if indent_id:
             cur.execute("""SELECT ii.item_id, ii.qty FROM indent_items ii
                            JOIN items i ON i.id=ii.item_id
-                           WHERE ii.indent_id=%s AND i.category IS NULL""", (indent_id,))
+                           WHERE ii.indent_id=%s AND i.item_type='STORE'""", (indent_id,))
             qty_map = {r[0]: float(r[1]) for r in cur.fetchall()}
             for it in items:
                 if it["id"] in qty_map:
@@ -889,12 +895,21 @@ def indent_new():
             for it in items:
                 it["qty"] = it["fixed_qty"]
 
+        grouped = {}
+        categories = []
+        for it in items:
+            cat = it["category"] or "Other"
+            grouped.setdefault(cat, []).append(it)
+            if cat not in categories:
+                categories.append(cat)
+
         cur.close()
         conn.close()
         return render_template("indent_punch.html",
                                dept_id=dept_id, dept_name=dept_name,
                                indent_type=indent_type,
                                items=items, indent_id=indent_id,
+                               grouped=grouped, categories=categories,
                                is_locked=is_locked,
                                status=status or "NEW",
                                status_class=status.lower() if status else "pending",
@@ -1004,12 +1019,12 @@ def indent_veg():
 
     cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url, di.fixed_qty
                    FROM items i JOIN department_items di ON di.item_id = i.id
-                   WHERE di.department_id=%s AND i.category IS NOT NULL AND i.is_active=TRUE
+                   WHERE di.department_id=%s AND i.item_type='VEG' AND i.is_active=TRUE
                    ORDER BY i.category, i.name""", (dept_id,))
     rows = cur.fetchall()
     if not rows:
         cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url, NULL::numeric AS fixed_qty
-                       FROM items i WHERE i.company_id=%s AND i.category IS NOT NULL AND i.is_active=TRUE
+                       FROM items i WHERE i.company_id=%s AND i.item_type='VEG' AND i.is_active=TRUE
                        ORDER BY i.category, i.name""", (user["company_id"],))
         rows = cur.fetchall()
 
@@ -1029,7 +1044,7 @@ def indent_veg():
     if indent_id:
         cur.execute("""SELECT ii.item_id, ii.qty FROM indent_items ii
                        JOIN items i ON i.id=ii.item_id
-                       WHERE ii.indent_id=%s AND i.category IS NOT NULL""", (indent_id,))
+                       WHERE ii.indent_id=%s AND i.item_type='VEG'""", (indent_id,))
         qty_map = {r[0]: float(r[1]) for r in cur.fetchall()}
         for cat in grouped:
             for it in grouped[cat]:
@@ -1316,20 +1331,20 @@ def indent_edit(iid):
     if indent["indent_type"] == "VEG":
         cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url
                        FROM items i JOIN department_items di ON di.item_id = i.id
-                       WHERE di.department_id=%s AND i.category IS NOT NULL AND i.is_active=TRUE
+                       WHERE di.department_id=%s AND i.item_type='VEG' AND i.is_active=TRUE
                        ORDER BY i.category, i.name""", (indent["department_id"],))
     else:
         cur.execute("""SELECT i.id, i.name, i.category, i.unit, i.icon_url
                        FROM items i JOIN department_items di ON di.item_id = i.id
-                       WHERE di.department_id=%s AND i.category IS NULL AND i.is_active=TRUE
+                       WHERE di.department_id=%s AND i.item_type='STORE' AND i.is_active=TRUE
                        ORDER BY i.name""", (indent["department_id"],))
     rows = cur.fetchall()
     if not rows:
         if indent["indent_type"] == "VEG":
-            cur.execute("SELECT id, name, category, unit, icon_url FROM items WHERE company_id=%s AND category IS NOT NULL AND is_active=TRUE ORDER BY category, name",
+            cur.execute("SELECT id, name, category, unit, icon_url FROM items WHERE company_id=%s AND item_type='VEG' AND is_active=TRUE ORDER BY category, name",
                         (user["company_id"],))
         else:
-            cur.execute("SELECT id, name, category, unit, icon_url FROM items WHERE company_id=%s AND category IS NULL AND is_active=TRUE ORDER BY name",
+            cur.execute("SELECT id, name, category, unit, icon_url FROM items WHERE company_id=%s AND item_type='STORE' AND is_active=TRUE ORDER BY category, name",
                         (user["company_id"],))
         rows = cur.fetchall()
 

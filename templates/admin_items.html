@@ -17,6 +17,7 @@
   <div id="vegSection">
     <form method="POST" action="/admin/items/add" class="add-form">
       <input type="text" name="name" placeholder="Veg Item Name" required>
+      <input type="hidden" name="item_type" value="VEG">
       <input type="text" name="category" placeholder="Category (Sabzi/Fruit/Dairy...)" required>
       <input type="text" name="unit" placeholder="Unit (KG/PCS/GONI)" value="KG">
       <button type="submit">Add Veg Item</button>
@@ -25,11 +26,12 @@
     <table class="indent-table">
       <thead><tr><th>Edit Item</th><th>Actions</th><th>Icon URL</th></tr></thead>
       <tbody>
-        {% for it in items %}{% if it.category %}
+        {% for it in items %}{% if it.item_type == 'VEG' %}
         <tr>
           <td>
             <form method="POST" action="/admin/items/edit/{{ it.id }}"
                   style="display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;">
+              <input type="hidden" name="item_type" value="VEG">
               <input type="text" name="name" value="{{ it.name }}"
                      style="width:130px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
               <input type="text" name="category" value="{{ it.category }}"
@@ -61,7 +63,8 @@
   <div id="storeSection" style="display:none;">
     <form method="POST" action="/admin/items/add" class="add-form">
       <input type="text" name="name" placeholder="Store Item Name" required>
-      <input type="hidden" name="category" value="">
+      <input type="hidden" name="item_type" value="STORE">
+      <input type="text" name="category" placeholder="Category (Cleaning/Packing/Grocery...)" required>
       <input type="text" name="unit" placeholder="Unit (KG/PCS/GONI)" value="KG">
       <button type="submit">Add Store Item</button>
     </form>
@@ -69,16 +72,19 @@
     <table class="indent-table">
       <thead><tr><th>Edit Item</th><th>Actions</th><th>Icon URL</th></tr></thead>
       <tbody>
-        {% for it in items %}{% if not it.category %}
+        {% for it in items %}{% if it.item_type == 'STORE' %}
         <tr>
           <td>
             <form method="POST" action="/admin/items/edit/{{ it.id }}"
-                  style="display:flex;gap:.3rem;align-items:center;">
+                  style="display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;">
+              <input type="hidden" name="item_type" value="STORE">
               <input type="text" name="name" value="{{ it.name }}"
                      style="width:150px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
+              <input type="text" name="category" value="{{ it.category or '' }}"
+                     placeholder="Category"
+                     style="width:110px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
               <input type="text" name="unit" value="{{ it.unit }}"
                      style="width:70px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-              <input type="hidden" name="category" value="">
               <button type="submit" class="btn-sm">Save</button>
             </form>
           </td>
