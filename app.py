@@ -729,7 +729,9 @@ def admin_items():
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("SELECT id, name, item_type, category, unit, icon_url, is_active FROM items WHERE company_id=%s ORDER BY item_type, category NULLS LAST, name", (user["company_id"],))
+    cur.execute("""SELECT id, name, item_type, category, unit, icon_url, is_active
+                   FROM items WHERE company_id=%s AND is_active=TRUE
+                   ORDER BY item_type, category NULLS LAST, name""", (user["company_id"],))
     items = [{"id": r[0], "name": r[1], "item_type": r[2], "category": r[3], "unit": r[4], "icon_url": r[5], "is_active": r[6]} for r in cur.fetchall()]
     cur.close()
     conn.close()
@@ -792,10 +794,28 @@ def delete_item(iid):
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("UPDATE items SET is_active=FALSE WHERE id=%s AND company_id=%s", (iid, user["company_id"]))
-    conn.commit()
-    cur.close()
-    conn.close()
+    try:
+        cur.execute("SELECT id FROM items WHERE id=%s AND company_id=%s", (iid, user["company_id"]))
+        if not cur.fetchone():
+            flash("Item not found")
+        else:
+            try:
+                cur.execute("DELETE FROM items WHERE id=%s AND company_id=%s", (iid, user["company_id"]))
+                if cur.rowcount:
+                    conn.commit()
+                    flash("Item deleted")
+                else:
+                    conn.rollback()
+                    flash("Item not found")
+            except Exception:
+                conn.rollback()
+                cur.execute("UPDATE items SET is_active=FALSE WHERE id=%s AND company_id=%s",
+                            (iid, user["company_id"]))
+                conn.commit()
+                flash("Item is in use, so it was removed from the active item list")
+    finally:
+        cur.close()
+        conn.close()
     return redirect(url_for("admin_items"))
 
 

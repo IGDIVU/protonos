@@ -16,6 +16,7 @@ class StoreDashboardTests(unittest.TestCase):
         self.assertIn(b"Store Dashboard", response.data)
         self.assertIn(b'href="/store/indent"', response.data)
         self.assertIn(b'href="/store/reports"', response.data)
+        self.assertIn(b'href="/admin/items"', response.data)
         self.assertNotIn(b'id="typeTabs"', response.data)
 
     def test_store_indent_page_keeps_selected_date_and_department(self):
@@ -76,6 +77,50 @@ class StoreDashboardTests(unittest.TestCase):
         self.assertIn("Store Order", html)
         self.assertIn("/indent/new?type=STORE", html)
         self.assertNotIn("Veg Issue", html)
+
+    def test_item_delete_falls_back_to_deactivation_when_in_use(self):
+        class Cursor:
+            rowcount = 1
+
+            def __init__(self):
+                self.calls = []
+
+            def execute(self, query, params=None):
+                self.calls.append((query, params))
+                if "SELECT id FROM items" in query:
+                    return None
+                if "DELETE FROM items" in query:
+                    raise Exception("foreign key constraint")
+
+            def fetchone(self):
+                return (12,)
+
+            def close(self):
+                pass
+
+        class Connection:
+            def __init__(self):
+                self.committed = False
+
+            def cursor(self):
+                return Cursor()
+
+            def commit(self):
+                self.committed = True
+
+            def rollback(self):
+                pass
+
+            def close(self):
+                pass
+
+        user = {"role": "store", "company_id": 1, "id": 1}
+        conn = Connection()
+        with app.test_request_context("/admin/items/delete/12", method="POST"), \
+                patch("app.current_user", return_value=user), patch("app.get_db", return_value=conn):
+            response = app.full_dispatch_request()
+
+        self.assertEqual(response.status_code, 302)
 
 
 if __name__ == "__main__":
