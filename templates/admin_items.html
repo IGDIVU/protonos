@@ -7,128 +7,271 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>Item Master</b></header>
+  <header class="topbar"><a href="/home">← Dashboard</a><b>Item Master</b></header>
 
-  <div class="cat-tabs" id="itemTabs" style="margin-top:1.2rem;">
-    <button class="cat-tab active" data-tab="veg">🥬 Veg Items</button>
-    <button class="cat-tab" data-tab="store">📦 Store Items</button>
-  </div>
+  <main class="item-master-page">
+    <section class="item-master-heading">
+      <div><p>Master setup</p><h1>Items</h1></div>
+      <div class="item-master-tabs" id="itemTypeTabs">
+        <button type="button" class="active" data-type="STORE">📦 Store Items</button>
+        <button type="button" data-type="VEG">🥬 Veg Items</button>
+      </div>
+    </section>
 
-  <div id="vegSection">
-    <form method="POST" action="/admin/items/add" class="add-form">
-      <input type="text" name="name" placeholder="Veg Item Name" required>
-      <input type="hidden" name="item_type" value="VEG">
-      <input type="text" name="category" placeholder="Category (Sabzi/Fruit/Dairy...)" required>
-      <input type="text" name="unit" placeholder="Unit (KG/PCS/GONI)" value="KG">
-      <button type="submit">Add Veg Item</button>
-    </form>
+    <section class="item-add-grid">
+      <div class="item-add-card">
+        <h2>Quick Add</h2>
+        <form id="quickAddForm" class="item-master-form">
+          <label>Item Type
+            <select name="item_type" id="quickItemType">
+              <option value="STORE" selected>Store Item</option>
+              <option value="VEG">Veg Item</option>
+            </select>
+          </label>
+          <label>Item Name
+            <input type="text" name="name" placeholder="Item name" required>
+          </label>
+          <label>Category
+            <input type="text" name="category" placeholder="Category">
+          </label>
+          <label>Unit
+            <input type="text" name="unit" value="KG" placeholder="KG / PCS">
+          </label>
+          <button type="submit" id="quickAddButton">Add Item</button>
+        </form>
+      </div>
 
-    <table class="indent-table">
-      <thead><tr><th>Edit Item</th><th>Actions</th><th>Icon URL</th></tr></thead>
-      <tbody>
-        {% for it in items %}{% if it.item_type == 'VEG' %}
-        <tr>
-          <td>
-            <form method="POST" action="/admin/items/edit/{{ it.id }}"
-                  style="display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;">
-              <input type="hidden" name="item_type" value="VEG">
-              <input type="text" name="name" value="{{ it.name }}"
-                     style="width:130px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-              <input type="text" name="category" value="{{ it.category }}"
-                     style="width:110px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-              <input type="text" name="unit" value="{{ it.unit }}"
-                     style="width:70px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-              <button type="submit" class="btn-sm">Save</button>
-            </form>
-          </td>
-          <td style="white-space:nowrap;">
-            <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline"
-                  onsubmit="return confirm('Deactivate this item?');">
-              <button type="submit" class="btn-sm btn-danger">Delete</button>
-            </form>
-          </td>
-          <td>
-            <form method="POST" action="/admin/items/icon/{{ it.id }}" style="display:flex;gap:.3rem;">
-              <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..."
-                     style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
-              <button type="submit" class="btn-sm">Set</button>
-            </form>
-          </td>
-        </tr>
-        {% endif %}{% endfor %}
-      </tbody>
-    </table>
-  </div>
+      <div class="item-add-card item-bulk-card">
+        <h2>Bulk Add</h2>
+        <p>Paste items as <b>Name | Category | Unit</b>, or enter rows below.</p>
+        <textarea id="bulkPaste" rows="3" placeholder="Rice | Grocery | KG&#10;Soap | Cleaning | PCS"></textarea>
+        <button type="button" id="parseBulkButton" class="item-secondary-button">Fill Rows</button>
+        <div class="bulk-table-wrap">
+          <table class="bulk-item-table">
+            <thead><tr><th>Name</th><th>Category</th><th>Unit</th></tr></thead>
+            <tbody id="bulkRows">
+              {% for n in range(8) %}
+              <tr>
+                <td><input type="text" class="bulk-name" placeholder="Item name"></td>
+                <td><input type="text" class="bulk-category" placeholder="Category"></td>
+                <td><input type="text" class="bulk-unit" value="KG"></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <button type="button" id="bulkAddButton">Add All</button>
+      </div>
+    </section>
 
-  <div id="storeSection" style="display:none;">
-    <form method="POST" action="/admin/items/add" class="add-form">
-      <input type="text" name="name" placeholder="Store Item Name" required>
-      <input type="hidden" name="item_type" value="STORE">
-      <input type="text" name="category" placeholder="Category (Cleaning/Packing/Grocery...)" required>
-      <input type="text" name="unit" placeholder="Unit (KG/PCS/GONI)" value="KG">
-      <button type="submit">Add Store Item</button>
-    </form>
+    <section class="item-master-list">
+      <div class="item-master-list-heading">
+        <h2 id="itemListTitle">Store Items</h2>
+        <input type="search" id="itemSearch" placeholder="Search item or category">
+      </div>
+      <div class="item-master-table-wrap">
+        <table class="item-master-table">
+          <thead><tr><th>Item</th><th>Category</th><th>Unit</th><th>Icon URL</th><th>Actions</th></tr></thead>
+          <tbody id="itemRows">
+            {% for it in items %}
+            <tr class="item-master-row" data-type="{{ it.item_type }}" data-name="{{ it.name|lower }}" data-category="{{ (it.category or '')|lower }}">
+              <td><input class="edit-name" value="{{ it.name }}"></td>
+              <td><input class="edit-category" value="{{ it.category or '' }}"></td>
+              <td><input class="edit-unit" value="{{ it.unit }}"></td>
+              <td><input class="edit-icon" value="{{ it.icon_url or '' }}" placeholder="Optional icon URL"></td>
+              <td>
+                <input type="hidden" class="edit-type" value="{{ it.item_type }}">
+                <button type="button" class="item-save-button" data-id="{{ it.id }}">Save</button>
+                <button type="button" class="item-delete-button" data-id="{{ it.id }}">Delete</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 
-    <table class="indent-table">
-      <thead><tr><th>Edit Item</th><th>Actions</th><th>Icon URL</th></tr></thead>
-      <tbody>
-        {% for it in items %}{% if it.item_type == 'STORE' %}
-        <tr>
-          <td>
-            <form method="POST" action="/admin/items/edit/{{ it.id }}"
-                  style="display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;">
-              <input type="hidden" name="item_type" value="STORE">
-              <input type="text" name="name" value="{{ it.name }}"
-                     style="width:150px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-              <input type="text" name="category" value="{{ it.category or '' }}"
-                     placeholder="Category"
-                     style="width:110px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-              <input type="text" name="unit" value="{{ it.unit }}"
-                     style="width:70px;padding:.35rem;border:1px solid #ddd;border-radius:6px;">
-              <button type="submit" class="btn-sm">Save</button>
-            </form>
-          </td>
-          <td style="white-space:nowrap;">
-            <form method="POST" action="/admin/items/delete/{{ it.id }}" style="display:inline"
-                  onsubmit="return confirm('Deactivate this item?');">
-              <button type="submit" class="btn-sm btn-danger">Delete</button>
-            </form>
-          </td>
-          <td>
-            <form method="POST" action="/admin/items/icon/{{ it.id }}" style="display:flex;gap:.3rem;">
-              <input type="text" name="icon_url" value="{{ it.icon_url or '' }}" placeholder="https://..."
-                     style="padding:.35rem;border:1px solid #ddd;border-radius:6px;width:150px;">
-              <button type="submit" class="btn-sm">Set</button>
-            </form>
-          </td>
-        </tr>
-        {% endif %}{% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <div id="itemMasterToast" class="item-master-toast"></div>
 
   <script>
-    // Select all on focus for inputs
-    document.querySelectorAll('input[type="text"], input[type="number"], input[type="password"]').forEach(inp => {
-      inp.addEventListener('focus', () => {
-        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
+    let activeType = 'STORE';
+
+    function showToast(message, type='success') {
+      const toast = document.getElementById('itemMasterToast');
+      toast.textContent = message;
+      toast.className = `item-master-toast show ${type}`;
+      setTimeout(() => toast.className = 'item-master-toast', 2200);
+    }
+
+    function applyItemFilters() {
+      const search = document.getElementById('itemSearch').value.toLowerCase().trim();
+      document.querySelectorAll('.item-master-row').forEach(row => {
+        const typeMatch = row.dataset.type === activeType;
+        const searchMatch = !search || row.dataset.name.includes(search) || row.dataset.category.includes(search);
+        row.style.display = typeMatch && searchMatch ? '' : 'none';
+      });
+      document.getElementById('itemListTitle').textContent = activeType === 'STORE' ? 'Store Items' : 'Veg Items';
+      document.getElementById('quickItemType').value = activeType;
+    }
+
+    document.querySelectorAll('#itemTypeTabs button').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('#itemTypeTabs button').forEach(tab => tab.classList.remove('active'));
+        button.classList.add('active');
+        activeType = button.dataset.type;
+        applyItemFilters();
+      });
+    });
+    document.getElementById('itemSearch').addEventListener('input', applyItemFilters);
+
+    async function postJson(url, body) {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json', 'X-Requested-With':'XMLHttpRequest'},
+        body: JSON.stringify(body)
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    function addItemRow(item) {
+      const row = document.createElement('tr');
+      row.className = 'item-master-row';
+      row.dataset.type = item.item_type;
+      row.dataset.name = item.name.toLowerCase();
+      row.dataset.category = (item.category || '').toLowerCase();
+      row.innerHTML = `
+        <td><input class="edit-name" value="${escapeHtml(item.name)}"></td>
+        <td><input class="edit-category" value="${escapeHtml(item.category || '')}"></td>
+        <td><input class="edit-unit" value="${escapeHtml(item.unit)}"></td>
+        <td><input class="edit-icon" value="" placeholder="Optional icon URL"></td>
+        <td>
+          <input type="hidden" class="edit-type" value="${item.item_type}">
+          <button type="button" class="item-save-button" data-id="${item.id}">Save</button>
+          <button type="button" class="item-delete-button" data-id="${item.id}">Delete</button>
+        </td>`;
+      document.getElementById('itemRows').prepend(row);
+      bindRowActions(row);
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    }
+
+    document.getElementById('quickAddForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = document.getElementById('quickAddButton');
+      button.disabled = true;
+      try {
+        const data = await postJson('/admin/items/add', {
+          item_type: form.item_type.value,
+          name: form.name.value,
+          category: form.category.value,
+          unit: form.unit.value
+        });
+        data.items.forEach(addItemRow);
+        activeType = form.item_type.value;
+        document.querySelectorAll('#itemTypeTabs button').forEach(tab => tab.classList.toggle('active', tab.dataset.type === activeType));
+        form.reset();
+        form.unit.value = 'KG';
+        applyItemFilters();
+        showToast(data.created ? `${data.created} item added` : 'Item already exists');
+      } catch (error) {
+        showToast(error.message, 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById('parseBulkButton').addEventListener('click', () => {
+      const lines = document.getElementById('bulkPaste').value.split(/\n/).map(line => line.trim()).filter(Boolean);
+      const rows = document.querySelectorAll('#bulkRows tr');
+      lines.forEach((line, index) => {
+        if (!rows[index]) return;
+        const separator = line.includes('|') ? '|' : (line.includes('\t') ? '\t' : ',');
+        const parts = line.split(separator).map(part => part.trim());
+        rows[index].querySelector('.bulk-name').value = parts[0] || '';
+        rows[index].querySelector('.bulk-category').value = parts[1] || '';
+        rows[index].querySelector('.bulk-unit').value = parts[2] || 'KG';
       });
     });
 
-    // Tab switching
-    document.querySelectorAll('#itemTabs .cat-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('#itemTabs .cat-tab').forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        if (tab.dataset.tab === 'veg') {
-          document.getElementById('vegSection').style.display = 'block';
-          document.getElementById('storeSection').style.display = 'none';
-        } else {
-          document.getElementById('vegSection').style.display = 'none';
-          document.getElementById('storeSection').style.display = 'block';
+    document.getElementById('bulkAddButton').addEventListener('click', async event => {
+      const button = event.currentTarget;
+      const items = [];
+      document.querySelectorAll('#bulkRows tr').forEach(row => {
+        const name = row.querySelector('.bulk-name').value.trim();
+        if (name) items.push({
+          name,
+          category: row.querySelector('.bulk-category').value.trim(),
+          unit: row.querySelector('.bulk-unit').value.trim() || 'KG',
+          item_type: activeType
+        });
+      });
+      if (!items.length) return showToast('Enter at least one bulk item', 'error');
+      button.disabled = true;
+      try {
+        const data = await postJson('/admin/items/add', {item_type: activeType, items});
+        data.items.forEach(addItemRow);
+        document.querySelectorAll('#bulkRows input').forEach(input => {
+          if (input.classList.contains('bulk-unit')) input.value = 'KG';
+          else input.value = '';
+        });
+        document.getElementById('bulkPaste').value = '';
+        applyItemFilters();
+        showToast(`${data.created} added${data.skipped ? `, ${data.skipped} skipped` : ''}`);
+      } catch (error) {
+        showToast(error.message, 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    function bindRowActions(row) {
+      const saveButton = row.querySelector('.item-save-button');
+      const deleteButton = row.querySelector('.item-delete-button');
+      saveButton.addEventListener('click', async () => {
+        const form = new FormData();
+        form.append('name', row.querySelector('.edit-name').value);
+        form.append('category', row.querySelector('.edit-category').value);
+        form.append('unit', row.querySelector('.edit-unit').value);
+        form.append('icon_url', row.querySelector('.edit-icon').value);
+        form.append('item_type', row.querySelector('.edit-type').value);
+        try {
+          const response = await fetch(`/admin/items/edit/${saveButton.dataset.id}`, {
+            method: 'POST', headers: {'X-Requested-With':'XMLHttpRequest'}, body: form
+          });
+          const data = await response.json();
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Save failed');
+          row.dataset.name = form.get('name').toLowerCase();
+          row.dataset.category = form.get('category').toLowerCase();
+          applyItemFilters();
+          showToast('Item saved');
+        } catch (error) {
+          showToast(error.message, 'error');
         }
       });
-    });
+      deleteButton.addEventListener('click', async () => {
+        if (!confirm('Delete this item?')) return;
+        try {
+          const response = await fetch(`/admin/items/delete/${deleteButton.dataset.id}`, {
+            method: 'POST', headers: {'X-Requested-With':'XMLHttpRequest'}
+          });
+          const data = await response.json();
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Delete failed');
+          row.remove();
+          showToast(data.mode === 'deactivated' ? 'Item removed from active list' : 'Item deleted');
+        } catch (error) {
+          showToast(error.message, 'error');
+        }
+      });
+    }
+
+    document.querySelectorAll('.item-master-row').forEach(bindRowActions);
+    applyItemFilters();
   </script>
 </body>
 </html>

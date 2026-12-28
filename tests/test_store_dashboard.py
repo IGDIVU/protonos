@@ -94,6 +94,19 @@ class StoreDashboardTests(unittest.TestCase):
         self.assertIn("/indent/new?type=STORE", html)
         self.assertIn("Order Totals", html)
 
+    def test_item_master_template_supports_quick_and_bulk_add(self):
+        with app.test_request_context("/admin/items"):
+            html = render_template(
+                "admin_items.html",
+                items=[{"id": 1, "name": "Rice", "item_type": "STORE", "category": "Grocery",
+                        "unit": "KG", "icon_url": None, "is_active": True}],
+            )
+
+        self.assertIn("Quick Add", html)
+        self.assertIn("Bulk Add", html)
+        self.assertIn("Add All", html)
+        self.assertIn("Rice", html)
+
     def test_item_delete_falls_back_to_deactivation_when_in_use(self):
         class Cursor:
             rowcount = 1
