@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6366f1">
+  <link rel="manifest" href="/manifest.json">
+  <title>Store Dashboard - Amar ERP</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="profile">📦 {{ user_name }} <small>Store</small></div>
+    <a href="/logout">Logout</a>
+  </header>
+  <main class="store-dashboard">
+    <div class="store-dashboard-heading">
+      <div><h1>Store Dashboard</h1><p>Inventory, purchases, department issues, and reports</p></div>
+    </div>
+    <section class="store-card-grid">
+      <a class="store-action-card indent-card" href="/store/indent">
+        <span class="store-action-icon">📝</span><b>Store Indent</b>
+        <small>Select date and department, then enter items</small>
+      </a>
+      <a class="store-action-card" href="/store/stock">
+        <span class="store-action-icon">📦</span><b>Stock Management</b>
+        <small>Current stock, physical count, and department issue</small>
+      </a>
+      <a class="store-action-card" href="/store/grn">
+        <span class="store-action-icon">🧾</span><b>Purchase / GRN</b>
+        <small>Receive supplier bills and add stock</small>
+      </a>
+      <a class="store-action-card" href="/store/suppliers">
+        <span class="store-action-icon">🏭</span><b>Suppliers</b>
+        <small>Create and view supplier records</small>
+      </a>
+      <a class="store-action-card" href="/store/reports">
+        <span class="store-action-icon">📊</span><b>Reports</b>
+        <small>Stock, issues, and purchase reports</small>
+      </a>
+      <a class="store-action-card" href="/store/stock/ledger">
+        <span class="store-action-icon">📒</span><b>Stock Ledger</b>
+        <small>Trace each stock receipt and issue</small>
+      </a>
+    </section>
+  </main>
+</body>
+</html>
