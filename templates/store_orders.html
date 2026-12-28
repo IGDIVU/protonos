@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders - Amar ERP</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/home">← Dashboard</a>
+    <b>🛒 Orders</b>
+    <a href="/logout">Logout</a>
+  </header>
+
+  <main class="store-orders-page">
+    <section class="store-orders-heading">
+      <div>
+        <p>Delivery planning</p>
+        <h1>Veg & Store Orders</h1>
+      </div>
+    </section>
+
+    <section class="store-orders-filter">
+      <label for="orderDepartment">Department
+        <select id="orderDepartment">
+          {% for dept in departments %}
+          <option value="{{ dept.id }}" {% if department_id == dept.id %}selected{% endif %}>{{ dept.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label for="orderDate">Delivery Date
+        <input type="date" id="orderDate" value="{{ selected_date }}" min="{{ selected_date }}">
+      </label>
+    </section>
+
+    <section class="store-order-grid">
+      <a id="vegOrderLink" class="store-order-card veg-order-card" href="#">
+        <span>🥬</span>
+        <div><b>Veg Order</b><small>Create vegetable order for this department</small></div>
+        <em>Open →</em>
+      </a>
+      <a id="storeOrderLink" class="store-order-card store-order-card" href="#">
+        <span>📦</span>
+        <div><b>Store Order</b><small>Create store item order for this department</small></div>
+        <em>Open →</em>
+      </a>
+    </section>
+
+    <section class="store-order-totals">
+      <div class="store-order-totals-heading">
+        <h2>Order Totals</h2>
+        <button type="button" id="refreshTotals">Refresh</button>
+      </div>
+      <div id="orderTotalsArea"><p class="empty">Loading totals...</p></div>
+    </section>
+  </main>
+
+  <script>
+    const departmentSelect = document.getElementById('orderDepartment');
+    const dateInput = document.getElementById('orderDate');
+    const vegLink = document.getElementById('vegOrderLink');
+    const storeLink = document.getElementById('storeOrderLink');
+
+    function updateLinks() {
+      const dept = departmentSelect.value;
+      const date = dateInput.value;
+      vegLink.href = `/indent/veg?dept=${dept}&date=${date}`;
+      storeLink.href = `/indent/new?type=STORE&dept=${dept}&date=${date}`;
+      loadTotals();
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    }
+
+    async function loadTotals() {
+      const date = dateInput.value;
+      const area = document.getElementById('orderTotalsArea');
+      area.innerHTML = '<p class="empty">Loading totals...</p>';
+      try {
+        const [vegResponse, storeResponse] = await Promise.all([
+          fetch(`/api/indents/all?date=${date}&type=VEG`),
+          fetch(`/api/indents/all?date=${date}&type=STORE`)
+        ]);
+        const [vegData, storeData] = await Promise.all([vegResponse.json(), storeResponse.json()]);
+        const sections = [
+          { title: 'Veg Order', grouped: vegData.grouped || {} },
+          { title: 'Store Order', grouped: storeData.grouped || {} }
+        ];
+        let html = '';
+        sections.forEach(section => {
+          html += `<div class="order-total-section"><h3>${section.title}</h3>`;
+          if (!Object.keys(section.grouped).length) {
+            html += '<p class="empty">No orders found.</p>';
+          } else {
+            Object.keys(section.grouped).forEach(category => {
+              html += `<div class="order-category"><b>${escapeHtml(category)}</b><div class="order-total-items">`;
+              section.grouped[category].forEach(item => {
+                html += `<span><em>${escapeHtml(item.name)}</em><strong>${escapeHtml(item.total_qty)} ${escapeHtml(item.unit)}</strong></span>`;
+              });
+              html += '</div></div>';
+            });
+          }
+          html += '</div>';
+        });
+        area.innerHTML = html;
+      } catch (error) {
+        area.innerHTML = '<p class="empty">Totals could not be loaded.</p>';
+      }
+    }
+
+    departmentSelect.addEventListener('change', updateLinks);
+    dateInput.addEventListener('change', updateLinks);
+    document.getElementById('refreshTotals').addEventListener('change', loadTotals);
+    document.getElementById('refreshTotals').addEventListener('click', loadTotals);
+    updateLinks();
+  </script>
+</body>
+</html>

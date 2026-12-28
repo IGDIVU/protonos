@@ -743,25 +743,76 @@ def add_item():
     user = current_user()
     if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
-    name = request.form.get("name", "").strip()
-    category = request.form.get("category", "").strip() or None
-    unit = request.form.get("unit", "KG").strip()
-    item_type = request.form.get("item_type", "VEG").strip().upper()
-    if item_type not in ("VEG", "STORE"):
-        item_type = "VEG"
-    if name:
-        conn = get_db()
-        cur = conn.cursor()
-        try:
-            cur.execute("INSERT INTO items (company_id, name, item_type, category, unit) VALUES (%s,%s,%s,%s,%s)",
-                        (user["company_id"], name, item_type, category, unit))
-            conn.commit()
-        except Exception as e:
-            conn.rollback()
-            flash(f"Error: {e}")
-        finally:
-            cur.close()
-            conn.close()
+    payload = request.get_json(silent=True)
+    wants_json = bool(payload) or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    if payload and isinstance(payload, dict) and isinstance(payload.get("items"), list):
+        raw_items = payload["items"]
+        default_type = str(payload.get("item_type", "VEG")).strip().upper()
+    elif payload and isinstance(payload, dict):
+        raw_items = [payload]
+        default_type = str(payload.get("item_type", "VEG")).strip().upper()
+    else:
+        raw_items = [{
+            "name": request.form.get("name", ""),
+            "category": request.form.get("category", ""),
+            "unit": request.form.get("unit", "KG"),
+            "item_type": request.form.get("item_type", "VEG"),
+        }]
+        default_type = "VEG"
+
+    normalized = []
+    for raw in raw_items:
+        if not isinstance(raw, dict):
+            continue
+        name = str(raw.get("name", "")).strip()
+        category = str(raw.get("category", "")).strip() or None
+        unit = str(raw.get("unit", "KG")).strip() or "KG"
+        item_type = str(raw.get("item_type", default_type)).strip().upper()
+        if not name:
+            continue
+        if item_type not in ("VEG", "STORE"):
+            item_type = "VEG"
+        normalized.append({"name": name, "category": category, "unit": unit, "item_type": item_type})
+    if not normalized:
+        if wants_json:
+            return jsonify({"ok": False, "error": "Enter at least one item name"}), 400
+        flash("Enter at least one item name")
+        return redirect(url_for("admin_items"))
+
+    conn = get_db()
+    cur = conn.cursor()
+    created = []
+    try:
+        for item in normalized:
+            cur.execute("""SELECT id FROM items
+                           WHERE company_id=%s AND item_type=%s AND LOWER(name)=LOWER(%s)
+                             AND is_active=TRUE LIMIT 1""",
+                        (user["company_id"], item["item_type"], item["name"]))
+            if cur.fetchone():
+                continue
+            cur.execute("""INSERT INTO items (company_id, name, item_type, category, unit)
+                           VALUES (%s,%s,%s,%s,%s) RETURNING id""",
+                        (user["company_id"], item["name"], item["item_type"], item["category"], item["unit"]))
+            item_id = cur.fetchone()[0]
+            created.append({"id": item_id, **item})
+        conn.commit()
+    except Exception as exc:
+        conn.rollback()
+        cur.close()
+        conn.close()
+        if wants_json:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+        flash(f"Error: {exc}")
+        return redirect(url_for("admin_items"))
+    cur.close()
+    conn.close()
+    if wants_json:
+        skipped = len(normalized) - len(created)
+        return jsonify({"ok": True, "items": created, "created": len(created), "skipped": skipped})
+    if created:
+        flash(f"{len(created)} item(s) added")
+    else:
+        flash("Items already exist")
     return redirect(url_for("admin_items"))
 
 
@@ -770,20 +821,27 @@ def edit_item(iid):
     user = current_user()
     if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
+    wants_json = request.headers.get("X-Requested-With") == "XMLHttpRequest"
     name = request.form.get("name", "").strip()
     category = request.form.get("category", "").strip() or None
     unit = request.form.get("unit", "KG").strip()
+    icon_url = request.form.get("icon_url", "").strip() or None
     item_type = request.form.get("item_type", "VEG").strip().upper()
     if item_type not in ("VEG", "STORE"):
         item_type = "VEG"
     if name:
         conn = get_db()
         cur = conn.cursor()
-        cur.execute("UPDATE items SET name=%s, item_type=%s, category=%s, unit=%s WHERE id=%s AND company_id=%s",
-                    (name, item_type, category, unit, iid, user["company_id"]))
+        cur.execute("""UPDATE items SET name=%s, item_type=%s, category=%s, unit=%s, icon_url=%s
+                       WHERE id=%s AND company_id=%s""",
+                    (name, item_type, category, unit, icon_url, iid, user["company_id"]))
         conn.commit()
         cur.close()
         conn.close()
+        if wants_json:
+            return jsonify({"ok": True})
+    elif wants_json:
+        return jsonify({"ok": False, "error": "Item name is required"}), 400
     return redirect(url_for("admin_items"))
 
 
@@ -792,6 +850,8 @@ def delete_item(iid):
     user = current_user()
     if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
+    wants_json = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    mode = "deleted"
     conn = get_db()
     cur = conn.cursor()
     try:
@@ -812,10 +872,13 @@ def delete_item(iid):
                 cur.execute("UPDATE items SET is_active=FALSE WHERE id=%s AND company_id=%s",
                             (iid, user["company_id"]))
                 conn.commit()
+                mode = "deactivated"
                 flash("Item is in use, so it was removed from the active item list")
     finally:
         cur.close()
         conn.close()
+    if wants_json:
+        return jsonify({"ok": True, "mode": mode})
     return redirect(url_for("admin_items"))
 
 
@@ -1437,6 +1500,42 @@ def store_grn_detail(grn_id):
     cur.close()
     conn.close()
     return render_template("grn_detail.html", grn=grn, lines=lines)
+
+
+@app.route("/store/orders")
+def store_orders():
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return redirect(url_for("home"))
+    try:
+        selected_date = date.fromisoformat(request.args.get("date"))
+    except (TypeError, ValueError):
+        selected_date = date.today() + timedelta(days=1)
+
+    department_text = request.args.get("dept", "")
+    try:
+        department_id = int(department_text) if department_text else None
+    except (TypeError, ValueError):
+        department_id = None
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""SELECT id, name FROM departments
+                   WHERE company_id=%s AND is_active=TRUE
+                   ORDER BY name""", (user["company_id"],))
+    departments = [{"id": row[0], "name": row[1]} for row in cur.fetchall()]
+    cur.close()
+    conn.close()
+    if department_id and department_id not in {d["id"] for d in departments}:
+        department_id = None
+    if department_id is None and departments:
+        department_id = departments[0]["id"]
+    return render_template(
+        "store_orders.html",
+        departments=departments,
+        department_id=department_id,
+        selected_date=selected_date.isoformat(),
+    )
 
 
 @app.route("/store/indent")
