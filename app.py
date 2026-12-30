@@ -9,12 +9,16 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from dotenv import load_dotenv
 from db import get_db
 from retail import bp as retail_bp
+from platform_admin import bp as platform_bp, company_access_error
 
 load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 app.register_blueprint(retail_bp)
+app.register_blueprint(platform_bp)
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
 
 def _decimal(value, field, default=None):
@@ -303,13 +307,19 @@ def login_page():
         pwd = request.form.get("password", "")
         conn = get_db()
         cur = conn.cursor()
-        cur.execute("""SELECT u.id, u.password_hash, u.role, c.id FROM users u
-                       JOIN companies c ON c.id=u.company_id
+        cur.execute("""SELECT u.id, u.password_hash, u.role, c.id,
+                              COALESCE(c.is_blocked,FALSE), c.membership_end
+                       FROM users u JOIN companies c ON c.id=u.company_id
                        WHERE c.code=%s AND u.user_id=%s AND u.is_active=TRUE""", (code, uid))
         row = cur.fetchone()
         cur.close()
         conn.close()
         if row and check_password_hash(row[1], pwd):
+            block_reason = company_access_error(
+                {"is_blocked": row[4], "membership_end": row[5]})
+            if block_reason:
+                flash(block_reason)
+                return render_template("login.html")
             session["user_pk"] = row[0]
             session["role"] = row[2]
             session["company_id"] = row[3]
@@ -562,9 +572,9 @@ def save_department_assign(did):
         items_raw = [{"id": iid, "fixed_qty": None} for iid in data.get("item_ids", [])]
 
     if item_type == "VEG":
-        cur.execute("DELETE FROM department_items WHERE department_id=%s AND item_id IN (SELECT id FROM items WHERE item_type='VEG')", (did,))
+        cur.execute("DELETE FROM department_items WHERE department_id=%s AND item_id IN (SELECT id FROM items WHERE item_type='VEG' AND company_id=%s)", (did, user["company_id"]))
     else:
-        cur.execute("DELETE FROM department_items WHERE department_id=%s AND item_id IN (SELECT id FROM items WHERE item_type='STORE')", (did,))
+        cur.execute("DELETE FROM department_items WHERE department_id=%s AND item_id IN (SELECT id FROM items WHERE item_type='STORE' AND company_id=%s)", (did, user["company_id"]))
 
     for it in items_raw:
         if isinstance(it, dict):
@@ -626,6 +636,17 @@ def add_user():
         conn = get_db()
         cur = conn.cursor()
         try:
+            cur.execute("SELECT COALESCE(user_limit,0) FROM companies WHERE id=%s",
+                        (user["company_id"],))
+            limit_row = cur.fetchone()
+            if limit_row and limit_row[0]:
+                cur.execute("""SELECT COUNT(*) FROM users
+                               WHERE company_id=%s AND is_active=TRUE""",
+                            (user["company_id"],))
+                if cur.fetchone()[0] >= limit_row[0]:
+                    flash("User limit poori ho gayi hai. Membership upgrade karo.")
+                    cur.close(); conn.close()
+                    return redirect(url_for("admin_users"))
             cur.execute("INSERT INTO users (company_id, user_id, password_hash, full_name, role) VALUES (%s,%s,%s,%s,%s) RETURNING id",
                         (user["company_id"], uid, generate_password_hash(pwd), full_name, role))
             new_id = cur.fetchone()[0]
@@ -1441,11 +1462,23 @@ def grn_new():
                                RETURNING qty""",
                             (user["company_id"], item["id"], qty_in))
                 balance = cur.fetchone()[0]
+                # Naye GRN ke hisaab se item price auto update + weighted avg cost
+                landed = (item["qty"] * item["rate"] / qty_in) if qty_in else item["rate"]
+                cur.execute("""UPDATE items SET purchase_price=%s, last_grn_date=%s,
+                               avg_cost=CASE WHEN COALESCE(avg_cost,0)=0 THEN %s
+                                             ELSE ROUND((avg_cost*GREATEST(%s-%s,0)+%s*%s)
+                                                        / GREATEST(%s,1),2) END,
+                               gst_percent=CASE WHEN %s>0 THEN %s ELSE gst_percent END
+                               WHERE id=%s AND company_id=%s""",
+                            (landed, grn_date, landed, balance, qty_in, landed, qty_in,
+                             balance, item["tax_percent"], item["tax_percent"],
+                             item["id"], user["company_id"]))
                 cur.execute("""INSERT INTO stock_ledger
-                               (company_id, item_id, ref_type, ref_id, qty_change, balance_after, remarks, created_by)
-                               VALUES (%s, %s, 'GRN', %s, %s, %s, %s, %s)""",
+                               (company_id, item_id, ref_type, ref_id, qty_change, balance_after, remarks, created_by, rate, amount)
+                               VALUES (%s, %s, 'GRN', %s, %s, %s, %s, %s, %s, %s)""",
                             (user["company_id"], item["id"], grn_id, qty_in, balance,
-                             f"Supplier {supplier[1]} invoice {invoice_no}", user["id"]))
+                             f"Supplier {supplier[1]} invoice {invoice_no}", user["id"],
+                             landed, item["line_total"]))
             conn.commit()
         except UniqueViolation:
             conn.rollback()
@@ -2332,4 +2365,4 @@ def indent_issue(iid):
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(debug=os.getenv("FLASK_DEBUG") == "1", host="0.0.0.0", port=int(os.getenv("PORT", "5000")))

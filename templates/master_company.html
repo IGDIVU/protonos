@@ -1,0 +1,53 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ company.name }} - Master</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/master">← Master Dashboard</a><b>{{ company.name }} ({{ company.code }})</b><a href="/master/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+<p>Users: {{ stats.users }} | Store Items: {{ stats.store_items }} | Veg Items: {{ stats.veg_items }} | Indents: {{ stats.indents }} | GRN: {{ stats.grns }}
+| Status: {% if company.is_blocked %}<span class="badge-danger">BLOCKED</span>{% else %}<span class="badge-ok">Active</span>{% endif %}</p>
+
+<h2>Company Details + Branding</h2>
+<form method="POST" class="retail-form wide"><input type="hidden" name="action" value="save">
+<label>Name <input name="name" value="{{ company.name }}"></label>
+<label>Brand Name <input name="brand_name" value="{{ company.brand_name or '' }}"></label>
+<label>Brand Color <input type="color" name="brand_color" value="{{ company.brand_color or '#6366f1' }}"></label>
+<label>Announcement (dashboard par dikhega) <input name="announcement" value="{{ company.announcement or '' }}"></label>
+<label>City <input name="city" value="{{ company.city or '' }}"></label>
+<label>Email <input name="contact_email" value="{{ company.email or '' }}"></label>
+<label>Phone <input name="contact_phone" value="{{ company.phone or '' }}"></label>
+<label>GST No <input name="gst_no" value="{{ company.gst_no or '' }}"></label>
+<button class="retail-btn">Save</button></form>
+
+<h2>Membership</h2>
+<form method="POST" class="retail-form wide"><input type="hidden" name="action" value="membership">
+<label>Plan <select name="plan">{% for p in plans %}<option {% if p==company.plan %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+<label>Start <input type="date" name="membership_start" value="{{ company.start or '' }}"></label>
+<label>End (khali = no expiry) <input type="date" name="membership_end" value="{{ company.end or '' }}"></label>
+<label>User Limit (0 = unlimited) <input type="number" name="user_limit" value="{{ company.user_limit or 0 }}"></label>
+<label>Amount <input type="number" step="any" name="amount"></label>
+<label>Note <input name="note"></label>
+<button class="retail-btn">Membership Update</button></form>
+{% if memberships %}<div class="retail-table-wrap"><table class="retail-table">
+<tr><th>Plan</th><th>Start</th><th>End</th><th>Amount</th><th>Note</th></tr>
+{% for m in memberships %}<tr><td>{{ m.plan }}</td><td>{{ m.start }}</td><td>{{ m.end or '-' }}</td><td>{{ m.amount }}</td><td>{{ m.note }}</td></tr>{% endfor %}
+</table></div>{% endif %}
+
+<h2>Hidden Features (switch on/off)</h2>
+<form method="POST" class="retail-form wide"><input type="hidden" name="action" value="features">
+{% for key,label in features.items() %}<label class="switch-row"><input type="checkbox" name="feat_{{ key }}" {% if feats.get(key) %}checked{% endif %}> {{ label }}</label>{% endfor %}
+<button class="retail-btn">Switches Save</button></form>
+
+<h2>Block / Unblock</h2>
+<form method="POST" class="retail-form">
+{% if company.is_blocked %}<input type="hidden" name="action" value="unblock"><button class="retail-btn">Unblock Karo</button>
+{% else %}<input type="hidden" name="action" value="block"><button class="retail-btn danger">Block Karo (login band)</button>{% endif %}
+</form>
+
+<h2>Delete Company</h2>
+<form method="POST" class="retail-form"><input type="hidden" name="action" value="delete">
+<label>Confirm ke liye company code type karo: {{ company.code }} <input name="confirm_code" required></label>
+<button class="retail-btn danger">Company Delete Karo</button></form>
+</main></body></html>

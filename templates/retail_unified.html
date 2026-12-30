@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indent / Sale / Transfer</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>🔁 Indent / Sale / Transfer</b><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+<p>Teeno ek hi kaam hai — type chuno: <b>Indent</b> punch karo (baad mein issue), <b>Direct Sale</b> turant, ya <b>Transfer</b> department ko turant. Stock aur ledger apne aap update hoga.</p>
+<form method="POST" class="retail-form wide">
+  <label>Type
+    <select name="doc_type" required>
+      {% for key,(label,status) in doc_types.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select></label>
+  <label>Department
+    <select name="department_id" required>
+      {% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+    </select></label>
+  <label>Date <input type="date" name="doc_date" value="{{ today }}"></label>
+  <label>Customer / Naam (sale ho to) <input type="text" name="customer_name"></label>
+  <label>Tender <select name="tender_mode"><option value="">-</option><option>CASH</option><option>UPI</option><option>CARD</option><option>CREDIT</option></select></label>
+  <label>Remarks <input type="text" name="remarks"></label>
+  <div id="lines"></div>
+  <button type="button" class="retail-btn" onclick="addLine()">+ Item Add</button>
+  <button type="submit" class="retail-btn">Save Karo</button>
+</form>
+<h2>Recent Documents</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<tr><th>Doc</th><th>Type</th><th>Date</th><th>Department</th><th>Status</th><th>Amount</th><th>Customer</th><th>Action</th></tr>
+{% for d in docs %}<tr><td>#{{ d.id }}</td><td>{{ d.type }}</td><td>{{ d.date }}</td><td>{{ d.dept }}</td>
+<td>{{ d.status }}</td><td>₹{{ d.total }}</td><td>{{ d.customer }}</td>
+<td>{% if d.status=='PENDING' %}<form method="POST" action="/store/unified/{{ d.id }}/issue"><button class="retail-btn">Issue Karo</button></form>{% endif %}</td></tr>{% endfor %}
+</table></div></main>
+<template id="line-tpl"><div class="retail-line">
+<select name="item_id" required><option value="">Item chuno</option>
+{% for i in items %}<option value="{{ i.id }}" data-rate="{{ i.selling_price or i.purchase_price }}">{{ i.name }} (stock {{ i.stock }})</option>{% endfor %}</select>
+<input type="number" step="any" min="0" name="qty" placeholder="Qty" required>
+<input type="number" step="any" min="0" name="rate" placeholder="Rate">
+</div></template>
+<script>
+function addLine(){const t=document.getElementById('line-tpl').content.cloneNode(true);
+const sel=t.querySelector('select'),rate=t.querySelector('[name=rate]');
+sel.onchange=()=>{rate.value=sel.selectedOptions[0].dataset.rate||0};
+document.getElementById('lines').appendChild(t);}
+addLine();
+</script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

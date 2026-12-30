@@ -34,3 +34,11 @@
         body:JSON.stringify({label:btn.dataset.fav,url:btn.dataset.url})})
       .then(function(){window.location.reload();});});});
 })();
+
+// Dark/light toggle (har page par)
+(function(){var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;
+var b=document.createElement('button');b.className='theme-toggle';b.textContent='🌙 Dark';
+b.onclick=function(){var cur=document.documentElement.dataset.theme==='dark'?'light':'dark';
+document.documentElement.dataset.theme=cur;localStorage.setItem('theme',cur);
+b.textContent=cur==='dark'?'☀️ Light':'🌙 Dark';};
+document.body.appendChild(b);})();

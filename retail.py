@@ -105,6 +105,25 @@ def move_stock(cur, user, item_id, qty_change, ref_type, ref_id, remarks):
                  new_qty, remarks, user["id"]))
     return new_qty, warning
 
+def validate_company_refs(cur, user, item_ids=(), supplier_id=None, customer_id=None):
+    """Cross-company data leak rokne ke liye har reference company se match karo."""
+    ids = sorted({int(i) for i in item_ids})
+    if ids:
+        cur.execute("""SELECT id FROM items WHERE company_id=%s AND is_active=TRUE
+                       AND id=ANY(%s)""", (user["company_id"], ids))
+        if {r[0] for r in cur.fetchall()} != set(ids):
+            raise ValueError("Item is company ka nahi hai")
+    if supplier_id:
+        cur.execute("SELECT 1 FROM suppliers WHERE id=%s AND company_id=%s",
+                    (supplier_id, user["company_id"]))
+        if not cur.fetchone():
+            raise ValueError("Supplier is company ka nahi hai")
+    if customer_id:
+        cur.execute("SELECT 1 FROM customers WHERE id=%s AND company_id=%s",
+                    (customer_id, user["company_id"]))
+        if not cur.fetchone():
+            raise ValueError("Customer is company ka nahi hai")
+
 
 def calculate_bill_totals(items):
     """Pure billing maths: qty/rate/discount%/GST% per line, round-off to rupee."""
@@ -383,6 +402,8 @@ def purchase_return():
             if return_type not in ("PURCHASE", "EXPIRY"):
                 raise ValueError("Invalid return type")
             supplier_id = request.form.get("supplier_id") or None
+            validate_company_refs(cur, user, [l["item_id"] for l in lines],
+                                  supplier_id=int(supplier_id) if supplier_id else None)
             cur.execute("""INSERT INTO purchase_returns
                            (company_id,return_type,supplier_id,reason,total_amount,gst_amount,created_by)
                            VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
@@ -473,6 +494,7 @@ def stock_adjustment():
                 qty = -abs(qty)
             if adj_type == "OPENING":
                 qty = abs(qty)
+            validate_company_refs(cur, user, [item_id])
             cur.execute("""INSERT INTO stock_adjustments (company_id,adj_type,reason,created_by)
                            VALUES (%s,%s,%s,%s) RETURNING id""",
                         (user["company_id"], adj_type,
@@ -600,6 +622,8 @@ def billing_new():
                                 str(totals["total_amount"]))
             change = money(tender_amount - totals["total_amount"]) if status == "FINAL" else Decimal("0")
             customer_id = request.form.get("customer_id") or None
+            validate_company_refs(cur, user, [l["item_id"] for l in lines],
+                                  customer_id=int(customer_id) if customer_id else None)
             cur.execute("""INSERT INTO sales_bills
                            (company_id,bill_type,customer_id,customer_name,status,gross_amount,
                             discount_amount,gst_amount,round_off,total_amount,tender_mode,
@@ -631,8 +655,9 @@ def billing_new():
                     if warn:
                         warnings.append(warn)
             if status == "FINAL" and bill_type == "SALE" and tender_mode == "CREDIT" and customer_id:
-                cur.execute("UPDATE customers SET outstanding=COALESCE(outstanding,0)+%s WHERE id=%s",
-                            (totals["total_amount"], customer_id))
+                cur.execute("""UPDATE customers SET outstanding=COALESCE(outstanding,0)+%s
+                               WHERE id=%s AND company_id=%s""",
+                            (totals["total_amount"], customer_id, user["company_id"]))
             audit(cur, user, "CREATE", "sales_bills", bill_id, f"{bill_type}/{status}")
             conn.commit()
             flash(f"Bill #{bill_id} {status.lower()} saved. " + " ".join(warnings))
@@ -955,3 +980,382 @@ def global_search():
     suppliers = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
     cur.close(); conn.close()
     return jsonify({"ok": True, "items": items, "customers": customers, "suppliers": suppliers})
+
+
+# ---------------- Unified Indent / Sale / Transfer ----------------
+# Boss ka rule: indent punch -> issue, direct sale, department transfer —
+# teeno ek hi kaam hai. Ek screen, type chuno, stock+ledger+record ek saath.
+DOC_TYPES = {
+    "INDENT": ("Indent (punch karo, baad mein issue)", "PENDING"),
+    "SALE": ("Direct Sale (turant stock ghate)", "ISSUED"),
+    "TRANSFER": ("Stock Transfer to Department (turant)", "ISSUED"),
+}
+
+
+def unified_doc_totals(lines):
+    """Pure maths for unified doc lines (qty x rate)."""
+    total = Decimal("0"); out = []
+    for line in lines:
+        qty = dec(line.get("qty"), "qty"); rate = dec(line.get("rate"), "rate")
+        if qty <= 0 or rate < 0:
+            raise ValueError("Qty positive aur rate negative nahi hona chahiye")
+        amount = money(qty * rate); total += amount
+        out.append({**line, "qty": qty, "rate": rate, "amount": amount})
+    return out, money(total)
+
+
+@bp.route("/store/unified", methods=["GET", "POST"])
+def unified_doc():
+    user = require(perm="indent_punch")
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Indent / Sale / Transfer", "/store/unified")
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        try:
+            doc_type = request.form.get("doc_type", "INDENT").upper()
+            if doc_type not in DOC_TYPES:
+                raise ValueError("Type chuno: Indent, Sale ya Transfer")
+            department_id = int(request.form["department_id"])
+            cur.execute("""SELECT name FROM departments WHERE id=%s AND company_id=%s
+                           AND is_active=TRUE""", (department_id, user["company_id"]))
+            dept = cur.fetchone()
+            if not dept:
+                raise ValueError("Department is company ka nahi hai")
+            lines = parse_lines(request.form)
+            if not lines:
+                raise ValueError("Kam se kam ek item daalo")
+            lines, total = unified_doc_totals(lines)
+            validate_company_refs(cur, user, [l["item_id"] for l in lines])
+            doc_date = request.form.get("doc_date") or date.today().isoformat()
+            status = DOC_TYPES[doc_type][1]
+            cur.execute("""INSERT INTO indents
+                           (company_id,department_id,indent_type,doc_type,indent_date,status,
+                            customer_name,total_amount,tender_mode,remarks,created_by)
+                           VALUES (%s,%s,'STORE',%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        (user["company_id"], department_id, doc_type, doc_date, status,
+                         request.form.get("customer_name", "").strip() or None, total,
+                         request.form.get("tender_mode", "").strip() or None,
+                         request.form.get("remarks", "").strip() or None, user["id"]))
+            doc_id = cur.fetchone()[0]
+            warnings = []
+            for line in lines:
+                issued = line["qty"] if status == "ISSUED" else None
+                cur.execute("""INSERT INTO indent_items
+                               (indent_id,item_id,qty,approved_qty,issued_qty,rate,amount)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+                            (doc_id, line["item_id"], line["qty"], line["qty"],
+                             issued, line["rate"], line["amount"]))
+                if status == "ISSUED":
+                    ref = "SALE" if doc_type == "SALE" else "TRANSFER"
+                    _, warn = move_stock(
+                        cur, user, line["item_id"], -line["qty"], ref, doc_id,
+                        f"{doc_type} #{doc_id} to {dept[0]}")
+                    cur.execute("""UPDATE stock_ledger SET department_id=%s,rate=%s,amount=%s
+                                   WHERE id=(SELECT MAX(id) FROM stock_ledger
+                                             WHERE company_id=%s AND ref_id=%s AND item_id=%s)""",
+                                (department_id, line["rate"], line["amount"],
+                                 user["company_id"], doc_id, line["item_id"]))
+                    if warn:
+                        warnings.append(warn)
+            audit(cur, user, "CREATE", "indents", doc_id, f"{doc_type} total {total}")
+            conn.commit()
+            flash(f"{doc_type} #{doc_id} save ho gaya (₹{total}). " + " ".join(warnings))
+        except (ValueError, TypeError, KeyError) as exc:
+            conn.rollback(); flash(f"Error: {exc}")
+        cur.close(); conn.close()
+        return redirect(url_for("retail.unified_doc"))
+    items = store_items(cur, user["company_id"])
+    cur.execute("""SELECT id,name FROM departments WHERE company_id=%s AND is_active=TRUE
+                   ORDER BY name""", (user["company_id"],))
+    departments = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
+    cur.execute("""SELECT i.id,COALESCE(i.doc_type,'INDENT'),i.indent_date,i.status,
+                          d.name,COALESCE(i.total_amount,0),COALESCE(i.customer_name,'')
+                   FROM indents i JOIN departments d ON d.id=i.department_id
+                   WHERE i.company_id=%s ORDER BY i.id DESC LIMIT 40""",
+                (user["company_id"],))
+    docs = [{"id": r[0], "type": r[1], "date": str(r[2]), "status": r[3],
+             "dept": r[4], "total": float(r[5]), "customer": r[6]}
+            for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("retail_unified.html", items=items, departments=departments,
+                           docs=docs, doc_types=DOC_TYPES, today=date.today().isoformat())
+
+
+@bp.route("/store/unified/<int:doc_id>/issue", methods=["POST"])
+def unified_issue(doc_id):
+    """Punch kiye hue indent ko issue karo = sale/transfer complete."""
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT status,COALESCE(doc_type,'INDENT'),department_id FROM indents
+                   WHERE id=%s AND company_id=%s FOR UPDATE""",
+                (doc_id, user["company_id"]))
+    row = cur.fetchone()
+    if not row or row[0] != "PENDING":
+        cur.close(); conn.close(); flash("Sirf PENDING indent issue hota hai")
+        return redirect(url_for("retail.unified_doc"))
+    cur.execute("SELECT name FROM departments WHERE id=%s AND company_id=%s",
+                (row[2], user["company_id"]))
+    dept_name = (cur.fetchone() or ["Department"])[0]
+    cur.execute("""SELECT item_id,COALESCE(approved_qty,qty),COALESCE(rate,0),COALESCE(amount,0)
+                   FROM indent_items WHERE indent_id=%s""", (doc_id,))
+    warnings = []
+    for item_id, qty, rate, amount in cur.fetchall():
+        _, warn = move_stock(cur, user, item_id, -Decimal(str(qty)), "ISSUE", doc_id,
+                             f"Indent #{doc_id} issued to {dept_name}")
+        cur.execute("""UPDATE stock_ledger SET department_id=%s,rate=%s,amount=%s
+                       WHERE id=(SELECT MAX(id) FROM stock_ledger
+                                 WHERE company_id=%s AND ref_id=%s AND item_id=%s)""",
+                    (row[2], rate, amount, user["company_id"], doc_id, item_id))
+        if warn:
+            warnings.append(warn)
+    cur.execute("""UPDATE indent_items SET issued_qty=COALESCE(approved_qty,qty)
+                   WHERE indent_id=%s""", (doc_id,))
+    cur.execute("UPDATE indents SET status='ISSUED' WHERE id=%s AND company_id=%s",
+                (doc_id, user["company_id"]))
+    audit(cur, user, "ISSUE", "indents", doc_id)
+    conn.commit(); cur.close(); conn.close()
+    flash(f"Indent #{doc_id} issue ho gaya. " + " ".join(warnings))
+    return redirect(url_for("retail.unified_doc"))
+
+
+# ---------------- Extra reports (Boss ki list + screenshots) ----------------
+REPORTS.update({
+    "date-wise-stock": ("Date-wise Stock (kisi date par stock)",
+        """WITH later AS (SELECT item_id,SUM(qty_change) AS ch FROM stock_ledger
+             WHERE company_id=%s AND created_at >= (%s::date + INTERVAL '1 day')
+             GROUP BY item_id)
+           SELECT i.name,i.category,i.unit,
+                  COALESCE(s.qty,0)-COALESCE(l.ch,0) AS qty_on_date,
+                  COALESCE(i.purchase_price,0),
+                  (COALESCE(s.qty,0)-COALESCE(l.ch,0))*COALESCE(i.purchase_price,0)
+           FROM items i LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=%s
+           LEFT JOIN later l ON l.item_id=i.id
+           WHERE i.company_id=%s AND i.is_active=TRUE ORDER BY i.category NULLS LAST,i.name""",
+        ["Item", "Category", "Unit", "Stock on Date", "Purchase Rate", "Value"]),
+    "item-list-price": ("Item List with Price (sab kuch)",
+        """SELECT i.name,i.item_type,i.category,i.unit,i.hsn_code,i.gst_percent,i.mrp,
+                  i.selling_price,i.purchase_price,i.avg_cost,i.barcode,
+                  COALESCE(s.qty,0),i.reorder_min,i.last_grn_date
+           FROM items i LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=%s
+           WHERE i.company_id=%s AND i.is_active=TRUE ORDER BY i.item_type,i.name""",
+        ["Item", "Type", "Category", "Unit", "HSN", "GST%", "MRP", "Selling",
+         "Purchase", "Avg Cost", "Barcode", "Stock", "Reorder Min", "Last GRN"]),
+    "item-sale-dept": ("Item Sale - Date / Department-wise",
+        """SELECT sl.created_at::date,COALESCE(d.name,'-'),i.name,sl.ref_type,
+                  SUM(-sl.qty_change),SUM(COALESCE(sl.amount,0))
+           FROM stock_ledger sl JOIN items i ON i.id=sl.item_id
+           LEFT JOIN departments d ON d.id=sl.department_id
+           WHERE sl.company_id=%s AND sl.ref_type IN ('ISSUE','SALE','TRANSFER')
+             AND sl.created_at::date BETWEEN %s AND %s
+           GROUP BY sl.created_at::date,d.name,i.name,sl.ref_type
+           ORDER BY sl.created_at::date DESC,i.name""",
+        ["Date", "Department", "Item", "Type", "Qty", "Amount"]),
+    "item-sale-overall": ("Item Sale - Overall",
+        """SELECT i.name,i.unit,SUM(-sl.qty_change),SUM(COALESCE(sl.amount,0)),
+                  COUNT(*) FROM stock_ledger sl JOIN items i ON i.id=sl.item_id
+           WHERE sl.company_id=%s AND sl.ref_type IN ('ISSUE','SALE','TRANSFER')
+             AND sl.created_at::date BETWEEN %s AND %s
+           GROUP BY i.name,i.unit ORDER BY SUM(-sl.qty_change) DESC""",
+        ["Item", "Unit", "Total Qty Sold/Issued", "Total Amount", "Entries"]),
+    "item-purchase-supplier": ("Item Purchase - Date / Supplier-wise",
+        """SELECT COALESCE(g.invoice_date,g.grn_date),COALESCE(s.name,g.supplier_name,'-'),
+                  i.name,gi.qty,gi.free_qty,gi.rate,gi.line_total
+           FROM grn_items gi JOIN grn g ON g.id=gi.grn_id JOIN items i ON i.id=gi.item_id
+           LEFT JOIN suppliers s ON s.id=g.supplier_id
+           WHERE g.company_id=%s AND COALESCE(g.invoice_date,g.grn_date) BETWEEN %s AND %s
+           ORDER BY COALESCE(g.invoice_date,g.grn_date) DESC,i.name""",
+        ["Date", "Supplier", "Item", "Qty", "Free", "Rate", "Total"]),
+    "department-issue-summary": ("Department Issue Summary",
+        """SELECT COALESCE(d.name,'-'),COUNT(DISTINCT sl.ref_id),SUM(-sl.qty_change),
+                  SUM(COALESCE(sl.amount,0))
+           FROM stock_ledger sl LEFT JOIN departments d ON d.id=sl.department_id
+           WHERE sl.company_id=%s AND sl.ref_type IN ('ISSUE','SALE','TRANSFER')
+             AND sl.created_at::date BETWEEN %s AND %s
+           GROUP BY d.name ORDER BY d.name""",
+        ["Department", "Documents", "Qty", "Amount"]),
+    "supplier-outstanding": ("Supplier Purchase Summary",
+        """SELECT COALESCE(s.name,g.supplier_name,'-'),COUNT(*),SUM(g.invoice_amount),
+                  MAX(COALESCE(g.invoice_date,g.grn_date))
+           FROM grn g LEFT JOIN suppliers s ON s.id=g.supplier_id
+           WHERE g.company_id=%s AND COALESCE(g.invoice_date,g.grn_date) BETWEEN %s AND %s
+           GROUP BY COALESCE(s.name,g.supplier_name,'-') ORDER BY SUM(g.invoice_amount) DESC""",
+        ["Supplier", "Bills", "Total Purchase", "Last Bill"]),
+    "customer-outstanding": ("Customer Outstanding",
+        """SELECT code,name,phone,credit_limit,outstanding FROM customers
+           WHERE company_id=%s AND is_active=TRUE AND COALESCE(outstanding,0)<>0
+           ORDER BY outstanding DESC""",
+        ["Code", "Customer", "Phone", "Credit Limit", "Outstanding"]),
+    "day-book": ("Day Book (sab movement ek jagah)",
+        """SELECT sl.created_at::date,i.name,sl.ref_type,sl.qty_change,
+                  COALESCE(sl.amount,0),sl.balance_after,sl.remarks
+           FROM stock_ledger sl JOIN items i ON i.id=sl.item_id
+           WHERE sl.company_id=%s AND sl.created_at::date BETWEEN %s AND %s
+           ORDER BY sl.id DESC LIMIT 1000""",
+        ["Date", "Item", "Ref", "Qty Change", "Amount", "Balance", "Remarks"]),
+    "indent-status": ("Indent / Sale / Transfer Status",
+        """SELECT i.id,COALESCE(i.doc_type,'INDENT'),i.indent_date,d.name,i.status,
+                  COALESCE(i.total_amount,0),COALESCE(u.full_name,u.user_id)
+           FROM indents i JOIN departments d ON d.id=i.department_id
+           JOIN users u ON u.id=i.created_by
+           WHERE i.company_id=%s AND i.indent_date BETWEEN %s AND %s
+           ORDER BY i.id DESC LIMIT 500""",
+        ["Doc", "Type", "Date", "Department", "Status", "Amount", "By"]),
+})
+
+
+def _extra_report_params(key, company_id, date_from, date_to):
+    if key == "date-wise-stock":
+        return (company_id, date_to, company_id, company_id)
+    if key in ("item-list-price",):
+        return (company_id, company_id)
+    if key in ("customer-outstanding",):
+        return (company_id,)
+    return None
+
+
+_orig_report_params = _report_params
+
+
+def _report_params(key, company_id, date_from, date_to):  # noqa: F811
+    extra = _extra_report_params(key, company_id, date_from, date_to)
+    return extra if extra is not None else _orig_report_params(key, company_id, date_from, date_to)
+
+
+# ---------------- Hidden features (master switch OFF = 404) ----------------
+def _feature_or_404(user, key):
+    from platform_admin import feature_enabled
+    conn = get_db(); cur = conn.cursor()
+    enabled = feature_enabled(cur, user["company_id"], key)
+    cur.close(); conn.close()
+    return enabled
+
+
+@bp.route("/features/<key>", methods=["GET", "POST"])
+def hidden_feature(key):
+    from platform_admin import HIDDEN_FEATURES
+    if key not in HIDDEN_FEATURES:
+        return "Unknown feature", 404
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    if not _feature_or_404(user, key):
+        return "Ye feature abhi band hai. Master admin se on karwao.", 404
+    conn = get_db(); cur = conn.cursor()
+    rows, note = [], ""
+    if request.method == "POST":
+        try:
+            if key == "recipe_costing":
+                cur.execute("""INSERT INTO recipes (company_id,name,selling_price)
+                               VALUES (%s,%s,%s) RETURNING id""",
+                            (user["company_id"], request.form["name"].strip(),
+                             dec(request.form.get("selling_price"), "price")))
+                rid = cur.fetchone()[0]
+                for line in parse_lines(request.form):
+                    validate_company_refs(cur, user, [line["item_id"]])
+                    cur.execute("INSERT INTO recipe_items (recipe_id,item_id,qty) VALUES (%s,%s,%s)",
+                                (rid, line["item_id"], dec(line["qty"], "qty")))
+                note = "Recipe save ho gayi"
+            elif key == "loyalty":
+                cid = int(request.form["customer_id"])
+                validate_company_refs(cur, user, customer_id=cid)
+                cur.execute("""INSERT INTO loyalty_members (company_id,customer_id,points)
+                               VALUES (%s,%s,%s) ON CONFLICT (company_id,customer_id)
+                               DO UPDATE SET points=loyalty_members.points+EXCLUDED.points""",
+                            (user["company_id"], cid, int(request.form.get("points") or 0)))
+                note = "Points add ho gaye"
+            elif key == "aggregator_orders":
+                cur.execute("""INSERT INTO aggregator_orders
+                               (company_id,platform,order_no,amount,status)
+                               VALUES (%s,%s,%s,%s,%s)""",
+                            (user["company_id"], request.form.get("platform", "SWIGGY"),
+                             request.form.get("order_no", "").strip(),
+                             dec(request.form.get("amount"), "amount"),
+                             request.form.get("status", "NEW")))
+                note = "Order save ho gaya"
+            elif key == "whatsapp_reports":
+                cur.execute("""INSERT INTO message_queue (company_id,recipient,message)
+                               VALUES (%s,%s,%s)""",
+                            (user["company_id"], request.form.get("recipient", "").strip(),
+                             request.form.get("message", "").strip()))
+                note = "Message queue mein gaya (provider connect hone par jayega)"
+            elif key == "ai_invoice_scan":
+                cur.execute("""INSERT INTO invoice_scan_drafts
+                               (company_id,supplier_name,invoice_no,amount,raw_text,created_by)
+                               VALUES (%s,%s,%s,%s,%s,%s)""",
+                            (user["company_id"], request.form.get("supplier_name", "").strip(),
+                             request.form.get("invoice_no", "").strip(),
+                             dec(request.form.get("amount"), "amount"),
+                             request.form.get("raw_text", "").strip(), user["id"]))
+                note = "Scan draft save ho gaya — GRN banane se pehle check karo"
+            audit(cur, user, "CREATE", key, None, note)
+            conn.commit(); flash(note or "Saved")
+        except (ValueError, TypeError, KeyError) as exc:
+            conn.rollback(); flash(f"Error: {exc}")
+        cur.close(); conn.close()
+        return redirect(url_for("retail.hidden_feature", key=key))
+    items = store_items(cur, user["company_id"])
+    if key == "recipe_costing":
+        cur.execute("""SELECT r.name,r.selling_price,
+                              COALESCE(SUM(ri.qty*COALESCE(i.purchase_price,0)),0)
+                       FROM recipes r LEFT JOIN recipe_items ri ON ri.recipe_id=r.id
+                       LEFT JOIN items i ON i.id=ri.item_id
+                       WHERE r.company_id=%s AND r.is_active=TRUE
+                       GROUP BY r.id,r.name,r.selling_price ORDER BY r.name""",
+                    (user["company_id"],))
+        rows = [{"Recipe": r[0], "Selling": float(r[1] or 0),
+                 "Plate Cost": float(r[2] or 0),
+                 "Margin": float((r[1] or 0) - (r[2] or 0))} for r in cur.fetchall()]
+    elif key == "qr_menu":
+        rows = [{"Item": i["name"], "Price": i["selling_price"], "Category": i["category"]}
+                for i in items if i["selling_price"]]
+    elif key == "expiry_alerts":
+        cur.execute("""SELECT i.name,sb.batch_no,sb.expiry_date,sb.qty FROM stock_batches sb
+                       JOIN items i ON i.id=sb.item_id
+                       WHERE sb.company_id=%s AND sb.expiry_date IS NOT NULL
+                         AND sb.expiry_date <= CURRENT_DATE + INTERVAL '30 days'
+                       ORDER BY sb.expiry_date""", (user["company_id"],))
+        rows = [{"Item": r[0], "Batch": r[1] or "-", "Expiry": str(r[2]),
+                 "Qty": float(r[3] or 0)} for r in cur.fetchall()]
+    elif key == "smart_reorder":
+        rows = [{"Item": i["name"], "Stock": i["stock"], "Reorder Min": i["reorder_min"],
+                 "Suggest Order": max(i["reorder_min"] * 2 - i["stock"], 0)}
+                for i in items if i["reorder_min"] and i["stock"] <= i["reorder_min"]]
+    elif key == "loyalty":
+        cur.execute("""SELECT c.name,lm.points FROM loyalty_members lm
+                       JOIN customers c ON c.id=lm.customer_id
+                       WHERE lm.company_id=%s ORDER BY lm.points DESC""",
+                    (user["company_id"],))
+        rows = [{"Customer": r[0], "Points": r[1]} for r in cur.fetchall()]
+    elif key == "aggregator_orders":
+        cur.execute("""SELECT platform,order_no,amount,status,order_date
+                       FROM aggregator_orders WHERE company_id=%s ORDER BY id DESC LIMIT 50""",
+                    (user["company_id"],))
+        rows = [{"Platform": r[0], "Order": r[1], "Amount": float(r[2] or 0),
+                 "Status": r[3], "Date": str(r[4])} for r in cur.fetchall()]
+    elif key == "whatsapp_reports":
+        cur.execute("""SELECT recipient,message,status,created_at FROM message_queue
+                       WHERE company_id=%s ORDER BY id DESC LIMIT 50""",
+                    (user["company_id"],))
+        rows = [{"To": r[0], "Message": r[1], "Status": r[2], "At": str(r[3])}
+                for r in cur.fetchall()]
+    elif key == "ai_invoice_scan":
+        cur.execute("""SELECT supplier_name,invoice_no,amount,status,created_at
+                       FROM invoice_scan_drafts WHERE company_id=%s ORDER BY id DESC LIMIT 50""",
+                    (user["company_id"],))
+        rows = [{"Supplier": r[0], "Invoice": r[1], "Amount": float(r[2] or 0),
+                 "Status": r[3], "At": str(r[4])} for r in cur.fetchall()]
+    elif key in ("e_invoice", "multi_outlet"):
+        cur.execute("""SELECT bill_no,bill_date,total_amount,gst_amount FROM sales_bills
+                       WHERE company_id=%s AND status='FINAL' ORDER BY id DESC LIMIT 50""",
+                    (user["company_id"],))
+        rows = [{"Bill": r[0], "Date": str(r[1]), "Total": float(r[2] or 0),
+                 "GST": float(r[3] or 0)} for r in cur.fetchall()]
+    cur.execute("SELECT id,name FROM customers WHERE company_id=%s AND is_active=TRUE ORDER BY name",
+                (user["company_id"],))
+    customers = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("retail_hidden.html", key=key, title=HIDDEN_FEATURES[key],
+                           rows=rows, items=items, customers=customers)

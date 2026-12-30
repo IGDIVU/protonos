@@ -178,5 +178,80 @@ def get_db():
                            SELECT id,%s FROM companies ON CONFLICT DO NOTHING""",(tender,))
         cur.execute("INSERT INTO app_schema_migrations (version) VALUES (3) ON CONFLICT DO NOTHING")
         conn.commit()
+
+    # ---- v4: multi-company platform, master admin, unified indent/sale/transfer ----
+    cur.execute("SELECT to_regclass('companies')")
+    if cur.fetchone()[0]:
+        for col in ("is_blocked BOOLEAN DEFAULT FALSE",
+                    "membership_plan VARCHAR(50) DEFAULT 'TRIAL'",
+                    "membership_start DATE", "membership_end DATE",
+                    "user_limit INT DEFAULT 0",
+                    "brand_name VARCHAR(100)", "brand_color VARCHAR(20) DEFAULT '#6366f1'",
+                    "announcement TEXT", "contact_email VARCHAR(150)",
+                    "contact_phone VARCHAR(30)", "city VARCHAR(100)",
+                    "gst_no VARCHAR(30)", "created_at TIMESTAMP DEFAULT NOW()"):
+            cur.execute(f"ALTER TABLE companies ADD COLUMN IF NOT EXISTS {col}")
+        # Existing companies (e.g. Amar) stay fully active: no block, no expiry.
+        cur.execute("UPDATE companies SET is_blocked=FALSE WHERE is_blocked IS NULL")
+        for col in ("doc_type VARCHAR(20) DEFAULT 'INDENT'",
+                    "customer_id INT", "customer_name VARCHAR(150)",
+                    "total_amount NUMERIC(12,2) DEFAULT 0",
+                    "tender_mode VARCHAR(60)", "remarks VARCHAR(255)"):
+            cur.execute(f"ALTER TABLE indents ADD COLUMN IF NOT EXISTS {col}")
+        for col in ("rate NUMERIC(12,2) DEFAULT 0", "amount NUMERIC(12,2) DEFAULT 0"):
+            cur.execute(f"ALTER TABLE indent_items ADD COLUMN IF NOT EXISTS {col}")
+        for col in ("rate NUMERIC(12,2) DEFAULT 0", "amount NUMERIC(12,2) DEFAULT 0"):
+            cur.execute(f"ALTER TABLE stock_ledger ADD COLUMN IF NOT EXISTS {col}")
+        cur.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS avg_cost NUMERIC(12,2) DEFAULT 0")
+        cur.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS last_grn_date DATE")
+        cur.execute("""CREATE TABLE IF NOT EXISTS master_admins (
+            id SERIAL PRIMARY KEY, user_id VARCHAR(60) UNIQUE NOT NULL,
+            password_hash VARCHAR(255) NOT NULL, full_name VARCHAR(100),
+            is_active BOOLEAN DEFAULT TRUE, last_login TIMESTAMP,
+            created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS system_settings (
+            key VARCHAR(80) PRIMARY KEY, value TEXT,
+            updated_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS company_features (
+            id SERIAL PRIMARY KEY,
+            company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            feature_key VARCHAR(60) NOT NULL, is_enabled BOOLEAN DEFAULT FALSE,
+            updated_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, feature_key))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS company_memberships (
+            id SERIAL PRIMARY KEY,
+            company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            plan VARCHAR(50), start_date DATE, end_date DATE,
+            amount NUMERIC(12,2) DEFAULT 0, note VARCHAR(255),
+            created_at TIMESTAMP DEFAULT NOW())""")
+        # Hidden-feature tables (code ready, OFF by default via company_features)
+        cur.execute("""CREATE TABLE IF NOT EXISTS recipes (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            name VARCHAR(150) NOT NULL, selling_price NUMERIC(12,2) DEFAULT 0,
+            is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS recipe_items (
+            id SERIAL PRIMARY KEY, recipe_id INT REFERENCES recipes(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), qty NUMERIC(12,3) NOT NULL)""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS loyalty_members (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            customer_id INT REFERENCES customers(id), points INT DEFAULT 0,
+            created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, customer_id))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS aggregator_orders (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            platform VARCHAR(50), order_no VARCHAR(80), amount NUMERIC(12,2) DEFAULT 0,
+            status VARCHAR(30) DEFAULT 'NEW', order_date DATE DEFAULT CURRENT_DATE,
+            created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS message_queue (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            channel VARCHAR(30) DEFAULT 'WHATSAPP', recipient VARCHAR(60),
+            message TEXT, status VARCHAR(20) DEFAULT 'QUEUED',
+            created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS invoice_scan_drafts (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            supplier_name VARCHAR(150), invoice_no VARCHAR(100),
+            amount NUMERIC(12,2) DEFAULT 0, raw_text TEXT,
+            status VARCHAR(20) DEFAULT 'DRAFT', created_by INT REFERENCES users(id),
+            created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("INSERT INTO app_schema_migrations (version) VALUES (4) ON CONFLICT DO NOTHING")
+        conn.commit()
     cur.close()
     return conn

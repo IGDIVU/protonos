@@ -1,0 +1,53 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master Dashboard</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><b>👑 Master Dashboard — {{ master.full_name or master.user_id }}</b><a href="/master/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+<h2>Companies ({{ companies|length }})</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<tr><th>Code</th><th>Company</th><th>Plan</th><th>Membership End</th><th>Status</th><th>Users</th><th>Items</th><th>Veg</th><th></th></tr>
+{% for c in companies %}<tr><td>{{ c.code }}</td><td>{{ c.name }}</td><td>{{ c.plan }}</td><td>{{ c.end or 'No expiry' }}</td>
+<td>{% if c.access_error %}<span class="badge-danger">{{ c.access_error }}</span>{% else %}<span class="badge-ok">Active</span>{% endif %}</td>
+<td>{{ c.users }}{% if c.user_limit %}/{{ c.user_limit }}{% endif %}</td><td>{{ c.items }}</td><td>{{ c.veg_items }}</td>
+<td><a class="retail-btn" href="/master/companies/{{ c.id }}">Manage</a></td></tr>{% endfor %}
+</table></div>
+
+<h2>Nayi Company Banao</h2>
+<form method="POST" action="/master/companies" class="retail-form wide">
+<label>Company Code (login mein lagega) <input name="code" required placeholder="e.g. SHARMA"></label>
+<label>Company Name <input name="name" required></label>
+<label>Plan <select name="plan">{% for p in plans %}<option>{{ p }}</option>{% endfor %}</select></label>
+<label>Membership Start <input type="date" name="membership_start" value="{{ today }}"></label>
+<label>Membership End (khali = no expiry) <input type="date" name="membership_end"></label>
+<label>User Limit (0 = unlimited) <input type="number" name="user_limit" value="0"></label>
+<label>Admin User ID <input name="admin_user_id" value="admin"></label>
+<label>Admin Password <input type="password" name="admin_password" required></label>
+<label>City <input name="city"></label><label>Email <input name="contact_email"></label>
+<label>Phone <input name="contact_phone"></label>
+<label>Brand Color <input type="color" name="brand_color" value="#6366f1"></label>
+<button class="retail-btn">Company Create Karo</button>
+</form>
+
+<h2>System Settings (poori website)</h2>
+<form method="POST" action="/master/settings" class="retail-form wide">
+<label>System Name <input name="system_name" value="{{ settings.get('system_name','') }}"></label>
+<label>Support Email <input name="support_email" value="{{ settings.get('support_email','') }}"></label>
+<label>Support Phone <input name="support_phone" value="{{ settings.get('support_phone','') }}"></label>
+<label>Global Announcement <input name="global_announcement" value="{{ settings.get('global_announcement','') }}"></label>
+<button class="retail-btn">Settings Save</button></form>
+
+<h2>Saare Users</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<tr><th>Company</th><th>User ID</th><th>Name</th><th>Role</th><th>Active</th></tr>
+{% for u in users %}<tr><td>{{ u.company }}</td><td>{{ u.user_id }}</td><td>{{ u.name or '' }}</td><td>{{ u.role }}</td><td>{{ u.active }}</td></tr>{% endfor %}
+</table></div>
+
+<h2>Audit Log (sab companies)</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<tr><th>Time</th><th>Company</th><th>Action</th><th>Entity</th><th>Details</th></tr>
+{% for a in audit_rows %}<tr><td>{{ a.at }}</td><td>{{ a.company }}</td><td>{{ a.action }}</td><td>{{ a.entity }}</td><td>{{ a.details }}</td></tr>{% endfor %}
+</table></div>
+</main></body></html>
