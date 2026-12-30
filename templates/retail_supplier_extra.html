@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supplier Extra Details - Amar ERP</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>🏭 Supplier Extra Details</b><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<form method="post" class="retail-form"><h2>{{ supplier.name }}</h2>
+<label>PAN No<input name="pan_no" value="{{ supplier.pan_no or '' }}"></label>
+<label>Credit Days<input name="credit_days" type="number" min="0" value="{{ supplier.credit_days or 0 }}"></label>
+<label>City<input name="city" value="{{ supplier.city or '' }}"></label>
+<label>Pincode<input name="pincode" value="{{ supplier.pincode or '' }}"></label>
+<button class="retail-btn">Save</button></form></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

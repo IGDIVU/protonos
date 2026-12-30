@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cash Hand Over / Day-End - Amar ERP</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>💵 Cash Hand Over / Day-End</b><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<h2>Aaj ka Day-End Summary</h2>
+<div class="retail-table-wrap"><table class="indent-table"><thead><tr><th>Tender</th><th>Bills</th><th>Total</th></tr></thead>
+<tbody>{% for d in day_end %}<tr><td>{{ d.tender }}</td><td>{{ d.count }}</td><td>₹{{ d.total }}</td></tr>
+{% else %}<tr><td colspan="3">Aaj koi final sale bill nahi</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" class="retail-form"><h2>Cash Hand Over</h2>
+<label>Amount<input name="amount" type="number" step="0.01" min="0" required></label>
+<label>Received By<input name="received_by"></label>
+<label>Remarks<input name="remarks"></label>
+<button class="retail-btn">Save</button></form>
+<h2>Recent Hand Overs</h2><div class="retail-table-wrap"><table class="indent-table">
+<thead><tr><th>Date</th><th>Amount</th><th>By</th><th>To</th><th>Remarks</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.date }}</td><td>₹{{ r.amount }}</td><td>{{ r.by }}</td><td>{{ r.to }}</td><td>{{ r.remarks }}</td></tr>
+{% else %}<tr><td colspan="5">No entries yet</td></tr>{% endfor %}</tbody></table></div></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

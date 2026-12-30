@@ -8,11 +8,13 @@ from flask import Flask, render_template, request, redirect, url_for, session, f
 from werkzeug.security import check_password_hash, generate_password_hash
 from dotenv import load_dotenv
 from db import get_db
+from retail import bp as retail_bp
 
 load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+app.register_blueprint(retail_bp)
 
 
 def _decimal(value, field, default=None):

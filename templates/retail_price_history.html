@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supplier Price History - Amar ERP</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>📈 Supplier Price History</b><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<p class="retail-note">GRN se supplier-wise last purchase rate, landed cost (free qty mila kar) aur margin.</p>
+<div class="retail-table-wrap"><table class="indent-table"><thead><tr>
+<th>Date</th><th>Item</th><th>Supplier</th><th>Rate</th><th>Landed Cost</th><th>Selling</th><th>Margin %</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.date }}</td><td>{{ r.item }}</td><td>{{ r.supplier }}</td>
+<td>₹{{ r.rate }}</td><td>₹{{ r.landed }}</td><td>₹{{ r.selling }}</td><td>{{ r.margin }}%</td></tr>
+{% else %}<tr><td colspan="7">GRN data nahi hai</td></tr>{% endfor %}</tbody></table></div></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

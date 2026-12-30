@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billing / POS - Amar ERP</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>🧾 Billing / POS</b><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<div class="retail-stats"><div><b>₹{{ today_total }}</b><small>Aaj ki sale</small></div>
+<div><b>{{ today_count }}</b><small>Aaj ke bills</small></div></div>
+<p><a class="retail-btn" href="/billing/new">+ New Bill (Ctrl+S)</a>
+<a class="retail-btn" href="/billing/cash-handover">Cash Hand Over / Day-End</a></p>
+<div class="retail-table-wrap"><table class="indent-table"><thead><tr>
+<th>Bill</th><th>Date</th><th>Type</th><th>Customer</th><th>Status</th><th>Tender</th><th>Total</th><th></th></tr></thead><tbody>
+{% for b in bills %}<tr><td>{{ b.no }}</td><td>{{ b.date }}</td><td>{{ b.type }}</td><td>{{ b.customer }}</td>
+<td>{{ b.status }}</td><td>{{ b.tender }}</td><td>₹{{ b.total }}</td>
+<td><a href="/billing/{{ b.id }}">View / Reprint</a>
+{% if b.status=='HOLD' %}<form method="post" action="/billing/{{ b.id }}/finalize" style="display:inline"><button class="retail-btn small">Recall + Final</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="8">No bills yet</td></tr>{% endfor %}</tbody></table></div></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

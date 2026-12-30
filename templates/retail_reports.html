@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports - Amar ERP</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>📊 Reports</b><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<div class="store-card-grid">{% for key,title in reports %}
+<a class="store-action-card" href="/reports/{{ key }}"><span class="store-action-icon">📄</span>
+<b>{{ title }}</b><small>Date filter + CSV export</small></a>{% endfor %}</div></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

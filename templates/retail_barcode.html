@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barcode Labels - Amar ERP</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>🏷️ Barcode Labels</b><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<button class="retail-btn" onclick="window.print()">🖨️ Print Labels</button>
+<div class="barcode-grid">{% for it in items %}
+<div class="barcode-label"><b>{{ it.name }}</b><small>Only @ ₹{{ it.selling_price }}</small>
+<div class="barcode-bars">{% for w in it.bars %}<span style="width:{{ w }}px"></span>{% endfor %}</div>
+<small>{{ it.code }}</small></div>{% endfor %}</div></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

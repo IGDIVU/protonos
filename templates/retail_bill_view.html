@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill {{ bill.no }} - Amar ERP</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>🧾 Bill {{ bill.no }}</b><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<div class="bill-print"><h2>{{ bill.type }} Bill {{ bill.no }}</h2>
+<p>{{ bill.date }} · {{ bill.customer }} · {{ bill.status }}</p>
+<table class="indent-table"><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Disc%</th><th>GST%</th><th>Total</th></tr></thead>
+<tbody>{% for l in lines %}<tr><td>{{ l.item }}</td><td>{{ l.qty }}</td><td>₹{{ l.rate }}</td>
+<td>{{ l.disc }}</td><td>{{ l.tax }}</td><td>₹{{ l.total }}</td></tr>{% endfor %}</tbody></table>
+<p>Gross ₹{{ bill.gross }} · Discount ₹{{ bill.discount }} · GST ₹{{ bill.gst }} ·
+Round-off ₹{{ bill.round_off }}</p>
+<h3>Total: ₹{{ bill.total }}</h3>
+<p>{{ bill.tender }}: ₹{{ bill.tender_amount }} · Change: ₹{{ bill.change }}</p></div>
+<button class="retail-btn" onclick="window.print()">🖨️ Print / Reprint</button>
+<a class="retail-btn secondary" href="/billing">Back to Bills</a></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

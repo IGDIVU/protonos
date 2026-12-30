@@ -50,7 +50,50 @@
         <span class="store-action-icon">📒</span><b>Stock Ledger</b>
         <small>Trace each stock receipt and issue</small>
       </a>
+
+      <a class="store-action-card" href="/billing">
+        <span class="store-action-icon">🧾</span><b>Billing / POS</b>
+        <small>Bill, hold/recall, sales return, quotation, day-end</small>
+      </a>
+      <a class="store-action-card" href="/masters">
+        <span class="store-action-icon">🗂️</span><b>Masters</b>
+        <small>Category, GST/HSN, customer, tender, area, manufacturer</small>
+      </a>
+      <a class="store-action-card" href="/masters/items">
+        <span class="store-action-icon">💰</span><b>Item Price / GST</b>
+        <small>MRP, selling price, barcode, reorder level</small>
+      </a>
+      <a class="store-action-card" href="/store/purchase-return">
+        <span class="store-action-icon">↩️</span><b>Purchase / Expiry Return</b>
+        <small>Supplier ko return, expiry return</small>
+      </a>
+      <a class="store-action-card" href="/store/stock-adjustment">
+        <span class="store-action-icon">⚖️</span><b>Adjustment / Wastage</b>
+        <small>Stock adjustment, wastage, opening stock</small>
+      </a>
+      <a class="store-action-card" href="/store/reorder">
+        <span class="store-action-icon">🔔</span><b>Reorder List</b>
+        <small>Min stock se neeche wale items, negative stock warning</small>
+      </a>
+      <a class="store-action-card" href="/store/barcode">
+        <span class="store-action-icon">🏷️</span><b>Barcode Labels</b>
+        <small>Print-ready price labels</small>
+      </a>
+      <a class="store-action-card" href="/reports">
+        <span class="store-action-icon">📊</span><b>All Reports</b>
+        <small>Purchase, sales, stock, GST, margin — CSV export</small>
+      </a>
+    </section>
+    <div class="menu-prefs" id="menuPrefs">
+      <section><h3>⭐ Favourites</h3><div id="favList"><small>Loading…</small></div>
+        <p><button class="retail-btn small" data-fav="Billing / POS" data-url="/billing">☆ Billing favourite karo</button>
+        <button class="retail-btn small" data-fav="All Reports" data-url="/reports">☆ Reports favourite karo</button></p></section>
+      <section><h3>🕘 Recently Viewed</h3><div id="recentList"><small>Loading…</small></div>
+        <small>Shortcuts: Ctrl+S Bill · Ctrl+P GRN · Ctrl+L Ledger · Ctrl+B Barcode · Alt+G Search</small></section>
+    </div>
+    <section style="display:none">
     </section>
   </main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

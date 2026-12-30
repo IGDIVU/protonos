@@ -79,5 +79,104 @@ def get_db():
     if cur.fetchone()[0]:
         cur.execute("ALTER TABLE department_items ADD COLUMN IF NOT EXISTS fixed_qty NUMERIC(10,2)")
         conn.commit()
+
+    # ---- v3: retail/billing/inventory expansion (additive only) ----
+    cur.execute("SELECT to_regclass('companies')")
+    if cur.fetchone()[0]:
+        for col in ("hsn_code VARCHAR(20)","gst_percent NUMERIC(5,2) DEFAULT 0","mrp NUMERIC(12,2) DEFAULT 0",
+                    "selling_price NUMERIC(12,2) DEFAULT 0","purchase_price NUMERIC(12,2) DEFAULT 0",
+                    "reorder_min NUMERIC(12,2) DEFAULT 0","reorder_max NUMERIC(12,2) DEFAULT 0",
+                    "barcode VARCHAR(60)","batch_required BOOLEAN DEFAULT FALSE",
+                    "expiry_required BOOLEAN DEFAULT FALSE","category_id INT","manufacturer_id INT"):
+            cur.execute(f"ALTER TABLE items ADD COLUMN IF NOT EXISTS {col}")
+        for col in ("pan_no VARCHAR(20)","credit_days INT DEFAULT 0","city VARCHAR(100)","pincode VARCHAR(12)"):
+            cur.execute(f"ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS {col}")
+        cur.execute("""CREATE TABLE IF NOT EXISTS item_categories (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            name VARCHAR(100) NOT NULL, is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(),
+            UNIQUE(company_id,name))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS gst_masters (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            hsn_code VARCHAR(20) NOT NULL, description VARCHAR(200), gst_percent NUMERIC(5,2) DEFAULT 0,
+            is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id,hsn_code))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS manufacturers (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            name VARCHAR(150) NOT NULL, phone VARCHAR(30), is_active BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id,name))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS areas (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            name VARCHAR(100) NOT NULL, city VARCHAR(100), is_active BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id,name))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS customers (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            code VARCHAR(30), name VARCHAR(150) NOT NULL, phone VARCHAR(30), email VARCHAR(150),
+            address TEXT, city VARCHAR(100), area_id INT REFERENCES areas(id), gst_no VARCHAR(30),
+            credit_limit NUMERIC(12,2) DEFAULT 0, outstanding NUMERIC(12,2) DEFAULT 0,
+            is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id,code))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS tender_modes (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            name VARCHAR(60) NOT NULL, is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(),
+            UNIQUE(company_id,name))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS stock_batches (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), batch_no VARCHAR(60), expiry_date DATE,
+            qty NUMERIC(12,2) DEFAULT 0, rate NUMERIC(12,2) DEFAULT 0, created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS purchase_returns (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            return_type VARCHAR(20) DEFAULT 'PURCHASE', return_date DATE DEFAULT CURRENT_DATE,
+            supplier_id INT REFERENCES suppliers(id), grn_id INT REFERENCES grn(id),
+            reason VARCHAR(255), total_amount NUMERIC(12,2) DEFAULT 0, gst_amount NUMERIC(12,2) DEFAULT 0,
+            created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS purchase_return_items (
+            id SERIAL PRIMARY KEY, return_id INT REFERENCES purchase_returns(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), qty NUMERIC(12,2) NOT NULL, rate NUMERIC(12,2) DEFAULT 0,
+            tax_percent NUMERIC(5,2) DEFAULT 0, line_total NUMERIC(12,2) DEFAULT 0,
+            batch_no VARCHAR(60), expiry_date DATE)""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS stock_adjustments (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            adj_type VARCHAR(20) DEFAULT 'ADJUSTMENT', adj_date DATE DEFAULT CURRENT_DATE,
+            reason VARCHAR(255), created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS stock_adjustment_items (
+            id SERIAL PRIMARY KEY, adjustment_id INT REFERENCES stock_adjustments(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), qty_change NUMERIC(12,2) NOT NULL,
+            rate NUMERIC(12,2) DEFAULT 0, batch_no VARCHAR(60), expiry_date DATE)""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS price_history (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), old_price NUMERIC(12,2), new_price NUMERIC(12,2),
+            changed_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS sales_bills (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            bill_no VARCHAR(40), bill_type VARCHAR(20) DEFAULT 'SALE', bill_date DATE DEFAULT CURRENT_DATE,
+            customer_id INT REFERENCES customers(id), customer_name VARCHAR(150),
+            status VARCHAR(20) DEFAULT 'FINAL', gross_amount NUMERIC(12,2) DEFAULT 0,
+            discount_amount NUMERIC(12,2) DEFAULT 0, gst_amount NUMERIC(12,2) DEFAULT 0,
+            round_off NUMERIC(12,2) DEFAULT 0, total_amount NUMERIC(12,2) DEFAULT 0,
+            tender_mode VARCHAR(60) DEFAULT 'CASH', tender_amount NUMERIC(12,2) DEFAULT 0,
+            change_amount NUMERIC(12,2) DEFAULT 0, remarks VARCHAR(255),
+            created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS sales_bill_items (
+            id SERIAL PRIMARY KEY, bill_id INT REFERENCES sales_bills(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), qty NUMERIC(12,2) NOT NULL, rate NUMERIC(12,2) DEFAULT 0,
+            discount_percent NUMERIC(5,2) DEFAULT 0, tax_percent NUMERIC(5,2) DEFAULT 0,
+            discount_amount NUMERIC(12,2) DEFAULT 0, tax_amount NUMERIC(12,2) DEFAULT 0,
+            line_total NUMERIC(12,2) DEFAULT 0)""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS cash_handovers (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            handover_date DATE DEFAULT CURRENT_DATE, amount NUMERIC(12,2) DEFAULT 0,
+            handed_by INT REFERENCES users(id), received_by VARCHAR(100), remarks VARCHAR(255),
+            created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS audit_log (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            user_id INT REFERENCES users(id), action VARCHAR(80), entity VARCHAR(80),
+            entity_id INT, details TEXT, created_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS user_favourites (
+            id SERIAL PRIMARY KEY, user_id INT REFERENCES users(id) ON DELETE CASCADE,
+            label VARCHAR(100), url VARCHAR(200), created_at TIMESTAMP DEFAULT NOW(),
+            UNIQUE(user_id,url))""")
+        for tender in ("CASH","UPI","CARD","CREDIT"):
+            cur.execute("""INSERT INTO tender_modes (company_id,name)
+                           SELECT id,%s FROM companies ON CONFLICT DO NOTHING""",(tender,))
+        cur.execute("INSERT INTO app_schema_migrations (version) VALUES (3) ON CONFLICT DO NOTHING")
+        conn.commit()
     cur.close()
     return conn

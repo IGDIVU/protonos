@@ -1,0 +1,957 @@
+"""Retail / billing / inventory expansion for PortionOS (additive module).
+
+Existing login, roles, indent and GRN flows stay untouched.  Everything here
+is new: masters, purchase/expiry returns, stock adjustment/wastage/opening,
+reorder, barcode labels, billing/POS, reports with CSV export, audit log,
+recently-viewed + favourites.
+"""
+import csv
+import io
+import re
+from datetime import date
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+from flask import (Blueprint, Response, flash, jsonify, redirect,
+                   render_template, request, session, url_for)
+
+from db import get_db
+
+bp = Blueprint("retail", __name__)
+
+GST_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$")
+
+
+def dec(value, field="value", default="0"):
+    if value in (None, ""):
+        return Decimal(str(default))
+    try:
+        out = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError(f"Invalid {field}")
+    if not out.is_finite():
+        raise ValueError(f"Invalid {field}")
+    return out
+
+
+def money(value):
+    return Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def current_user():
+    if "user_pk" not in session:
+        return None
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id, user_id, full_name, role, company_id FROM users WHERE id=%s",
+                (session["user_pk"],))
+    row = cur.fetchone()
+    cur.close(); conn.close()
+    if not row:
+        return None
+    return {"id": row[0], "user_id": row[1], "full_name": row[2],
+            "role": row[3], "company_id": row[4]}
+
+
+def user_perms(user_pk):
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("SELECT permission FROM user_permissions WHERE user_id=%s", (user_pk,))
+    perms = [r[0] for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return perms
+
+
+def require(roles=("admin", "store"), perm=None):
+    user = current_user()
+    if not user:
+        return None
+    if user["role"] in roles:
+        return user
+    if perm and perm in user_perms(user["id"]):
+        return user
+    return None
+
+
+def audit(cur, user, action, entity, entity_id=None, details=""):
+    cur.execute("""INSERT INTO audit_log (company_id,user_id,action,entity,entity_id,details)
+                   VALUES (%s,%s,%s,%s,%s,%s)""",
+                (user["company_id"], user["id"], action, entity, entity_id, details[:500]))
+
+
+def track_recent(label, url):
+    recent = session.get("recent_menus", [])
+    recent = [r for r in recent if r.get("url") != url]
+    recent.insert(0, {"label": label, "url": url})
+    session["recent_menus"] = recent[:8]
+
+
+def move_stock(cur, user, item_id, qty_change, ref_type, ref_id, remarks):
+    """Apply a stock movement + ledger entry. Returns (new_balance, warning)."""
+    cur.execute("""INSERT INTO stock (company_id,item_id,qty) VALUES (%s,%s,0)
+                   ON CONFLICT (company_id,item_id) DO NOTHING""",
+                (user["company_id"], item_id))
+    cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s FOR UPDATE",
+                (user["company_id"], item_id))
+    current = Decimal(str(cur.fetchone()[0] or 0))
+    new_qty = current + qty_change
+    warning = None
+    if new_qty < 0:
+        warning = f"Negative stock warning: item #{item_id} balance {new_qty}"
+    cur.execute("UPDATE stock SET qty=%s, updated_at=NOW() WHERE company_id=%s AND item_id=%s",
+                (new_qty, user["company_id"], item_id))
+    cur.execute("""INSERT INTO stock_ledger
+                   (company_id,item_id,ref_type,ref_id,qty_change,balance_after,remarks,created_by)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (user["company_id"], item_id, ref_type, ref_id, qty_change,
+                 new_qty, remarks, user["id"]))
+    return new_qty, warning
+
+
+def calculate_bill_totals(items):
+    """Pure billing maths: qty/rate/discount%/GST% per line, round-off to rupee."""
+    normalized, gross_total, discount_total, gst_total = [], Decimal("0"), Decimal("0"), Decimal("0")
+    for item in items:
+        qty = dec(item.get("qty"), "quantity")
+        rate = dec(item.get("rate"), "rate")
+        disc_pct = dec(item.get("discount_percent"), "discount")
+        tax_pct = dec(item.get("tax_percent"), "GST")
+        if qty <= 0 or rate < 0:
+            raise ValueError("Quantity must be positive; rate cannot be negative")
+        if not (0 <= disc_pct <= 100 and 0 <= tax_pct <= 100):
+            raise ValueError("Discount and GST must be between 0 and 100%")
+        gross = money(qty * rate)
+        discount = money(gross * disc_pct / Decimal("100"))
+        taxable = gross - discount
+        tax = money(taxable * tax_pct / Decimal("100"))
+        line_total = taxable + tax
+        gross_total += gross; discount_total += discount; gst_total += tax
+        normalized.append({**item, "qty": qty, "rate": rate,
+                           "discount_percent": disc_pct, "tax_percent": tax_pct,
+                           "gross": gross, "discount_amount": discount,
+                           "tax_amount": tax, "line_total": line_total})
+    subtotal = gross_total - discount_total + gst_total
+    rounded = subtotal.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return {"items": normalized, "gross_amount": money(gross_total),
+            "discount_amount": money(discount_total), "gst_amount": money(gst_total),
+            "round_off": money(rounded - subtotal), "total_amount": money(rounded)}
+
+
+def landed_cost(rate, qty, free_qty, freight_share=0):
+    qty, free_qty, rate = dec(qty, "qty"), dec(free_qty, "free qty"), dec(rate, "rate")
+    total_qty = qty + free_qty
+    if total_qty <= 0:
+        return Decimal("0")
+    return money((qty * rate + dec(freight_share, "freight")) / total_qty)
+
+
+def margin_percent(selling, cost):
+    selling, cost = dec(selling, "selling"), dec(cost, "cost")
+    if selling <= 0:
+        return Decimal("0")
+    return money((selling - cost) / selling * Decimal("100"))
+
+
+def parse_lines(form):
+    ids = form.getlist("item_id"); qtys = form.getlist("qty")
+    rates = form.getlist("rate"); discs = form.getlist("discount_percent")
+    taxes = form.getlist("tax_percent")
+    lines = []
+    for i, item_id in enumerate(ids):
+        if not str(item_id).strip():
+            continue
+        lines.append({"item_id": int(item_id),
+                      "qty": qtys[i] if i < len(qtys) else "0",
+                      "rate": rates[i] if i < len(rates) else "0",
+                      "discount_percent": discs[i] if i < len(discs) else "0",
+                      "tax_percent": taxes[i] if i < len(taxes) else "0"})
+    return lines
+
+
+def store_items(cur, company_id):
+    cur.execute("""SELECT i.id,i.name,i.unit,i.category,COALESCE(i.selling_price,0),
+                          COALESCE(i.purchase_price,0),COALESCE(i.gst_percent,0),
+                          COALESCE(s.qty,0),COALESCE(i.reorder_min,0),i.barcode
+                   FROM items i LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=%s
+                   WHERE i.company_id=%s AND i.is_active=TRUE ORDER BY i.category NULLS LAST,i.name""",
+                (company_id, company_id))
+    return [{"id": r[0], "name": r[1], "unit": r[2], "category": r[3] or "Other",
+             "selling_price": float(r[4]), "purchase_price": float(r[5]),
+             "gst_percent": float(r[6]), "stock": float(r[7]),
+             "reorder_min": float(r[8]), "barcode": r[9]} for r in cur.fetchall()]
+
+
+# ---------------- Masters (generic CRUD) ----------------
+MASTERS = {
+    "categories": ("item_categories", "Category Master",
+                   [("name", "Name", "text", True)]),
+    "gst": ("gst_masters", "GST / HSN Master",
+            [("hsn_code", "HSN Code", "text", True),
+             ("description", "Description", "text", False),
+             ("gst_percent", "GST %", "number", False)]),
+    "manufacturers": ("manufacturers", "Manufacturer Master",
+                      [("name", "Name", "text", True), ("phone", "Phone", "text", False)]),
+    "areas": ("areas", "Area Master",
+              [("name", "Area", "text", True), ("city", "City", "text", False)]),
+    "tenders": ("tender_modes", "Tender / Payment Modes",
+                [("name", "Mode", "text", True)]),
+    "customers": ("customers", "Customer Master",
+                  [("code", "Code", "text", False), ("name", "Name", "text", True),
+                   ("phone", "Phone", "text", False), ("email", "Email", "text", False),
+                   ("address", "Address", "text", False), ("city", "City", "text", False),
+                   ("gst_no", "GST No", "text", False),
+                   ("credit_limit", "Credit Limit", "number", False)]),
+}
+
+
+@bp.route("/masters")
+def masters_home():
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Masters", "/masters")
+    return render_template("retail_masters.html",
+                           masters=[(k, v[1]) for k, v in MASTERS.items()])
+
+
+@bp.route("/masters/<kind>", methods=["GET", "POST"])
+def master_list(kind):
+    if kind not in MASTERS:
+        return "Unknown master", 404
+    user = require(perm="master_manage")
+    if not user:
+        return redirect(url_for("home"))
+    table, title, fields = MASTERS[kind]
+    track_recent(title, f"/masters/{kind}")
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        values, cols = [], []
+        try:
+            for name, label, ftype, required in fields:
+                raw = request.form.get(name, "").strip()
+                if required and not raw:
+                    raise ValueError(f"{label} is required")
+                if name == "gst_no" and raw and not GST_RE.match(raw.upper()):
+                    raise ValueError("GST number format galat hai (15 character)")
+                if name == "phone" and raw and not re.fullmatch(r"[0-9+\- ]{10,15}", raw):
+                    raise ValueError("Phone number sahi daalo")
+                cols.append(name)
+                values.append(dec(raw, label) if ftype == "number" and raw else (raw or None))
+            cur.execute(f"""INSERT INTO {table} (company_id,{','.join(cols)})
+                            VALUES (%s,{','.join(['%s'] * len(cols))}) RETURNING id""",
+                        [user["company_id"]] + values)
+            new_id = cur.fetchone()[0]
+            audit(cur, user, "CREATE", table, new_id, title)
+            conn.commit(); flash(f"{title}: record added")
+        except Exception as exc:
+            conn.rollback(); flash(f"Error: {exc}")
+        cur.close(); conn.close()
+        return redirect(url_for("retail.master_list", kind=kind))
+    cols = ["id"] + [f[0] for f in fields]
+    cur.execute(f"SELECT {','.join(cols)} FROM {table} WHERE company_id=%s AND is_active=TRUE ORDER BY id DESC",
+                (user["company_id"],))
+    rows = [dict(zip(cols, [str(v) if v is not None else "" for v in r])) for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("retail_master_list.html", title=title, kind=kind,
+                           fields=fields, rows=rows)
+
+
+@bp.route("/masters/<kind>/<int:rid>/delete", methods=["POST"])
+def master_delete(kind, rid):
+    if kind not in MASTERS:
+        return "Unknown master", 404
+    user = require(perm="master_manage")
+    if not user:
+        return redirect(url_for("home"))
+    table = MASTERS[kind][0]
+    conn = get_db(); cur = conn.cursor()
+    cur.execute(f"UPDATE {table} SET is_active=FALSE WHERE id=%s AND company_id=%s",
+                (rid, user["company_id"]))
+    audit(cur, user, "DELETE", table, rid)
+    conn.commit(); cur.close(); conn.close()
+    flash("Record removed")
+    return redirect(url_for("retail.master_list", kind=kind))
+
+
+# ---------------- Item / supplier extra fields ----------------
+@bp.route("/masters/items")
+def item_master_extra():
+    user = require(perm="item_manage")
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Item Master (Price/GST)", "/masters/items")
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT id,name,unit,category,hsn_code,gst_percent,mrp,selling_price,
+                          purchase_price,reorder_min,reorder_max,barcode,batch_required,expiry_required
+                   FROM items WHERE company_id=%s AND is_active=TRUE ORDER BY name""",
+                (user["company_id"],))
+    keys = ["id", "name", "unit", "category", "hsn_code", "gst_percent", "mrp",
+            "selling_price", "purchase_price", "reorder_min", "reorder_max",
+            "barcode", "batch_required", "expiry_required"]
+    items = [dict(zip(keys, r)) for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("retail_items.html", items=items)
+
+
+@bp.route("/masters/items/<int:iid>", methods=["POST"])
+def item_master_save(iid):
+    user = require(perm="item_manage")
+    if not user:
+        return redirect(url_for("home"))
+    try:
+        vals = {k: dec(request.form.get(k), k) for k in
+                ("gst_percent", "mrp", "selling_price", "purchase_price",
+                 "reorder_min", "reorder_max")}
+        if any(v < 0 for v in vals.values()):
+            raise ValueError("Price/qty negative nahi ho sakta")
+        if vals["gst_percent"] > 100:
+            raise ValueError("GST % 0-100 ke beech rakho")
+    except ValueError as exc:
+        flash(str(exc)); return redirect(url_for("retail.item_master_extra"))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("SELECT selling_price FROM items WHERE id=%s AND company_id=%s",
+                (iid, user["company_id"]))
+    row = cur.fetchone()
+    if not row:
+        cur.close(); conn.close(); flash("Item not found")
+        return redirect(url_for("retail.item_master_extra"))
+    old_price = row[0]
+    cur.execute("""UPDATE items SET hsn_code=%s,gst_percent=%s,mrp=%s,selling_price=%s,
+                   purchase_price=%s,reorder_min=%s,reorder_max=%s,barcode=%s,
+                   batch_required=%s,expiry_required=%s WHERE id=%s AND company_id=%s""",
+                (request.form.get("hsn_code", "").strip() or None, vals["gst_percent"],
+                 vals["mrp"], vals["selling_price"], vals["purchase_price"],
+                 vals["reorder_min"], vals["reorder_max"],
+                 request.form.get("barcode", "").strip() or None,
+                 bool(request.form.get("batch_required")),
+                 bool(request.form.get("expiry_required")), iid, user["company_id"]))
+    if old_price is not None and Decimal(str(old_price)) != vals["selling_price"]:
+        cur.execute("""INSERT INTO price_history (company_id,item_id,old_price,new_price,changed_by)
+                       VALUES (%s,%s,%s,%s,%s)""",
+                    (user["company_id"], iid, old_price, vals["selling_price"], user["id"]))
+    audit(cur, user, "UPDATE", "items", iid, "price/gst/barcode fields")
+    conn.commit(); cur.close(); conn.close()
+    flash("Item updated")
+    return redirect(url_for("retail.item_master_extra"))
+
+
+@bp.route("/masters/suppliers/<int:sid>", methods=["GET", "POST"])
+def supplier_extra(sid):
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        try:
+            credit_days = int(request.form.get("credit_days") or 0)
+            if credit_days < 0:
+                raise ValueError("Credit days negative nahi")
+        except ValueError as exc:
+            flash(str(exc)); cur.close(); conn.close()
+            return redirect(url_for("retail.supplier_extra", sid=sid))
+        cur.execute("""UPDATE suppliers SET pan_no=%s,credit_days=%s,city=%s,pincode=%s
+                       WHERE id=%s AND company_id=%s""",
+                    (request.form.get("pan_no", "").strip().upper() or None, credit_days,
+                     request.form.get("city", "").strip() or None,
+                     request.form.get("pincode", "").strip() or None, sid, user["company_id"]))
+        audit(cur, user, "UPDATE", "suppliers", sid, "pan/credit/city")
+        conn.commit(); flash("Supplier updated")
+        cur.close(); conn.close()
+        return redirect(url_for("store_suppliers"))
+    cur.execute("""SELECT id,name,pan_no,credit_days,city,pincode FROM suppliers
+                   WHERE id=%s AND company_id=%s""", (sid, user["company_id"]))
+    row = cur.fetchone(); cur.close(); conn.close()
+    if not row:
+        return "Supplier not found", 404
+    return render_template("retail_supplier_extra.html",
+                           supplier=dict(zip(["id", "name", "pan_no", "credit_days", "city", "pincode"], row)))
+
+
+# ---------------- Purchase / expiry returns + price history ----------------
+@bp.route("/store/purchase-return", methods=["GET", "POST"])
+def purchase_return():
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Purchase / Expiry Return", "/store/purchase-return")
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        try:
+            lines = parse_lines(request.form)
+            if not lines:
+                raise ValueError("Kam se kam ek item daalo")
+            totals = calculate_bill_totals(lines)
+            return_type = request.form.get("return_type", "PURCHASE").upper()
+            if return_type not in ("PURCHASE", "EXPIRY"):
+                raise ValueError("Invalid return type")
+            supplier_id = request.form.get("supplier_id") or None
+            cur.execute("""INSERT INTO purchase_returns
+                           (company_id,return_type,supplier_id,reason,total_amount,gst_amount,created_by)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        (user["company_id"], return_type, supplier_id,
+                         request.form.get("reason", "").strip() or None,
+                         totals["total_amount"], totals["gst_amount"], user["id"]))
+            rid = cur.fetchone()[0]
+            warnings = []
+            for line in totals["items"]:
+                cur.execute("""INSERT INTO purchase_return_items
+                               (return_id,item_id,qty,rate,tax_percent,line_total,batch_no,expiry_date)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+                            (rid, line["item_id"], line["qty"], line["rate"],
+                             line["tax_percent"], line["line_total"],
+                             request.form.get("batch_no", "").strip() or None,
+                             request.form.get("expiry_date") or None))
+                _, warn = move_stock(cur, user, line["item_id"], -line["qty"],
+                                     "PUR_RETURN" if return_type == "PURCHASE" else "EXPIRY_RETURN",
+                                     rid, f"{return_type} return #{rid}")
+                if warn:
+                    warnings.append(warn)
+            audit(cur, user, "CREATE", "purchase_returns", rid, return_type)
+            conn.commit()
+            flash(f"Return #{rid} saved. " + (" ".join(warnings)))
+        except (ValueError, TypeError) as exc:
+            conn.rollback(); flash(f"Error: {exc}")
+        cur.close(); conn.close()
+        return redirect(url_for("retail.purchase_return"))
+    items = store_items(cur, user["company_id"])
+    cur.execute("SELECT id,name FROM suppliers WHERE company_id=%s AND is_active=TRUE ORDER BY name",
+                (user["company_id"],))
+    suppliers = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
+    cur.execute("""SELECT pr.id,pr.return_date,pr.return_type,COALESCE(s.name,'-'),pr.total_amount
+                   FROM purchase_returns pr LEFT JOIN suppliers s ON s.id=pr.supplier_id
+                   WHERE pr.company_id=%s ORDER BY pr.id DESC LIMIT 30""", (user["company_id"],))
+    returns = [{"id": r[0], "date": str(r[1]), "type": r[2], "supplier": r[3],
+                "amount": float(r[4] or 0)} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("retail_purchase_return.html", items=items,
+                           suppliers=suppliers, returns=returns)
+
+
+@bp.route("/store/price-history")
+def price_history():
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Price History", "/store/price-history")
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT i.name, COALESCE(s.name,g.supplier_name,'-'), g.grn_date, gi.rate,
+                          gi.free_qty, gi.qty, COALESCE(i.selling_price,0)
+                   FROM grn_items gi JOIN grn g ON g.id=gi.grn_id JOIN items i ON i.id=gi.item_id
+                   LEFT JOIN suppliers s ON s.id=g.supplier_id
+                   WHERE g.company_id=%s ORDER BY g.grn_date DESC, g.id DESC LIMIT 200""",
+                (user["company_id"],))
+    rows = []
+    for r in cur.fetchall():
+        cost = landed_cost(r[3] or 0, r[5], r[4] or 0)
+        rows.append({"item": r[0], "supplier": r[1], "date": str(r[2]),
+                     "rate": float(r[3] or 0), "landed": float(cost),
+                     "selling": float(r[6]), "margin": float(margin_percent(r[6], cost))})
+    cur.close(); conn.close()
+    return render_template("retail_price_history.html", rows=rows)
+
+
+# ---------------- Inventory tools ----------------
+ADJ_TYPES = {"ADJUSTMENT": "Stock Adjustment", "WASTAGE": "Wastage Entry",
+             "OPENING": "Opening Stock"}
+
+
+@bp.route("/store/stock-adjustment", methods=["GET", "POST"])
+def stock_adjustment():
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Stock Adjustment / Wastage", "/store/stock-adjustment")
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        try:
+            adj_type = request.form.get("adj_type", "ADJUSTMENT").upper()
+            if adj_type not in ADJ_TYPES:
+                raise ValueError("Invalid type")
+            item_id = int(request.form["item_id"])
+            qty = dec(request.form.get("qty"), "qty")
+            if qty == 0:
+                raise ValueError("Qty zero nahi ho sakti")
+            if adj_type == "WASTAGE":
+                qty = -abs(qty)
+            if adj_type == "OPENING":
+                qty = abs(qty)
+            cur.execute("""INSERT INTO stock_adjustments (company_id,adj_type,reason,created_by)
+                           VALUES (%s,%s,%s,%s) RETURNING id""",
+                        (user["company_id"], adj_type,
+                         request.form.get("reason", "").strip() or None, user["id"]))
+            aid = cur.fetchone()[0]
+            cur.execute("""INSERT INTO stock_adjustment_items
+                           (adjustment_id,item_id,qty_change,rate,batch_no,expiry_date)
+                           VALUES (%s,%s,%s,%s,%s,%s)""",
+                        (aid, item_id, qty, dec(request.form.get("rate"), "rate"),
+                         request.form.get("batch_no", "").strip() or None,
+                         request.form.get("expiry_date") or None))
+            if request.form.get("expiry_date") or request.form.get("batch_no"):
+                cur.execute("""INSERT INTO stock_batches
+                               (company_id,item_id,batch_no,expiry_date,qty,rate)
+                               VALUES (%s,%s,%s,%s,%s,%s)""",
+                            (user["company_id"], item_id,
+                             request.form.get("batch_no", "").strip() or None,
+                             request.form.get("expiry_date") or None, qty,
+                             dec(request.form.get("rate"), "rate")))
+            _, warn = move_stock(cur, user, item_id, qty, adj_type, aid,
+                                 f"{ADJ_TYPES[adj_type]} #{aid}")
+            audit(cur, user, "CREATE", "stock_adjustments", aid, adj_type)
+            conn.commit()
+            flash(f"{ADJ_TYPES[adj_type]} saved. " + (warn or ""))
+        except (ValueError, TypeError, KeyError) as exc:
+            conn.rollback(); flash(f"Error: {exc}")
+        cur.close(); conn.close()
+        return redirect(url_for("retail.stock_adjustment"))
+    items = store_items(cur, user["company_id"])
+    cur.execute("""SELECT sa.id,sa.adj_date,sa.adj_type,i.name,sai.qty_change,sa.reason
+                   FROM stock_adjustments sa JOIN stock_adjustment_items sai ON sai.adjustment_id=sa.id
+                   JOIN items i ON i.id=sai.item_id WHERE sa.company_id=%s
+                   ORDER BY sa.id DESC LIMIT 30""", (user["company_id"],))
+    rows = [{"id": r[0], "date": str(r[1]), "type": r[2], "item": r[3],
+             "qty": float(r[4]), "reason": r[5] or ""} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("retail_stock_adjustment.html", items=items, rows=rows,
+                           adj_types=ADJ_TYPES)
+
+
+@bp.route("/store/reorder")
+def reorder_list():
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Reorder List", "/store/reorder")
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT i.name,i.unit,COALESCE(s.qty,0),COALESCE(i.reorder_min,0),
+                          COALESCE(i.reorder_max,0),COALESCE(i.purchase_price,0)
+                   FROM items i LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=%s
+                   WHERE i.company_id=%s AND i.is_active=TRUE
+                     AND COALESCE(i.reorder_min,0)>0 AND COALESCE(s.qty,0)<=i.reorder_min
+                   ORDER BY i.name""", (user["company_id"], user["company_id"]))
+    rows = [{"item": r[0], "unit": r[1], "stock": float(r[2]), "min": float(r[3]),
+             "max": float(r[4]), "suggested": float(max(Decimal(str(r[4] or 0)) - Decimal(str(r[2] or 0)), 0)),
+             "rate": float(r[5])} for r in cur.fetchall()]
+    cur.execute("""SELECT i.name,COALESCE(s.qty,0) FROM items i
+                   JOIN stock s ON s.item_id=i.id AND s.company_id=%s
+                   WHERE i.company_id=%s AND s.qty<0 ORDER BY s.qty""",
+                (user["company_id"], user["company_id"]))
+    negative = [{"item": r[0], "stock": float(r[1])} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("retail_reorder.html", rows=rows, negative=negative)
+
+
+@bp.route("/store/barcode")
+def barcode_labels():
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Barcode Labels", "/store/barcode")
+    conn = get_db(); cur = conn.cursor()
+    items = store_items(cur, user["company_id"])
+    cur.close(); conn.close()
+    for it in items:
+        it["code"] = it["barcode"] or f"ITEM{it['id']:06d}"
+        it["bars"] = [(ord(ch) % 3) + 1 for ch in it["code"]]
+    return render_template("retail_barcode.html", items=items)
+
+
+# ---------------- Billing / POS ----------------
+@bp.route("/billing")
+def billing_home():
+    user = require(perm="billing")
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Billing / POS", "/billing")
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT id,bill_no,bill_type,bill_date,COALESCE(customer_name,'Walk-in'),
+                          status,total_amount,tender_mode FROM sales_bills
+                   WHERE company_id=%s ORDER BY id DESC LIMIT 50""", (user["company_id"],))
+    bills = [{"id": r[0], "no": r[1] or f"#{r[0]}", "type": r[2], "date": str(r[3]),
+              "customer": r[4], "status": r[5], "total": float(r[6] or 0),
+              "tender": r[7]} for r in cur.fetchall()]
+    cur.execute("""SELECT COALESCE(SUM(total_amount),0),COUNT(*) FROM sales_bills
+                   WHERE company_id=%s AND bill_date=CURRENT_DATE AND status='FINAL'
+                     AND bill_type='SALE'""", (user["company_id"],))
+    today_total, today_count = cur.fetchone()
+    cur.close(); conn.close()
+    return render_template("retail_billing.html", bills=bills,
+                           today_total=float(today_total or 0), today_count=today_count)
+
+
+@bp.route("/billing/new", methods=["GET", "POST"])
+def billing_new():
+    user = require(perm="billing")
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("New Bill", "/billing/new")
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        try:
+            lines = parse_lines(request.form)
+            if not lines:
+                raise ValueError("Kam se kam ek item daalo")
+            totals = calculate_bill_totals(lines)
+            bill_type = request.form.get("bill_type", "SALE").upper()
+            if bill_type not in ("SALE", "QUOTATION", "RETURN"):
+                raise ValueError("Invalid bill type")
+            status = "HOLD" if request.form.get("action") == "hold" else "FINAL"
+            if bill_type == "QUOTATION":
+                status = "QUOTATION"
+            tender_mode = request.form.get("tender_mode", "CASH").upper()
+            tender_amount = dec(request.form.get("tender_amount"), "tender",
+                                str(totals["total_amount"]))
+            change = money(tender_amount - totals["total_amount"]) if status == "FINAL" else Decimal("0")
+            customer_id = request.form.get("customer_id") or None
+            cur.execute("""INSERT INTO sales_bills
+                           (company_id,bill_type,customer_id,customer_name,status,gross_amount,
+                            discount_amount,gst_amount,round_off,total_amount,tender_mode,
+                            tender_amount,change_amount,remarks,created_by)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        (user["company_id"], bill_type, customer_id,
+                         request.form.get("customer_name", "").strip() or None, status,
+                         totals["gross_amount"], totals["discount_amount"], totals["gst_amount"],
+                         totals["round_off"], totals["total_amount"], tender_mode,
+                         tender_amount, change,
+                         request.form.get("remarks", "").strip() or None, user["id"]))
+            bill_id = cur.fetchone()[0]
+            cur.execute("UPDATE sales_bills SET bill_no=%s WHERE id=%s",
+                        (f"{bill_type[:3]}-{bill_id:05d}", bill_id))
+            warnings = []
+            for line in totals["items"]:
+                cur.execute("""INSERT INTO sales_bill_items
+                               (bill_id,item_id,qty,rate,discount_percent,tax_percent,
+                                discount_amount,tax_amount,line_total)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                            (bill_id, line["item_id"], line["qty"], line["rate"],
+                             line["discount_percent"], line["tax_percent"],
+                             line["discount_amount"], line["tax_amount"], line["line_total"]))
+                if status == "FINAL" and bill_type in ("SALE", "RETURN"):
+                    change_qty = -line["qty"] if bill_type == "SALE" else line["qty"]
+                    _, warn = move_stock(cur, user, line["item_id"], change_qty,
+                                         "SALE" if bill_type == "SALE" else "SALE_RETURN",
+                                         bill_id, f"Bill #{bill_id}")
+                    if warn:
+                        warnings.append(warn)
+            if status == "FINAL" and bill_type == "SALE" and tender_mode == "CREDIT" and customer_id:
+                cur.execute("UPDATE customers SET outstanding=COALESCE(outstanding,0)+%s WHERE id=%s",
+                            (totals["total_amount"], customer_id))
+            audit(cur, user, "CREATE", "sales_bills", bill_id, f"{bill_type}/{status}")
+            conn.commit()
+            flash(f"Bill #{bill_id} {status.lower()} saved. " + " ".join(warnings))
+            cur.close(); conn.close()
+            return redirect(url_for("retail.billing_view", bill_id=bill_id))
+        except (ValueError, TypeError) as exc:
+            conn.rollback(); flash(f"Error: {exc}")
+            cur.close(); conn.close()
+            return redirect(url_for("retail.billing_new"))
+    items = store_items(cur, user["company_id"])
+    cur.execute("SELECT id,name,phone FROM customers WHERE company_id=%s AND is_active=TRUE ORDER BY name",
+                (user["company_id"],))
+    customers = [{"id": r[0], "name": r[1], "phone": r[2]} for r in cur.fetchall()]
+    cur.execute("SELECT name FROM tender_modes WHERE company_id=%s AND is_active=TRUE ORDER BY name",
+                (user["company_id"],))
+    tenders = [r[0] for r in cur.fetchall()] or ["CASH", "UPI", "CARD", "CREDIT"]
+    cur.close(); conn.close()
+    return render_template("retail_bill_new.html", items=items, customers=customers,
+                           tenders=tenders, today=date.today().isoformat())
+
+
+@bp.route("/billing/<int:bill_id>")
+def billing_view(bill_id):
+    user = require(perm="billing")
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT id,bill_no,bill_type,bill_date,COALESCE(customer_name,'Walk-in'),status,
+                          gross_amount,discount_amount,gst_amount,round_off,total_amount,
+                          tender_mode,tender_amount,change_amount
+                   FROM sales_bills WHERE id=%s AND company_id=%s""",
+                (bill_id, user["company_id"]))
+    row = cur.fetchone()
+    if not row:
+        cur.close(); conn.close(); return "Bill not found", 404
+    keys = ["id", "no", "type", "date", "customer", "status", "gross", "discount",
+            "gst", "round_off", "total", "tender", "tender_amount", "change"]
+    bill = dict(zip(keys, row)); bill["date"] = str(bill["date"])
+    cur.execute("""SELECT i.name,sbi.qty,sbi.rate,sbi.discount_percent,sbi.tax_percent,sbi.line_total
+                   FROM sales_bill_items sbi JOIN items i ON i.id=sbi.item_id
+                   WHERE sbi.bill_id=%s ORDER BY sbi.id""", (bill_id,))
+    lines = [{"item": r[0], "qty": float(r[1]), "rate": float(r[2]),
+              "disc": float(r[3]), "tax": float(r[4]), "total": float(r[5])}
+             for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("retail_bill_view.html", bill=bill, lines=lines)
+
+
+@bp.route("/billing/<int:bill_id>/finalize", methods=["POST"])
+def billing_finalize(bill_id):
+    """Recall a held bill and finalise it (stock deducts now)."""
+    user = require(perm="billing")
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT status,bill_type FROM sales_bills WHERE id=%s AND company_id=%s FOR UPDATE""",
+                (bill_id, user["company_id"]))
+    row = cur.fetchone()
+    if not row or row[0] != "HOLD":
+        cur.close(); conn.close(); flash("Sirf HOLD bill finalize hota hai")
+        return redirect(url_for("retail.billing_home"))
+    cur.execute("SELECT item_id,qty FROM sales_bill_items WHERE bill_id=%s", (bill_id,))
+    warnings = []
+    for item_id, qty in cur.fetchall():
+        change = -Decimal(str(qty)) if row[1] == "SALE" else Decimal(str(qty))
+        _, warn = move_stock(cur, user, item_id, change, "SALE", bill_id, f"Bill #{bill_id} recalled")
+        if warn:
+            warnings.append(warn)
+    cur.execute("UPDATE sales_bills SET status='FINAL' WHERE id=%s", (bill_id,))
+    audit(cur, user, "FINALIZE", "sales_bills", bill_id)
+    conn.commit(); cur.close(); conn.close()
+    flash("Bill final ho gaya. " + " ".join(warnings))
+    return redirect(url_for("retail.billing_view", bill_id=bill_id))
+
+
+@bp.route("/billing/cash-handover", methods=["GET", "POST"])
+def cash_handover():
+    user = require(perm="billing")
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Cash Hand Over", "/billing/cash-handover")
+    conn = get_db(); cur = conn.cursor()
+    if request.method == "POST":
+        try:
+            amount = dec(request.form.get("amount"), "amount")
+            if amount < 0:
+                raise ValueError("Amount negative nahi")
+            cur.execute("""INSERT INTO cash_handovers
+                           (company_id,amount,handed_by,received_by,remarks)
+                           VALUES (%s,%s,%s,%s,%s) RETURNING id""",
+                        (user["company_id"], amount, user["id"],
+                         request.form.get("received_by", "").strip() or None,
+                         request.form.get("remarks", "").strip() or None))
+            audit(cur, user, "CREATE", "cash_handovers", cur.fetchone()[0])
+            conn.commit(); flash("Cash hand over saved")
+        except ValueError as exc:
+            conn.rollback(); flash(str(exc))
+        cur.close(); conn.close()
+        return redirect(url_for("retail.cash_handover"))
+    cur.execute("""SELECT ch.id,ch.handover_date,ch.amount,COALESCE(u.full_name,u.user_id),
+                          ch.received_by,ch.remarks FROM cash_handovers ch
+                   LEFT JOIN users u ON u.id=ch.handed_by WHERE ch.company_id=%s
+                   ORDER BY ch.id DESC LIMIT 30""", (user["company_id"],))
+    rows = [{"id": r[0], "date": str(r[1]), "amount": float(r[2]), "by": r[3],
+             "to": r[4] or "", "remarks": r[5] or ""} for r in cur.fetchall()]
+    cur.execute("""SELECT tender_mode,COUNT(*),COALESCE(SUM(total_amount),0) FROM sales_bills
+                   WHERE company_id=%s AND bill_date=CURRENT_DATE AND status='FINAL'
+                     AND bill_type='SALE' GROUP BY tender_mode ORDER BY tender_mode""",
+                (user["company_id"],))
+    day_end = [{"tender": r[0], "count": r[1], "total": float(r[2])} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return render_template("retail_cash_handover.html", rows=rows, day_end=day_end)
+
+
+# ---------------- Reports (date filter + CSV) ----------------
+REPORTS = {
+    "purchase-register": ("Purchase Register",
+        """SELECT g.grn_date,COALESCE(s.name,g.supplier_name),g.invoice_no,g.gross_amount,
+                  g.discount_amount,g.gst_amount,g.freight,g.invoice_amount
+           FROM grn g LEFT JOIN suppliers s ON s.id=g.supplier_id
+           WHERE g.company_id=%s AND g.grn_date BETWEEN %s AND %s ORDER BY g.grn_date,g.id""",
+        ["Date", "Supplier", "Invoice", "Gross", "Discount", "GST", "Freight", "Amount"]),
+    "purchase-detail": ("Purchase Detail - Itemwise",
+        """SELECT g.grn_date,i.name,gi.qty,gi.free_qty,gi.rate,gi.tax_percent,gi.line_total
+           FROM grn_items gi JOIN grn g ON g.id=gi.grn_id JOIN items i ON i.id=gi.item_id
+           WHERE g.company_id=%s AND g.grn_date BETWEEN %s AND %s ORDER BY g.grn_date,i.name""",
+        ["Date", "Item", "Qty", "Free", "Rate", "GST%", "Total"]),
+    "purchase-returns": ("Purchase / Expiry Returns",
+        """SELECT pr.return_date,pr.return_type,COALESCE(s.name,'-'),i.name,pri.qty,pri.rate,pri.line_total
+           FROM purchase_returns pr JOIN purchase_return_items pri ON pri.return_id=pr.id
+           JOIN items i ON i.id=pri.item_id LEFT JOIN suppliers s ON s.id=pr.supplier_id
+           WHERE pr.company_id=%s AND pr.return_date BETWEEN %s AND %s ORDER BY pr.return_date""",
+        ["Date", "Type", "Supplier", "Item", "Qty", "Rate", "Total"]),
+    "sales-register": ("Sales Register",
+        """SELECT bill_date,bill_no,bill_type,COALESCE(customer_name,'Walk-in'),status,
+                  gross_amount,discount_amount,gst_amount,total_amount,tender_mode
+           FROM sales_bills WHERE company_id=%s AND bill_date BETWEEN %s AND %s
+           ORDER BY bill_date,id""",
+        ["Date", "Bill", "Type", "Customer", "Status", "Gross", "Discount", "GST", "Total", "Tender"]),
+    "sales-detail": ("Sales Detail - Itemwise",
+        """SELECT b.bill_date,b.bill_no,i.name,sbi.qty,sbi.rate,sbi.discount_percent,
+                  sbi.tax_percent,sbi.line_total
+           FROM sales_bill_items sbi JOIN sales_bills b ON b.id=sbi.bill_id
+           JOIN items i ON i.id=sbi.item_id
+           WHERE b.company_id=%s AND b.bill_date BETWEEN %s AND %s ORDER BY b.bill_date,i.name""",
+        ["Date", "Bill", "Item", "Qty", "Rate", "Disc%", "GST%", "Total"]),
+    "current-stock": ("Current Stock Detail",
+        """SELECT i.name,i.category,i.unit,COALESCE(s.qty,0),COALESCE(i.purchase_price,0),
+                  COALESCE(s.qty,0)*COALESCE(i.purchase_price,0),COALESCE(i.reorder_min,0)
+           FROM items i LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=%s
+           WHERE i.company_id=%s AND i.is_active=TRUE ORDER BY i.category NULLS LAST,i.name""",
+        ["Item", "Category", "Unit", "Stock", "Purchase Rate", "Stock Value", "Reorder Min"]),
+    "stock-ledger": ("Stock Ledger",
+        """SELECT sl.created_at::date,i.name,sl.ref_type,sl.qty_change,sl.balance_after,sl.remarks
+           FROM stock_ledger sl JOIN items i ON i.id=sl.item_id
+           WHERE sl.company_id=%s AND sl.created_at::date BETWEEN %s AND %s
+           ORDER BY sl.id DESC LIMIT 1000""",
+        ["Date", "Item", "Ref", "Qty Change", "Balance", "Remarks"]),
+    "expiry-stock": ("Expiry Stock - Datewise",
+        """SELECT i.name,sb.batch_no,sb.expiry_date,sb.qty,sb.rate
+           FROM stock_batches sb JOIN items i ON i.id=sb.item_id
+           WHERE sb.company_id=%s AND sb.expiry_date IS NOT NULL
+             AND sb.expiry_date BETWEEN %s AND %s ORDER BY sb.expiry_date""",
+        ["Item", "Batch", "Expiry", "Qty", "Rate"]),
+    "non-moving": ("Non Moving Items",
+        """SELECT i.name,i.category,COALESCE(s.qty,0),MAX(sl.created_at)::date
+           FROM items i LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=%s
+           LEFT JOIN stock_ledger sl ON sl.item_id=i.id AND sl.company_id=%s
+           WHERE i.company_id=%s AND i.is_active=TRUE
+           GROUP BY i.id,i.name,i.category,s.qty
+           HAVING MAX(sl.created_at) IS NULL OR MAX(sl.created_at)::date < %s
+           ORDER BY i.name""",
+        ["Item", "Category", "Stock", "Last Movement"]),
+    "margin": ("Item Margin Report",
+        """SELECT i.name,COALESCE(i.purchase_price,0),COALESCE(i.selling_price,0),
+                  CASE WHEN COALESCE(i.selling_price,0)>0
+                       THEN ROUND((i.selling_price-COALESCE(i.purchase_price,0))/i.selling_price*100,2)
+                       ELSE 0 END
+           FROM items i WHERE i.company_id=%s AND i.is_active=TRUE ORDER BY i.name""",
+        ["Item", "Purchase", "Selling", "Margin %"]),
+    "gst-summary": ("GST Summary (Purchase + Sales)",
+        """SELECT 'Purchase' AS side,COALESCE(SUM(gst_amount),0),COALESCE(SUM(invoice_amount),0)
+           FROM grn WHERE company_id=%s AND grn_date BETWEEN %s AND %s
+           UNION ALL
+           SELECT 'Sales',COALESCE(SUM(gst_amount),0),COALESCE(SUM(total_amount),0)
+           FROM sales_bills WHERE company_id=%s AND bill_date BETWEEN %s AND %s
+             AND status='FINAL' AND bill_type='SALE'""",
+        ["Side", "GST Amount", "Total Amount"]),
+    "item-list": ("Item List",
+        """SELECT name,category,unit,hsn_code,gst_percent,mrp,selling_price,purchase_price,barcode
+           FROM items WHERE company_id=%s AND is_active=TRUE ORDER BY name""",
+        ["Item", "Category", "Unit", "HSN", "GST%", "MRP", "Selling", "Purchase", "Barcode"]),
+    "customer-list": ("Customer List",
+        """SELECT code,name,phone,city,gst_no,credit_limit,outstanding
+           FROM customers WHERE company_id=%s AND is_active=TRUE ORDER BY name""",
+        ["Code", "Name", "Phone", "City", "GST", "Credit Limit", "Outstanding"]),
+    "supplier-list": ("Supplier / Distributor List",
+        """SELECT code,name,phone,gst_no,state,discount_percent,credit_days
+           FROM suppliers WHERE company_id=%s AND is_active=TRUE ORDER BY name""",
+        ["Code", "Name", "Phone", "GST", "State", "Discount%", "Credit Days"]),
+    "wastage": ("Wastage Report",
+        """SELECT sa.adj_date,i.name,ABS(sai.qty_change),sai.rate,sa.reason
+           FROM stock_adjustments sa JOIN stock_adjustment_items sai ON sai.adjustment_id=sa.id
+           JOIN items i ON i.id=sai.item_id
+           WHERE sa.company_id=%s AND sa.adj_type='WASTAGE'
+             AND sa.adj_date BETWEEN %s AND %s ORDER BY sa.adj_date""",
+        ["Date", "Item", "Qty", "Rate", "Reason"]),
+    "audit": ("Audit Log",
+        """SELECT al.created_at::date,COALESCE(u.full_name,u.user_id),al.action,al.entity,al.entity_id,al.details
+           FROM audit_log al LEFT JOIN users u ON u.id=al.user_id
+           WHERE al.company_id=%s AND al.created_at::date BETWEEN %s AND %s
+           ORDER BY al.id DESC LIMIT 1000""",
+        ["Date", "User", "Action", "Entity", "ID", "Details"]),
+}
+
+# Reports from the retail prompt that do not apply to this restaurant store
+# system (kept documented instead of faked): salesman commission, quotation
+# category analysis beyond bill_type filter, multi-currency register,
+# wallet/card bill-wise split beyond tender_mode, matrix/IMEI/serial stock,
+# COFO margin variants, shift-wise sales (no shift master yet).
+
+
+def _report_params(key, company_id, date_from, date_to):
+    if key in ("current-stock",):
+        return (company_id, company_id)
+    if key in ("item-list", "customer-list", "supplier-list", "margin"):
+        return (company_id,)
+    if key == "non-moving":
+        return (company_id, company_id, company_id, date_from)
+    if key == "gst-summary":
+        return (company_id, date_from, date_to, company_id, date_from, date_to)
+    return (company_id, date_from, date_to)
+
+
+@bp.route("/reports")
+def reports_home():
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    track_recent("Reports (New)", "/reports")
+    return render_template("retail_reports.html",
+                           reports=[(k, v[0]) for k, v in REPORTS.items()])
+
+
+@bp.route("/reports/<key>")
+def report_view(key):
+    if key not in REPORTS:
+        return "Unknown report", 404
+    user = require()
+    if not user:
+        return redirect(url_for("home"))
+    title, sql, headers = REPORTS[key]
+    track_recent(title, f"/reports/{key}")
+    date_from = request.args.get("from") or date.today().replace(day=1).isoformat()
+    date_to = request.args.get("to") or date.today().isoformat()
+    conn = get_db(); cur = conn.cursor()
+    cur.execute(sql, _report_params(key, user["company_id"], date_from, date_to))
+    rows = [[("" if v is None else str(v)) for v in r] for r in cur.fetchall()]
+    cur.close(); conn.close()
+    if request.args.get("format") == "csv":
+        buf = io.StringIO(); writer = csv.writer(buf)
+        writer.writerow(headers); writer.writerows(rows)
+        return Response(buf.getvalue(), mimetype="text/csv", headers={
+            "Content-Disposition": f"attachment; filename={key}-{date_from}-to-{date_to}.csv"})
+    return render_template("retail_report_view.html", title=title, key=key,
+                           headers=headers, rows=rows,
+                           date_from=date_from, date_to=date_to)
+
+
+# ---------------- Favourites / recent / search ----------------
+@bp.route("/api/menu-prefs")
+def menu_prefs():
+    user = require(roles=("admin", "store", "veg", "kitchen"))
+    if not user:
+        return jsonify({"ok": False}), 401
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("SELECT label,url FROM user_favourites WHERE user_id=%s ORDER BY id",
+                (user["id"],))
+    favourites = [{"label": r[0], "url": r[1]} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return jsonify({"ok": True, "favourites": favourites,
+                    "recent": session.get("recent_menus", [])})
+
+
+@bp.route("/api/menu-prefs/favourite", methods=["POST"])
+def menu_favourite_toggle():
+    user = require(roles=("admin", "store", "veg", "kitchen"))
+    if not user:
+        return jsonify({"ok": False}), 401
+    data = request.get_json(silent=True) or {}
+    label, url = str(data.get("label", "")).strip(), str(data.get("url", "")).strip()
+    if not label or not url.startswith("/"):
+        return jsonify({"ok": False, "error": "label/url required"}), 400
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("DELETE FROM user_favourites WHERE user_id=%s AND url=%s", (user["id"], url))
+    added = cur.rowcount == 0
+    if added:
+        cur.execute("INSERT INTO user_favourites (user_id,label,url) VALUES (%s,%s,%s)",
+                    (user["id"], label, url))
+    conn.commit(); cur.close(); conn.close()
+    return jsonify({"ok": True, "added": added})
+
+
+@bp.route("/api/search")
+def global_search():
+    user = require()
+    if not user:
+        return jsonify({"ok": False}), 401
+    q = f"%{request.args.get('q', '').strip()}%"
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT id,name,barcode FROM items WHERE company_id=%s AND is_active=TRUE
+                   AND (name ILIKE %s OR COALESCE(barcode,'') ILIKE %s) ORDER BY name LIMIT 20""",
+                (user["company_id"], q, q))
+    items = [{"id": r[0], "name": r[1], "barcode": r[2]} for r in cur.fetchall()]
+    cur.execute("""SELECT id,name FROM customers WHERE company_id=%s AND is_active=TRUE
+                   AND name ILIKE %s ORDER BY name LIMIT 10""", (user["company_id"], q))
+    customers = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
+    cur.execute("""SELECT id,name FROM suppliers WHERE company_id=%s AND is_active=TRUE
+                   AND name ILIKE %s ORDER BY name LIMIT 10""", (user["company_id"], q))
+    suppliers = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return jsonify({"ok": True, "items": items, "customers": customers, "suppliers": suppliers})

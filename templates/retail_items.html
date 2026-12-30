@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Item Price / GST / Barcode - Amar ERP</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>🏷️ Item Price / GST / Barcode</b><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<p class="retail-note">Har item ki HSN, GST%, MRP, selling/purchase price, reorder level aur barcode yahan set karo. Selling price badalne par price history save hoti hai.</p>
+<div class="retail-table-wrap"><table class="indent-table"><thead><tr>
+<th>Item</th><th>HSN</th><th>GST%</th><th>MRP</th><th>Selling</th><th>Purchase</th><th>Reorder Min</th><th>Max</th><th>Barcode</th><th>Batch</th><th>Expiry</th><th></th>
+</tr></thead><tbody>
+{% for it in items %}<tr><form method="post" action="/masters/items/{{ it.id }}">
+<td><b>{{ it.name }}</b><br><small>{{ it.category or '' }} · {{ it.unit }}</small></td>
+<td><input name="hsn_code" value="{{ it.hsn_code or '' }}" size="8"></td>
+<td><input name="gst_percent" type="number" step="0.01" min="0" max="100" value="{{ it.gst_percent or 0 }}"></td>
+<td><input name="mrp" type="number" step="0.01" min="0" value="{{ it.mrp or 0 }}"></td>
+<td><input name="selling_price" type="number" step="0.01" min="0" value="{{ it.selling_price or 0 }}"></td>
+<td><input name="purchase_price" type="number" step="0.01" min="0" value="{{ it.purchase_price or 0 }}"></td>
+<td><input name="reorder_min" type="number" step="0.01" min="0" value="{{ it.reorder_min or 0 }}"></td>
+<td><input name="reorder_max" type="number" step="0.01" min="0" value="{{ it.reorder_max or 0 }}"></td>
+<td><input name="barcode" value="{{ it.barcode or '' }}" size="12"></td>
+<td><input name="batch_required" type="checkbox" {% if it.batch_required %}checked{% endif %}></td>
+<td><input name="expiry_required" type="checkbox" {% if it.expiry_required %}checked{% endif %}></td>
+<td><button class="retail-btn small">Save</button></td></form></tr>{% endfor %}
+</tbody></table></div></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>
