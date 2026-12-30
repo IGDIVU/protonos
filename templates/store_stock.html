@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stock - Store</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>📦 Stock Management</b></header>
+  <header class="topbar"><a href="/home">← Back</a><b>📦 Stock Management</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   <div style="margin:1.2rem; display:flex; gap:1rem; flex-wrap:wrap; align-items:center;">
     <button id="countModeBtn" class="btn-sm" style="padding:.7rem 1.2rem;">📋 Physical Count</button>
@@ -103,5 +104,6 @@
       });
     }
   </script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

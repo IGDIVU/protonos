@@ -7,9 +7,10 @@
   <link rel="manifest" href="/manifest.json">
   <title>Veg Order</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>🥬 Veg Order — {{ dept_name }}</b></header>
+  <header class="topbar"><a href="/home">← Back</a><b>🥬 Veg Order — {{ dept_name }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   <div class="indent-header" style="margin:1.2rem">
     <p><b>Delivery Date:</b> {{ today }}</p>
@@ -192,5 +193,6 @@
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   </script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

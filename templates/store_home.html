@@ -1,103 +1,146 @@
 <!DOCTYPE html>
-<html>
+<html lang="hi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#6366f1">
   <link rel="manifest" href="/manifest.json">
-  <title>Store Dashboard - Amar ERP</title>
+  <title>Store Dashboard - PortionOS</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="profile">📦 {{ user_name }} <small>Store</small></div>
-    <a href="/logout">Logout</a>
+    <nav class="app-nav">
+      <a href="/store/sale">🛒 Sale</a>
+      <a href="/store/grn/new">📥 Purchase</a>
+      <a href="/store/stock">📦 Stock</a>
+      <a href="/reports">📊 Reports</a>
+      <a href="/settings">⚙️ Settings</a>
+      <a href="/help">❓ Help</a>
+      <button type="button" data-theme-toggle class="nav-theme">🌙</button>
+      <a href="/logout">Logout</a>
+    </nav>
   </header>
-  <main class="store-dashboard">
-    <div class="store-dashboard-heading">
-      <div><h1>Store Dashboard</h1><p>Inventory, purchases, department issues, and reports</p></div>
-    </div>
-    <section class="store-card-grid">
-      <a class="store-action-card orders-card" href="/store/orders">
-        <span class="store-action-icon">🛒</span><b>Orders</b>
-        <small>Create Veg and Store orders by department and date</small>
-      </a>
-      <a class="store-action-card indent-card" href="/store/indent">
-        <span class="store-action-icon">📝</span><b>Store Indent</b>
-        <small>Select date and department, then enter items</small>
-      </a>
-      <a class="store-action-card" href="/store/stock">
-        <span class="store-action-icon">📦</span><b>Stock Management</b>
-        <small>Current stock, physical count, and department issue</small>
-      </a>
-      <a class="store-action-card" href="/store/grn">
-        <span class="store-action-icon">🧾</span><b>Purchase / GRN</b>
-        <small>Receive supplier bills and add stock</small>
-      </a>
-      <a class="store-action-card" href="/store/suppliers">
-        <span class="store-action-icon">🏭</span><b>Suppliers</b>
-        <small>Create and view supplier records</small>
-      </a>
-      <a class="store-action-card" href="/admin/items">
-        <span class="store-action-icon">🏷️</span><b>Item Master</b>
-        <small>Add, edit, or delete veg and store items</small>
-      </a>
-      <a class="store-action-card" href="/store/reports">
-        <span class="store-action-icon">📊</span><b>Reports</b>
-        <small>Stock, issues, and purchase reports</small>
-      </a>
-      <a class="store-action-card" href="/store/stock/ledger">
-        <span class="store-action-icon">📒</span><b>Stock Ledger</b>
-        <small>Trace each stock receipt and issue</small>
-      </a>
 
-            <a class="store-action-card" href="/store/unified">
-        <span class="store-action-icon">🔁</span><b>Indent / Issue</b>
-        <small>Indent punch karo, Issue dabao — stock aur record apne aap</small>
+  <main class="store-dashboard">
+    <div class="dash-hero">
+      <div>
+        <p class="dash-eyebrow">Store Dashboard</p>
+        <h1>Namaste, {{ user_name }} 👋</h1>
+        <p>Aaj ka kaam yahin se — Sale, Purchase, Stock aur Reports sabse upar.</p>
+      </div>
+    </div>
+
+    <section class="top-tools" aria-label="Main tools">
+      <a class="top-tool tool-sale" href="/store/sale">
+        <span class="top-tool-icon">🛒</span>
+        <b>Sale</b><small>Direct sale, live stock ke saath</small>
       </a>
-      <a class="store-action-card" href="/billing">
-        <span class="store-action-icon">🧾</span><b>Billing / POS</b>
-        <small>Bill, hold/recall, sales return, quotation, day-end</small>
+      <a class="top-tool tool-purchase" href="/store/grn/new">
+        <span class="top-tool-icon">📥</span>
+        <b>Purchase</b><small>Supplier bill / GRN, stock badhao</small>
       </a>
-      <a class="store-action-card" href="/masters">
-        <span class="store-action-icon">🗂️</span><b>Masters</b>
-        <small>Category, GST/HSN, customer, tender, area, manufacturer</small>
+      <a class="top-tool tool-reports" href="/reports">
+        <span class="top-tool-icon">📊</span>
+        <b>Reports</b><small>Sale, purchase, stock — CSV export</small>
       </a>
-      <a class="store-action-card" href="/masters/items">
-        <span class="store-action-icon">💰</span><b>Item Price / GST</b>
-        <small>MRP, selling price, barcode, reorder level</small>
-      </a>
-      <a class="store-action-card" href="/store/purchase-return">
-        <span class="store-action-icon">↩️</span><b>Purchase / Expiry Return</b>
-        <small>Supplier ko return, expiry return</small>
-      </a>
-      <a class="store-action-card" href="/store/stock-adjustment">
-        <span class="store-action-icon">⚖️</span><b>Adjustment / Wastage</b>
-        <small>Stock adjustment, wastage, opening stock</small>
-      </a>
-      <a class="store-action-card" href="/store/reorder">
-        <span class="store-action-icon">🔔</span><b>Reorder List</b>
-        <small>Min stock se neeche wale items, negative stock warning</small>
-      </a>
-      <a class="store-action-card" href="/store/barcode">
-        <span class="store-action-icon">🏷️</span><b>Barcode Labels</b>
-        <small>Print-ready price labels</small>
-      </a>
-      <a class="store-action-card" href="/reports">
-        <span class="store-action-icon">📊</span><b>All Reports</b>
-        <small>Purchase, sales, stock, GST, margin — CSV export</small>
+      <a class="top-tool tool-stock" href="/store/stock">
+        <span class="top-tool-icon">📦</span>
+        <b>Stock Management</b><small>Current stock, count, ledger</small>
       </a>
     </section>
+
+    <h2 class="dash-section">Roz ka Kaam</h2>
+    <section class="store-card-grid">
+      <a class="store-action-card" href="/billing">
+        <span class="store-action-icon">🧾</span><b>Billing / POS</b>
+        <small>Bill, hold/recall, return, quotation, day-end</small></a>
+      <a class="store-action-card" href="/store/orders">
+        <span class="store-action-icon">🗓️</span><b>Orders</b>
+        <small>Department + date ke hisaab se veg/store orders</small></a>
+      <a class="store-action-card" href="/store/grn">
+        <span class="store-action-icon">🧾</span><b>Purchase Bills</b>
+        <small>Purane GRN dekho</small></a>
+      <a class="store-action-card" href="/store/purchase-return">
+        <span class="store-action-icon">↩️</span><b>Purchase / Expiry Return</b>
+        <small>Supplier ko return</small></a>
+      <a class="store-action-card" href="/store/stock-adjustment">
+        <span class="store-action-icon">⚖️</span><b>Adjustment / Wastage</b>
+        <small>Stock adjustment, wastage, opening</small></a>
+      <a class="store-action-card" href="/store/reorder">
+        <span class="store-action-icon">🔔</span><b>Reorder List</b>
+        <small>Min stock se neeche wale items</small></a>
+      <a class="store-action-card" href="/store/stock/ledger">
+        <span class="store-action-icon">📒</span><b>Stock Ledger</b>
+        <small>Har movement ka record</small></a>
+      <a class="store-action-card" href="/store/reports">
+        <span class="store-action-icon">📈</span><b>Store Reports</b>
+        <small>Stock, issue, purchase report</small></a>
+    </section>
+
+    <h2 class="dash-section">Masters</h2>
+    <section class="store-card-grid">
+      <a class="store-action-card" href="/admin/items">
+        <span class="store-action-icon">🏷️</span><b>Item Master</b>
+        <small>Veg + store items add/edit</small></a>
+      <a class="store-action-card" href="/masters/items">
+        <span class="store-action-icon">💰</span><b>Item Price / GST</b>
+        <small>MRP, selling price, barcode, reorder</small></a>
+      <a class="store-action-card" href="/store/suppliers">
+        <span class="store-action-icon">🏭</span><b>Suppliers</b>
+        <small>Supplier records</small></a>
+      <a class="store-action-card" href="/masters">
+        <span class="store-action-icon">🗂️</span><b>All Masters</b>
+        <small>Category, GST/HSN, customer, tender, area</small></a>
+      <a class="store-action-card" href="/store/barcode">
+        <span class="store-action-icon">🏷️</span><b>Barcode Labels</b>
+        <small>Print-ready price labels</small></a>
+    </section>
+
+    <h2 class="dash-section">Indent (Kitchen / Department)</h2>
+    <section class="store-card-grid">
+      <a class="store-action-card" href="/store/sale">
+        <span class="store-action-icon">⏳</span><b>Pending Indents</b>
+        <small>Sale screen ke side mein — ek click issue</small></a>
+      <a class="store-action-card" href="/store/indent">
+        <span class="store-action-icon">📝</span><b>Department Indent</b>
+        <small>Date + department chuno, items daalo</small></a>
+      <a class="store-action-card" href="/store/unified">
+        <span class="store-action-icon">🔁</span><b>Indent / Issue</b>
+        <small>Indent punch + issue ek hi flow</small></a>
+    </section>
+
+    <h2 class="dash-section">System</h2>
+    <section class="store-card-grid">
+      <a class="store-action-card" href="/settings">
+        <span class="store-action-icon">⚙️</span><b>Settings</b>
+        <small>Theme, PIN, company settings</small></a>
+      <a class="store-action-card" href="/help">
+        <span class="store-action-icon">❓</span><b>Help</b>
+        <small>Sale, GRN, PIN — kaise use karein</small></a>
+      <a class="store-action-card" href="/about">
+        <span class="store-action-icon">ℹ️</span><b>About</b>
+        <small>App aur company jaankari</small></a>
+    </section>
+
     <div class="menu-prefs" id="menuPrefs">
       <section><h3>⭐ Favourites</h3><div id="favList"><small>Loading…</small></div>
-        <p><button class="retail-btn small" data-fav="Billing / POS" data-url="/billing">☆ Billing favourite karo</button>
+        <p><button class="retail-btn small" data-fav="Direct Sale" data-url="/store/sale">☆ Sale favourite karo</button>
         <button class="retail-btn small" data-fav="All Reports" data-url="/reports">☆ Reports favourite karo</button></p></section>
       <section><h3>🕘 Recently Viewed</h3><div id="recentList"><small>Loading…</small></div>
         <small>Shortcuts: Ctrl+S Bill · Ctrl+P GRN · Ctrl+L Ledger · Ctrl+B Barcode · Alt+G Search</small></section>
     </div>
-    <section style="display:none">
-    </section>
   </main>
+
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <a href="/store/sale">🛒<span>Sale</span></a>
+    <a href="/store/grn/new">📥<span>Purchase</span></a>
+    <a href="/store/stock">📦<span>Stock</span></a>
+    <a href="/reports">📊<span>Reports</span></a>
+    <a href="/settings">⚙️<span>Settings</span></a>
+  </nav>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

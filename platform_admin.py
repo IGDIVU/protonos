@@ -15,6 +15,7 @@ from flask import (Blueprint, flash, redirect, render_template, request,
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import get_db
+from ui_helpers import friendly_error
 
 bp = Blueprint("platform", __name__)
 
@@ -226,11 +227,15 @@ def company_create():
                     (cid, request.form.get("plan", "TRIAL"),
                      request.form.get("membership_start") or date.today().isoformat(),
                      request.form.get("membership_end") or None))
+        admin_pin = request.form.get("admin_pin", "").strip()
+        if admin_pin:
+            from pin_auth import set_user_pin
+            set_user_pin(cur, cid, admin_id, admin_pin)
         _audit_master(cur, "CREATE", "companies", cid, f"{code} {name}")
         conn.commit()
         flash(f"Company {name} ({code}) ban gayi. Admin login: {code} / {admin_uid}")
     except Exception as exc:
-        conn.rollback(); flash(f"Error: {exc}")
+        conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
     return redirect(url_for("platform.master_dashboard"))
 
@@ -280,6 +285,13 @@ def company_edit(cid):
                              request.form.get("note", "").strip() or None))
                 _audit_master(cur, "MEMBERSHIP", "companies", cid, request.form.get("plan", ""))
                 flash("Membership update ho gayi")
+            elif action == "set_pin":
+                from pin_auth import set_user_pin
+                target_pk = int(request.form.get("user_pk") or 0)
+                set_user_pin(cur, cid, target_pk,
+                             request.form.get("pin", "").strip())
+                _audit_master(cur, "SET_PIN", "users", target_pk)
+                flash("User ka PIN set ho gaya — Company + PIN se login hoga")
             elif action == "features":
                 for key in HIDDEN_FEATURES:
                     cur.execute("""INSERT INTO company_features (company_id,feature_key,is_enabled)
@@ -305,7 +317,7 @@ def company_edit(cid):
                 flash("Company details save ho gayi")
             conn.commit()
         except (ValueError, TypeError) as exc:
-            conn.rollback(); flash(f"Error: {exc}")
+            conn.rollback(); flash(friendly_error(exc))
         cur.close(); conn.close()
         return redirect(url_for("platform.company_edit", cid=cid))
     cur.execute("""SELECT id,code,name,is_blocked,membership_plan,membership_start,
@@ -331,10 +343,16 @@ def company_edit(cid):
                           (SELECT COUNT(*) FROM grn WHERE company_id=%s)""",
                 (cid, cid, cid, cid, cid))
     stats = dict(zip(["users", "store_items", "veg_items", "indents", "grns"], cur.fetchone()))
+    cur.execute("""SELECT id,user_id,full_name,role,is_active,(pin_hash IS NOT NULL)
+                   FROM users WHERE company_id=%s ORDER BY id""", (cid,))
+    company_users = [{"id": r[0], "user_id": r[1], "name": r[2], "role": r[3],
+                      "active": r[4], "has_pin": bool(r[5])}
+                     for r in cur.fetchall()]
     cur.close(); conn.close()
     return render_template("master_company.html", master=master, company=company,
                            features=HIDDEN_FEATURES, feats=feats,
-                           memberships=memberships, stats=stats, plans=PLANS)
+                           memberships=memberships, stats=stats, plans=PLANS,
+                           company_users=company_users)
 
 
 @bp.route("/master/settings", methods=["POST"])

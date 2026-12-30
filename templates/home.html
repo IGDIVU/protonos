@@ -7,6 +7,7 @@
   <link rel="manifest" href="/manifest.json">
   <title>Home - Amar ERP</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
   <header class="topbar">
@@ -19,7 +20,7 @@
       {% if role in ['admin','store'] %}<a href="/store/grn">Purchase / GRN</a>{% endif %}
       {% if role in ['admin','store'] %}<a href="/store/suppliers">Suppliers</a>{% endif %}
       {% if role in ['admin','store'] %}<a href="/store/stock/ledger">Ledger</a>{% endif %}
-      <a href="/logout">Logout</a>
+      <a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a>
     </div>
   </header>
 
@@ -170,9 +171,9 @@
       const modal = document.createElement('div');
       modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;';
       modal.innerHTML = `
-        <div style="background:#fff;border-radius:16px;padding:1.2rem;max-width:500px;width:100%;max-height:80vh;display:flex;flex-direction:column;">
+        <div style="background:var(--card);border-radius:16px;padding:1.2rem;max-width:500px;width:100%;max-height:80vh;display:flex;flex-direction:column;">
           <h3 style="margin-bottom:.8rem;">📋 ${catName} — Manual Copy</h3>
-          <p style="font-size:.85rem;color:#64748b;margin-bottom:.8rem;">Text select karo (long-press) aur copy karo:</p>
+          <p style="font-size:.85rem;color:var(--muted);margin-bottom:.8rem;">Text select karo (long-press) aur copy karo:</p>
           <textarea style="flex:1;min-height:200px;padding:.8rem;border:1.5px solid #e5e7eb;border-radius:10px;font-family:monospace;font-size:.85rem;" readonly></textarea>
           <button style="margin-top:.8rem;padding:.7rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;" onclick="this.parentElement.parentElement.remove()">Close</button>
         </div>`;
@@ -247,5 +248,6 @@
       navigator.serviceWorker.register('/sw.js').catch(e => console.log('SW:', e));
     }
   </script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

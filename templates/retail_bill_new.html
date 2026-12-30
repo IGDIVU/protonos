@@ -2,8 +2,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>New Bill - Amar ERP</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head><body>
-<header class="topbar"><a href="/home">← Dashboard</a><b>🧾 New Bill</b><a href="/logout">Logout</a></header>
+<header class="topbar"><a href="/home" class="brand-link">← Dashboard</a><b>🧾 New Bill</b>
+<nav class="app-nav"><a href="/store/sale">🛒 Sale</a><a href="/settings">⚙️</a><a href="/help">❓</a>
+<button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></nav></header>
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
@@ -14,30 +17,26 @@
 {% for c in customers %}<option value="{{ c.id }}">{{ c.name }} {{ c.phone or '' }}</option>{% endfor %}</select></label>
 <label>Customer Name (walk-in)<input name="customer_name"></label>
 
+<label>Item Search <input type="search" id="itemSearch" placeholder="Item ka naam type karo…"></label>
 <div id="lines">
-<div class="retail-line">
-<select name="item_id" required><option value="">Select item</option>
-{% for it in items %}<option value="{{ it.id }}" data-rate="{{ it.selling_price }}" data-tax="{{ it.gst_percent }}">{{ it.name }} (stock {{ it.stock }} {{ it.unit }})</option>{% endfor %}
+<div class="retail-line sale-line">
+<select name="item_id" required class="item-select"><option value="">Select item</option>
+{% for it in items %}<option value="{{ it.id }}" data-rate="{{ it.selling_price }}" data-tax="{{ it.gst_percent }}" data-stock="{{ it.stock }}" data-unit="{{ it.unit or '' }}" data-name="{{ it.name|lower }}">{{ it.name }} (stock {{ it.stock }} {{ it.unit }})</option>{% endfor %}
 </select>
 <input name="qty" type="number" step="0.01" min="0.01" placeholder="Qty" required>
 <input name="rate" type="number" step="0.01" min="0" placeholder="Rate">
 <input name="discount_percent" type="number" step="0.01" min="0" max="100" placeholder="Disc %" value="0">
 <input name="tax_percent" type="number" step="0.01" min="0" max="100" placeholder="GST %" value="0">
-<button type="button" class="retail-btn small danger" onclick="this.parentElement.remove()">✕</button>
+<button type="button" class="retail-btn small danger" onclick="this.closest('.sale-line').remove();refreshSale();">✕</button>
+<div class="live-stock" aria-live="polite"></div>
 </div></div>
 <button type="button" class="retail-btn small" onclick="addLine()">+ Add Item</button>
-<script>
-function addLine(){var l=document.querySelector('.retail-line').cloneNode(true);
-l.querySelectorAll('input').forEach(function(i){i.value=i.name.endsWith('percent')?'0':'';});
-document.getElementById('lines').appendChild(l);}
-document.addEventListener('change',function(e){
-if(e.target.name==='item_id'){var o=e.target.selectedOptions[0],row=e.target.parentElement;
-if(o){row.querySelector('[name=rate]').value=o.dataset.rate||0;
-row.querySelector('[name=tax_percent]').value=o.dataset.tax||0;}}});
-</script>
+<label class="retail-check overstock-confirm" id="overstockBox" hidden><input type="checkbox" name="confirm_overstock" value="1"> ⚠️ Stock se zyada sale hai — phir bhi sale karo (confirm)</label>
+<div class="sale-total" id="saleTotal">Total: ₹0</div>
 <label>Tender / Payment<select name="tender_mode">{% for t in tenders %}<option>{{ t }}</option>{% endfor %}</select></label>
 <label>Tender Amount (customer ne kitna diya)<input name="tender_amount" type="number" step="0.01" min="0"></label>
 <label>Remarks<input name="remarks"></label>
 <button class="retail-btn" name="action" value="final" type="submit">Save Bill</button>
 <button class="retail-btn secondary" name="action" value="hold" type="submit">Hold Bill</button>
-</form></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>
+</form></main><script src="{{ url_for('static', filename='js/sale-stock.js') }}"></script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

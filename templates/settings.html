@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings - {{ app_name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head><body>
+<header class="topbar">
+  <a href="{% if is_master and not user %}/master{% else %}/home{% endif %}" class="brand-link">← Dashboard</a>
+  <nav class="app-nav">
+    {% if user %}<a href="/store/sale">🛒 Sale</a><a href="/store/grn/new">📥 Purchase</a>
+    <a href="/store/stock">📦 Stock</a><a href="/reports">📊 Reports</a>{% endif %}
+    <a href="/settings" class="active">⚙️ Settings</a>
+    <a href="/help">❓ Help</a><a href="/about">ℹ️ About</a>
+    <button type="button" data-theme-toggle class="nav-theme">🌙</button>
+    <a href="{% if is_master and not user %}/master/logout{% else %}/logout{% endif %}">Logout</a>
+  </nav>
+</header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+<div class="page-hero"><h1>⚙️ Settings</h1><p>Har setting apni sahi jagah par</p></div>
+
+<section class="settings-grid">
+  <div class="side-card">
+    <h2>🎨 Theme</h2>
+    <p class="retail-note">Dark ya Light — choice yaad rahegi, har page par lagegi.</p>
+    <button type="button" data-theme-toggle class="retail-btn">🌙 Dark</button>
+  </div>
+
+  {% if user %}
+  <div class="side-card">
+    <h2>🔐 Mera PIN Login</h2>
+    <p class="retail-note">PIN {% if user.has_pin %}<b>set hai</b> — Company + PIN se login hota hai{% else %}abhi set nahi hai{% endif %}.
+    Naya 4-digit PIN rakho, password se confirm karo.</p>
+    <form method="POST" class="retail-form">
+      <input type="hidden" name="action" value="change_pin">
+      <label>Apna Password <input type="password" name="password" required></label>
+      <label>Naya 4-digit PIN <input name="new_pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="4821"></label>
+      <label>PIN Dobara <input name="confirm_pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+      <button class="retail-btn">PIN Set Karo</button>
+    </form>
+  </div>
+
+  <div class="side-card">
+    <h2>👤 Profile</h2>
+    <p><b>{{ user.full_name or user.user_id }}</b> ({{ user.user_id }})<br>
+    Role: {{ user.role }}<br>Company: {{ user.company_name }} ({{ user.company_code }})</p>
+  </div>
+
+  {% if user.role == 'admin' %}
+  <div class="side-card">
+    <h2>🏢 Company Settings</h2>
+    <form method="POST" class="retail-form">
+      <input type="hidden" name="action" value="company">
+      <label>Brand Name <input name="brand_name" value="{{ company.brand_name or '' }}"></label>
+      <label>Announcement <input name="announcement" value="{{ company.announcement or '' }}"></label>
+      <label>City <input name="city" value="{{ company.city or '' }}"></label>
+      <label>Phone <input name="contact_phone" value="{{ company.phone or '' }}"></label>
+      <label>Email <input name="contact_email" value="{{ company.email or '' }}"></label>
+      <button class="retail-btn">Save Karo</button>
+    </form>
+    <p class="retail-note">Plan: {{ company.plan or '-' }}
+    {% if company.membership_end %}· Membership end: {{ company.membership_end }}{% endif %}</p>
+  </div>
+
+  <div class="side-card">
+    <h2>👥 Users &amp; Departments</h2>
+    <p class="retail-note">User banana, PIN set karna, permission dena — yahan se.</p>
+    <a class="retail-btn" href="/admin/users">Users Manage Karo</a>
+    <a class="retail-btn secondary" href="/admin/departments">Departments</a>
+    <a class="retail-btn secondary" href="/admin/items">Item Master</a>
+  </div>
+  {% endif %}
+
+  <div class="side-card">
+    <h2>💾 Backup / Export</h2>
+    <p class="retail-note">Reports CSV mein download hoti hain — wahi aapka data backup hai.
+    Database ka poora backup hosting (Neon) se banta hai, admin se kaho.</p>
+    <a class="retail-btn secondary" href="/reports">Reports kholo (CSV export)</a>
+  </div>
+  {% endif %}
+
+  {% if is_master %}
+  <div class="side-card">
+    <h2>👑 Master Settings</h2>
+    <p class="retail-note">Saari companies, membership, block, feature switches — Master Dashboard se.</p>
+    <a class="retail-btn" href="/master">Master Dashboard</a>
+  </div>
+  {% endif %}
+</section>
+</main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

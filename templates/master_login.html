@@ -2,6 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Master Login</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head><body class="login-body"><div class="login-card">
 <h2>👑 Master Admin</h2>
 {% with messages=get_flashed_messages() %}{% if messages %}<div class="error">{{ messages[0] }}</div>{% endif %}{% endwith %}
@@ -10,4 +11,5 @@
 <input type="password" name="password" placeholder="Master Password" required>
 <button type="submit">Master Login</button></form>
 <p style="margin-top:1rem;text-align:center"><a href="/login">Company login</a></p>
-</div></body></html>
+</div><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

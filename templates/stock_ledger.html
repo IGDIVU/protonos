@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stock Ledger</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>📒 Stock Ledger</b></header>
+  <header class="topbar"><a href="/home">← Back</a><b>📒 Stock Ledger</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
   <table class="indent-table">
     <thead><tr><th>ID</th><th>Item</th><th>Movement</th><th>Department</th><th>Qty Change</th><th>Stock After</th><th>Reference</th><th>Remarks</th><th>Date</th><th>By</th></tr></thead>
     <tbody>
@@ -31,5 +32,6 @@
     <span>Page {{ page }} of {{ page_count }}</span>
     {% if page < page_count %}<a class="btn-sm" href="/store/stock/ledger?page={{ page + 1 }}">Older →</a>{% endif %}
   </div>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

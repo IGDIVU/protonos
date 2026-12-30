@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Purchase / GRN #{{ grn.id }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/store/grn">← GRN List</a><b>Purchase Bill / GRN #{{ grn.id }}</b></header>
+  <header class="topbar"><a href="/store/grn">← GRN List</a><b>Purchase Bill / GRN #{{ grn.id }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
   <section class="add-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
     <p><b>Supplier:</b> {{ grn.supplier }}</p>
     <p><b>Supplier Invoice:</b> {{ grn.invoice }}</p>
@@ -37,5 +38,6 @@
     <span>Freight: <b>{{ '%.2f'|format(grn.freight) }}</b></span>
     <span>Invoice Total: <b>{{ '%.2f'|format(grn.amount) }}</b></span>
   </section>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

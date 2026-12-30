@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help - {{ app_name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head><body>
+<header class="topbar">
+  <a href="{% if is_master and not user %}/master{% else %}/home{% endif %}" class="brand-link">← Dashboard</a>
+  <nav class="app-nav">
+    {% if user %}<a href="/store/sale">🛒 Sale</a><a href="/store/grn/new">📥 Purchase</a>
+    <a href="/store/stock">📦 Stock</a><a href="/reports">📊 Reports</a>{% endif %}
+    <a href="/settings">⚙️ Settings</a>
+    <a href="/help" class="active">❓ Help</a><a href="/about">ℹ️ About</a>
+    <button type="button" data-theme-toggle class="nav-theme">🌙</button>
+    <a href="{% if is_master and not user %}/master/logout{% else %}/logout{% endif %}">Logout</a>
+  </nav>
+</header>
+<main class="retail-wrap">
+<div class="page-hero"><h1>❓ Help — Kaise Use Karein</h1><p>Short guides, step by step</p></div>
+<section class="settings-grid">
+  <div class="side-card"><h2>🛒 Sale kaise karein</h2>
+    <ol class="help-steps">
+      <li>Dashboard se <b>Sale</b> kholo (sabse upar wala bada button).</li>
+      <li>Item chuno — saath mein <b>live stock</b> dikhega.</li>
+      <li>Qty daalo — sale ke baad kitna stock bachega woh bhi dikhega.</li>
+      <li>Stock se zyada qty ho to <b>laal warning</b> aayegi; phir bhi bechna hai to confirm tick karo.</li>
+      <li>Payment chuno aur <b>Sale Karo</b> dabao — stock khud ghat jayega.</li>
+    </ol></div>
+  <div class="side-card"><h2>📥 Purchase / GRN kaise karein</h2>
+    <ol class="help-steps">
+      <li><b>Purchase</b> kholo, supplier chuno (na ho to pehle Suppliers mein banao).</li>
+      <li>Bill number, date aur items qty/rate ke saath daalo.</li>
+      <li>Save karte hi stock badh jayega aur item ki price auto-update ho jayegi.</li>
+    </ol></div>
+  <div class="side-card"><h2>📝 Indent kaise kaam karta hai</h2>
+    <ol class="help-steps">
+      <li>Indent sirf <b>kitchen / department</b> ke liye hai — department login se punch hota hai.</li>
+      <li>Store ki <b>Sale screen ke side</b> mein pending indent dikhta hai.</li>
+      <li><b>Issue Karo</b> dabate hi stock ghat jata hai aur record ban jata hai.</li>
+    </ol></div>
+  <div class="side-card"><h2>🔐 PIN Login</h2>
+    <ol class="help-steps">
+      <li>Login page par <b>PIN Login</b> chuno.</li>
+      <li>Company code/naam daalo, phir bade number pad se <b>4-digit PIN</b> dabao — login ho jayega.</li>
+      <li>PIN set/change: <b>Settings → Mera PIN Login</b>. Admin bhi Users page se PIN de sakta hai.</li>
+      <li>Baar-baar galat PIN par PIN login kuch der band ho jata hai — tab normal login use karo.</li>
+    </ol></div>
+  <div class="side-card"><h2>👑 Master Login</h2>
+    <ol class="help-steps">
+      <li>Master login sirf <b>system owner</b> ke liye hai — saari companies wahan se manage hoti hain.</li>
+      <li>Nayi company, membership, block/unblock, feature switch — sab Master Dashboard se.</li>
+      <li>Har company ka data (item, veg, stock, sale) bilkul alag rehta hai.</li>
+    </ol></div>
+  <div class="side-card"><h2>📊 Reports &amp; Stock</h2>
+    <ol class="help-steps">
+      <li><b>Reports</b> mein date chuno, report dekho, <b>CSV download</b> karo (Excel mein khulega).</li>
+      <li><b>Stock Management</b> mein current stock, physical count aur ledger milta hai.</li>
+      <li>Dark/Light mode: upar wala 🌙 button, ya Settings → Theme.</li>
+    </ol></div>
+</section>
+</main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

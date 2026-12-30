@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GRN - Store</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>📥 Goods Received Notes</b></header>
+  <header class="topbar"><a href="/home">← Back</a><b>📥 Goods Received Notes</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   <div style="margin:1.2rem;">
     <a href="/store/grn/new" class="btn-sm" style="padding:.7rem 1.2rem; text-decoration:none;">+ New GRN</a>
@@ -31,5 +32,6 @@
       {% if not grns %}<tr><td colspan="7" class="empty">No GRNs recorded yet.</td></tr>{% endif %}
     </tbody>
   </table>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

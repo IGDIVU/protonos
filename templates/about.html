@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About - {{ app_name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head><body>
+<header class="topbar">
+  <a href="{% if user %}/home{% elif is_master %}/master{% else %}/login{% endif %}" class="brand-link">← Dashboard</a>
+  <nav class="app-nav">
+    {% if user %}<a href="/store/sale">🛒 Sale</a><a href="/reports">📊 Reports</a>{% endif %}
+    <a href="/settings">⚙️ Settings</a>
+    <a href="/help">❓ Help</a><a href="/about" class="active">ℹ️ About</a>
+    <button type="button" data-theme-toggle class="nav-theme">🌙</button>
+    {% if user %}<a href="/logout">Logout</a>{% elif is_master %}<a href="/master/logout">Logout</a>{% endif %}
+  </nav>
+</header>
+<main class="retail-wrap">
+<div class="page-hero"><h1>ℹ️ {{ app_name }}</h1><p>Restaurant Store, Sale, Purchase aur Stock ka poora system</p></div>
+<section class="settings-grid">
+  <div class="side-card"><h2>App Jaankari</h2>
+    <p><b>Naam:</b> {{ app_name }}<br><b>Version:</b> {{ app_version }}<br>
+    <b>Kaam:</b> Direct Sale, Purchase/GRN, Stock Management, Indent, Reports,
+    Multi-Company Master Control, PIN Login</p></div>
+  {% if user %}
+  <div class="side-card"><h2>Aapki Company</h2>
+    <p><b>{{ user.company_name }}</b> ({{ user.company_code }})<br>
+    Login: {{ user.full_name or user.user_id }} · {{ user.role }}</p></div>
+  {% endif %}
+  <div class="side-card"><h2>Madad chahiye?</h2>
+    <p class="retail-note">Pehle <a href="/help">Help guides</a> dekho. Phir bhi dikkat ho to
+    apne admin / system owner se sampark karo.</p></div>
+</section>
+</main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

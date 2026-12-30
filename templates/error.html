@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ code }} - PortionOS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head><body>
+<header class="topbar"><a href="/home" class="brand-link">← Dashboard</a>
+<nav class="app-nav"><a href="/help">❓ Help</a>
+<button type="button" data-theme-toggle class="nav-theme">🌙</button></nav></header>
+<main class="retail-wrap">
+<div class="side-card" style="text-align:center;padding:2.5rem 1.5rem">
+  <div style="font-size:3rem">{{ '🔍' if code == 404 else '⚠️' }}</div>
+  <h1>{{ code }}</h1>
+  <p class="retail-note">{{ message }}</p>
+  <a class="retail-btn" href="/home">Dashboard par jao</a>
+  <a class="retail-btn secondary" href="/help">Help dekho</a>
+</div>
+</main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

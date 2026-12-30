@@ -34,6 +34,17 @@ milte hain; item/veg list uski apni khali list se shuru hoti hai.
 
 ## Company Login
 `/login` — Company Code + User ID + Password (jaise AMAR).
+Har company mein User ID ek jaisi ho sakti hai (admin/store/veg) —
+unique sirf company ke andar hai.
+
+## PIN Login
+`/login/pin` — sirf Company (code ya naam) + 4-digit PIN.
+PIN set karo: Settings → Mera PIN, ya Admin → Users, ya Master →
+company page. 8 baar galat PIN par 15 minute PIN login band.
+
+## Navigation
+Top bar: Sale, Purchase, Stock, Reports | Settings, Help, About, Theme.
+Store dashboard ke top par 4 bade tools; mobile par bottom nav.
 
 ## Main Modules
 - **Indent / Sale / Transfer** (`/store/unified`) — ek hi screen, teeno

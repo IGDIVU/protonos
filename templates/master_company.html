@@ -2,8 +2,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ company.name }} - Master</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head><body>
-<header class="topbar"><a href="/master">← Master Dashboard</a><b>{{ company.name }} ({{ company.code }})</b><a href="/master/logout">Logout</a></header>
+<header class="topbar"><a href="/master">← Master Dashboard</a><b>{{ company.name }} ({{ company.code }})</b><nav class="app-nav"><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><a href="/about">ℹ️ About</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/master/logout">Logout</a></nav></header>
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 <p>Users: {{ stats.users }} | Store Items: {{ stats.store_items }} | Veg Items: {{ stats.veg_items }} | Indents: {{ stats.indents }} | GRN: {{ stats.grns }}
@@ -40,6 +41,17 @@
 {% for key,label in features.items() %}<label class="switch-row"><input type="checkbox" name="feat_{{ key }}" {% if feats.get(key) %}checked{% endif %}> {{ label }}</label>{% endfor %}
 <button class="retail-btn">Switches Save</button></form>
 
+<h2>Users + PIN Login</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<tr><th>User ID</th><th>Name</th><th>Role</th><th>Active</th><th>PIN</th><th>Naya PIN Set Karo</th></tr>
+{% for u in company_users %}<tr><td>{{ u.user_id }}</td><td>{{ u.name or '' }}</td><td>{{ u.role }}</td>
+<td>{{ 'Active' if u.active else 'Band' }}</td><td>{{ 'Set hai' if u.has_pin else 'Nahi hai' }}</td>
+<td><form method="POST" class="pin-set-form"><input type="hidden" name="action" value="set_pin">
+<input type="hidden" name="user_pk" value="{{ u.id }}">
+<input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4-digit" required>
+<button class="retail-btn small">PIN Set</button></form></td></tr>{% endfor %}
+</table></div>
+
 <h2>Block / Unblock</h2>
 <form method="POST" class="retail-form">
 {% if company.is_blocked %}<input type="hidden" name="action" value="unblock"><button class="retail-btn">Unblock Karo</button>
@@ -50,4 +62,5 @@
 <form method="POST" class="retail-form"><input type="hidden" name="action" value="delete">
 <label>Confirm ke liye company code type karo: {{ company.code }} <input name="confirm_code" required></label>
 <button class="retail-btn danger">Company Delete Karo</button></form>
-</main></body></html>
+</main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

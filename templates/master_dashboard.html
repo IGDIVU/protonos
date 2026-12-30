@@ -2,12 +2,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Master Dashboard</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head><body>
-<header class="topbar"><b>👑 Master Dashboard — {{ master.full_name or master.user_id }}</b><a href="/master/logout">Logout</a></header>
+<header class="topbar"><div class="profile">👑 Master Dashboard <small>{{ master.full_name or master.user_id }}</small></div>
+<nav class="app-nav"><a href="/master" class="active">🏢 Companies</a><a href="/settings">⚙️ Settings</a>
+<a href="/help">❓ Help</a><a href="/about">ℹ️ About</a>
+<button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/master/logout">Logout</a></nav></header>
 <main class="retail-wrap">
+<div class="dash-hero"><div><p class="dash-eyebrow">Master Control</p><h1>Saari Companies, Ek Jagah 👑</h1><p>Company banao, membership sambhalo, block karo, feature switch chalao.</p></div></div>
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 <h2>Companies ({{ companies|length }})</h2>
-<div class="retail-table-wrap"><table class="retail-table">
+<div class="retail-table-wrap"><table class="retail-table responsive-table">
 <tr><th>Code</th><th>Company</th><th>Plan</th><th>Membership End</th><th>Status</th><th>Users</th><th>Items</th><th>Veg</th><th></th></tr>
 {% for c in companies %}<tr><td>{{ c.code }}</td><td>{{ c.name }}</td><td>{{ c.plan }}</td><td>{{ c.end or 'No expiry' }}</td>
 <td>{% if c.access_error %}<span class="badge-danger">{{ c.access_error }}</span>{% else %}<span class="badge-ok">Active</span>{% endif %}</td>
@@ -25,6 +30,7 @@
 <label>User Limit (0 = unlimited) <input type="number" name="user_limit" value="0"></label>
 <label>Admin User ID <input name="admin_user_id" value="admin"></label>
 <label>Admin Password <input type="password" name="admin_password" required></label>
+<label>Admin 4-digit PIN (optional) <input name="admin_pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4821"></label>
 <label>City <input name="city"></label><label>Email <input name="contact_email"></label>
 <label>Phone <input name="contact_phone"></label>
 <label>Brand Color <input type="color" name="brand_color" value="#6366f1"></label>
@@ -50,4 +56,5 @@
 <tr><th>Time</th><th>Company</th><th>Action</th><th>Entity</th><th>Details</th></tr>
 {% for a in audit_rows %}<tr><td>{{ a.at }}</td><td>{{ a.company }}</td><td>{{ a.action }}</td><td>{{ a.entity }}</td><td>{{ a.details }}</td></tr>{% endfor %}
 </table></div>
-</main></body></html>
+</main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

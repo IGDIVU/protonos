@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Store Reports</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Dashboard</a><b>📊 Store Reports</b></header>
+  <header class="topbar"><a href="/home">← Dashboard</a><b>📊 Store Reports</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   <form method="GET" action="/store/reports" class="report-filter-card">
     <label>Report
@@ -103,5 +104,6 @@
     });
     updateReportFilters();
   </script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

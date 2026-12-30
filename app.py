@@ -10,6 +10,9 @@ from dotenv import load_dotenv
 from db import get_db
 from retail import bp as retail_bp
 from platform_admin import bp as platform_bp, company_access_error, ensure_master_from_env
+from pin_auth import bp as pin_bp, set_user_pin
+from site_pages import bp as site_bp
+from ui_helpers import friendly_error
 
 load_dotenv()
 
@@ -17,6 +20,8 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 app.register_blueprint(retail_bp)
 app.register_blueprint(platform_bp)
+app.register_blueprint(pin_bp)
+app.register_blueprint(site_bp)
 try:
     # Render free plan par Shell nahi milta: env vars set hon aur master na
     # bana ho to pehla master account app start par khud ban jata hai.
@@ -658,10 +663,14 @@ def add_user():
             new_id = cur.fetchone()[0]
             for p in perms:
                 cur.execute("INSERT INTO user_permissions (user_id, permission) VALUES (%s,%s)", (new_id, p))
+            pin = request.form.get("pin", "").strip()
+            if pin:
+                set_user_pin(cur, user["company_id"], new_id, pin)
             conn.commit()
+            flash(f"User {uid} ban gaya." + (" PIN login bhi set hai." if pin else ""))
         except Exception as e:
             conn.rollback()
-            flash(f"Error: {e}")
+            flash(friendly_error(e))
         finally:
             cur.close()
             conn.close()
@@ -690,10 +699,14 @@ def edit_user(uid):
             cur.execute("DELETE FROM user_permissions WHERE user_id=%s", (uid,))
             for p in perms:
                 cur.execute("INSERT INTO user_permissions (user_id, permission) VALUES (%s,%s)", (uid, p))
+            pin = request.form.get("pin", "").strip()
+            if pin:
+                set_user_pin(cur, user["company_id"], uid, pin)
             conn.commit()
+            flash("User save ho gaya." + (" PIN bhi set ho gaya." if pin else ""))
         except Exception as e:
             conn.rollback()
-            flash(f"Error: {e}")
+            flash(friendly_error(e))
         finally:
             cur.close()
             conn.close()
@@ -729,7 +742,7 @@ def delete_user(uid):
         flash("User deactivated")
     except Exception as e:
         conn.rollback()
-        flash(f"Error: {e}")
+        flash(friendly_error(e))
     finally:
         cur.close()
         conn.close()
@@ -830,8 +843,8 @@ def add_item():
         cur.close()
         conn.close()
         if wants_json:
-            return jsonify({"ok": False, "error": str(exc)}), 400
-        flash(f"Error: {exc}")
+            return jsonify({"ok": False, "error": friendly_error(exc)}), 400
+        flash(friendly_error(exc))
         return redirect(url_for("admin_items"))
     cur.close()
     conn.close()
@@ -966,7 +979,7 @@ def stock_count():
         if len({item_id for item_id, _ in entries}) != len(entries):
             raise ValueError("An item can only appear once in a stock count")
     except (KeyError, TypeError, ValueError) as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 400
+        return jsonify({"ok": False, "error": friendly_error(exc)}), 400
     conn = get_db()
     cur = conn.cursor()
     try:
@@ -992,9 +1005,9 @@ def stock_count():
                         (user["company_id"], item_id, delta, balance,
                          f"Physical count: {old_qty} -> {new_qty}", user["id"]))
         conn.commit()
-    except Exception:
+    except Exception as exc:
         conn.rollback()
-        raise
+        return jsonify({"ok": False, "error": friendly_error(exc)}), 500
     finally:
         cur.close()
         conn.close()
@@ -1021,7 +1034,7 @@ def store_issue_manual():
         if len({item_id for item_id, _, _ in entries}) != len(entries):
             raise ValueError("An item can only appear once in an issue")
     except (KeyError, TypeError, ValueError) as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 400
+        return jsonify({"ok": False, "error": friendly_error(exc)}), 400
     conn = get_db()
     cur = conn.cursor()
     try:
@@ -1054,9 +1067,9 @@ def store_issue_manual():
                         (user["company_id"], item_id, department_id, -qty, new_qty,
                          f"Manual issue to {department[0]}", user["id"]))
         conn.commit()
-    except Exception:
+    except Exception as exc:
         conn.rollback()
-        raise
+        return jsonify({"ok": False, "error": friendly_error(exc)}), 500
     finally:
         cur.close()
         conn.close()
@@ -1352,7 +1365,7 @@ def store_suppliers():
             if not Decimal("0") <= discount_value <= Decimal("100"):
                 raise ValueError("Discount must be between 0 and 100%")
         except ValueError as exc:
-            flash(str(exc))
+            flash(friendly_error(exc))
             return redirect(url_for("store_suppliers"))
         conn = get_db()
         cur = conn.cursor()
@@ -1368,7 +1381,7 @@ def store_suppliers():
             flash("Supplier created")
         except Exception as exc:
             conn.rollback()
-            flash(f"Could not create supplier: {exc}")
+            flash("Supplier nahi bana: " + friendly_error(exc))
         finally:
             cur.close()
             conn.close()
@@ -1423,7 +1436,7 @@ def grn_new():
                 raise ValueError("An item can only appear once in the bill")
         except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
             conn.close()
-            return jsonify({"ok": False, "error": str(exc)}), 400
+            return jsonify({"ok": False, "error": friendly_error(exc)}), 400
 
         cur.execute("""SELECT id, name, gst_no FROM suppliers
                        WHERE id=%s AND company_id=%s AND is_active=TRUE""",
@@ -1489,9 +1502,9 @@ def grn_new():
         except UniqueViolation:
             conn.rollback()
             return jsonify({"ok": False, "error": "This supplier invoice is already recorded"}), 409
-        except Exception:
+        except Exception as exc:
             conn.rollback()
-            raise
+            return jsonify({"ok": False, "error": friendly_error(exc)}), 500
         finally:
             cur.close()
             conn.close()
@@ -2298,7 +2311,7 @@ def indent_issue(iid):
         if len({row_id for _, row_id, _, _ in entries}) != len(entries):
             raise ValueError("An indent row can only be issued once")
     except (KeyError, TypeError, ValueError) as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 400
+        return jsonify({"ok": False, "error": friendly_error(exc)}), 400
     conn = get_db()
     cur = conn.cursor()
 
@@ -2361,13 +2374,31 @@ def indent_issue(iid):
 
         cur.execute("UPDATE indents SET status='ISSUED' WHERE id=%s", (iid,))
         conn.commit()
-    except Exception:
+    except Exception as exc:
         conn.rollback()
-        raise
+        return jsonify({"ok": False, "error": friendly_error(exc)}), 500
     finally:
         cur.close()
         conn.close()
     return jsonify({"ok": True})
+
+
+# ---------- Friendly error pages (raw error user ko kabhi nahi) ----------
+@app.errorhandler(404)
+def not_found(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "error": "Ye page nahi mila"}), 404
+    return render_template("error.html", code=404,
+                           message="Ye page nahi mila. Dashboard se sahi option chuno."), 404
+
+
+@app.errorhandler(500)
+def server_error(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False,
+                        "error": "Kuch gadbad ho gayi. Dobara try karo."}), 500
+    return render_template("error.html", code=500,
+                           message="Kuch gadbad ho gayi. Thodi der baad dobara try karo."), 500
 
 
 if __name__ == "__main__":

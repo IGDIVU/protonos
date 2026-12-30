@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Store Indent</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Dashboard</a><b>📝 Store Indent</b></header>
+  <header class="topbar"><a href="/home">← Dashboard</a><b>📝 Store Indent</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
   {% if error %}<div class="error" style="margin:1rem">{{ error }}</div>{% endif %}
   {% if created %}<div class="success-message">Indent submitted successfully.</div>{% endif %}
 
@@ -41,5 +42,6 @@
       {% endif %}
     </section>
   </main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

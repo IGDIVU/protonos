@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Item Master</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Dashboard</a><b>Item Master</b></header>
+  <header class="topbar"><a href="/home">← Dashboard</a><b>Item Master</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   <main class="item-master-page">
     <section class="item-master-heading">
@@ -273,5 +274,6 @@
     document.querySelectorAll('.item-master-row').forEach(bindRowActions);
     applyItemFilters();
   </script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

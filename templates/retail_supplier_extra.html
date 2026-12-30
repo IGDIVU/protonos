@@ -2,8 +2,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Supplier Extra Details - Amar ERP</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head><body>
-<header class="topbar"><a href="/home">← Dashboard</a><b>🏭 Supplier Extra Details</b><a href="/logout">Logout</a></header>
+<header class="topbar"><a href="/home">← Dashboard</a><b>🏭 Supplier Extra Details</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></header>
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 

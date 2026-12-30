@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>New Purchase / GRN</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/store/grn">← Back</a><b>📥 Purchase Bill / GRN</b></header>
+  <header class="topbar"><a href="/store/grn">← Back</a><b>📥 Purchase Bill / GRN</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   {% if not suppliers %}
   <div class="add-form" style="display:block;margin:1rem;">
@@ -201,5 +202,6 @@
     });
     updateTotals();
   </script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Users - Admin</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>Users</b></header>
+  <header class="topbar"><a href="/home">← Back</a><b>Users</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   {% with messages = get_flashed_messages() %}
     {% if messages %}<div class="error" style="margin:1rem">{{ messages[0] }}</div>{% endif %}
@@ -17,6 +18,7 @@
     <input type="text" name="user_id" placeholder="User ID" required>
     <input type="password" name="password" placeholder="Password" required>
     <input type="text" name="full_name" placeholder="Full Name">
+    <input type="text" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4-digit PIN (optional)">
     <select name="role">
       <option value="admin">Admin</option>
       <option value="kitchen">Kitchen</option>
@@ -72,5 +74,6 @@
       });
     });
   </script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

@@ -2,8 +2,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head><body>
-<header class="topbar"><a href="/home">← Dashboard</a><b>{{ title }}</b><a href="/logout">Logout</a></header>
+<header class="topbar"><a href="/home">← Dashboard</a><b>{{ title }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></header>
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 {% if key=='recipe_costing' %}
@@ -37,4 +38,5 @@
 <tr>{% for k in rows[0].keys() %}<th>{{ k }}</th>{% endfor %}</tr>
 {% for r in rows %}<tr>{% for v in r.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
 </table></div>{% else %}<p>Abhi koi record nahi hai.</p>{% endif %}
-</main></body></html>
+</main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

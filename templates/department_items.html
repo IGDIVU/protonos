@@ -5,23 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Department Items - {{ dept_name }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
   <header class="topbar">
     <a href="/admin/departments">← Back</a>
     <b>{{ dept_name }} — Items</b>
-  </header>
+  <a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
-  <form method="POST" action="/admin/departments/items/{{ dept_id }}">
-    <p style="margin:1.2rem; font-size:.9rem; color:#64748b;">
+  <form method="GET" action="/admin/departments/assign/{{ dept_id }}">
+    <p style="margin:1.2rem; font-size:.9rem; color:var(--muted);">
       ✅ Jo items is department mein dikhne chahiye unhe tick karein.
     </p>
     <div style="margin:1.2rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:.6rem;">
       {% for it in all_items %}
-      <label style="display:flex; align-items:center; gap:.5rem; padding:.6rem; background:#fff; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,.04); cursor:pointer; font-size:.9rem;">
+      <label style="display:flex; align-items:center; gap:.5rem; padding:.6rem; background:var(--card); border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,.04); cursor:pointer; font-size:.9rem;">
         <input type="checkbox" name="item_ids" value="{{ it.id }}" {% if it.id in assigned %}checked{% endif %}>
         <span>{{ it.name }}</span>
-        <small style="color:#94a3b8;">({{ it.unit }})</small>
+        <small style="color:var(--muted);">({{ it.unit }})</small>
       </label>
       {% endfor %}
     </div>
@@ -31,5 +32,6 @@
       </button>
     </div>
   </form>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

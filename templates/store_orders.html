@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Orders - Amar ERP</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
   <header class="topbar">
     <a href="/home">← Dashboard</a>
     <b>🛒 Orders</b>
-    <a href="/logout">Logout</a>
+    <a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a>
   </header>
 
   <main class="store-orders-page">
@@ -116,5 +117,6 @@
     document.getElementById('refreshTotals').addEventListener('click', loadTotals);
     updateLinks();
   </script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

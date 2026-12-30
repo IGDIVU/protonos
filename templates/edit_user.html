@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Edit User - {{ edit_u.user_id }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
   <header class="topbar">
     <a href="/admin/users">← Back</a>
     <b>Edit User: {{ edit_u.user_id }}</b>
-  </header>
+  <a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   {% with messages = get_flashed_messages() %}
     {% if messages %}<div class="error" style="margin:1rem">{{ messages[0] }}</div>{% endif %}
@@ -31,6 +32,7 @@
     </select>
 
     <input type="password" name="password" placeholder="New password (leave blank to keep current)">
+    <input type="text" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Naya 4-digit PIN (khaali = purana rahega)">
 
     <div class="perm-box">
       {% for p in all_perms %}
@@ -51,5 +53,6 @@
       });
     });
   </script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

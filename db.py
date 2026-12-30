@@ -253,5 +253,52 @@ def get_db():
             created_at TIMESTAMP DEFAULT NOW())""")
         cur.execute("INSERT INTO app_schema_migrations (version) VALUES (4) ON CONFLICT DO NOTHING")
         conn.commit()
+
+    # ---- v5: company-wise user_id + PIN login ----
+    # Boss ki dikkat: nayi company banate time "admin already exists" error,
+    # kyunki purani DB mein users.user_id par GLOBAL unique tha. Har company
+    # ka admin "admin" hi rahega — unique ab (company_id, user_id) par hai.
+    cur.execute("SELECT to_regclass('users')")
+    if cur.fetchone()[0]:
+        # Sirf user_id wali purani global unique constraints hatao (safe:
+        # pehle composite unique pakka karo, data bilkul nahi chhuta).
+        cur.execute("""SELECT con.conname FROM pg_constraint con
+                       JOIN pg_class rel ON rel.oid=con.conrelid
+                       WHERE rel.relname='users' AND con.contype='u'
+                         AND (SELECT array_agg(att.attname ORDER BY att.attname)
+                              FROM unnest(con.conkey) k
+                              JOIN pg_attribute att
+                                ON att.attrelid=rel.oid AND att.attnum=k)
+                             = ARRAY['user_id']""")
+        old_constraints = [r[0] for r in cur.fetchall()]
+        # Sirf user_id par bane purane unique index bhi (constraint wale nahi)
+        cur.execute("""SELECT indexname FROM pg_indexes
+                       WHERE tablename='users'
+                         AND indexdef ILIKE 'CREATE UNIQUE INDEX%'
+                         AND indexdef ILIKE '%(user_id)%'
+                         AND indexname NOT IN
+                             (SELECT conname FROM pg_constraint
+                              WHERE conrelid='users'::regclass)""")
+        old_indexes = [r[0] for r in cur.fetchall()]
+        for name in old_constraints:
+            cur.execute(f'ALTER TABLE users DROP CONSTRAINT IF EXISTS "{name}"')
+        for name in old_indexes:
+            cur.execute(f'DROP INDEX IF EXISTS "{name}"')
+        cur.execute("""CREATE UNIQUE INDEX IF NOT EXISTS users_company_user_unique
+                       ON users (company_id, user_id)""")
+        # PIN login columns (additive)
+        for col in ("pin_hash VARCHAR(255)",
+                    "pin_failed_attempts INT DEFAULT 0",
+                    "pin_locked_until TIMESTAMP"):
+            cur.execute(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col}")
+        cur.execute("""CREATE TABLE IF NOT EXISTS pin_login_attempts (
+            id SERIAL PRIMARY KEY,
+            company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            success BOOLEAN DEFAULT FALSE,
+            attempted_at TIMESTAMP DEFAULT NOW())""")
+        cur.execute("""CREATE INDEX IF NOT EXISTS pin_attempts_company_time
+                       ON pin_login_attempts (company_id, attempted_at)""")
+        cur.execute("INSERT INTO app_schema_migrations (version) VALUES (5) ON CONFLICT DO NOTHING")
+        conn.commit()
     cur.close()
     return conn

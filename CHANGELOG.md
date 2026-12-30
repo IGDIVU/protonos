@@ -30,3 +30,31 @@
 - Masters, purchase/expiry returns, stock adjustment/wastage/opening,
   reorder, barcode, billing/POS, 16 reports CSV ke saath, audit log,
   favourites/recent, shortcuts. 21 tests pass.
+
+## 2026-12-30 — v5: PIN login, Direct Sale, premium dashboard (Boss feedback)
+- **Company-wise User ID fix**: purani global unique constraint
+  (`users_user_id_key`) hatakar `(company_id, user_id)` composite unique —
+  har company ka admin "admin" hi rahega. Raw DB error user ko kabhi nahi,
+  saaf Hinglish message (`ui_helpers.friendly_error`).
+- **PIN (passport) login** (`/login/pin`): sirf Company (code/naam) +
+  4-digit PIN, bade number pad ke saath. PIN hash, company ke andar unique,
+  8 galat koshish par 15 minute lock. PIN set: Settings (khud), Admin Users,
+  Master company page, nayi company banate time.
+- **Direct Sale** (`/store/sale`): store ka main flow, item chunte hi live
+  stock, qty par bacha stock, stock se zyada par laal warning + confirm,
+  item search stock ke saath. Side mein Pending Indents, ek click issue.
+  Billing screen par bhi live stock + overstock confirm.
+- **Premium dashboard**: top par 4 bade tools (Sale, Purchase, Reports,
+  Stock Management), neeche groups (Roz ka Kaam, Masters, Indent, System),
+  mobile bottom nav. Master dashboard bhi premium.
+- **Navigation A-to-Z**: top bar mein Sale/Purchase/Stock/Reports +
+  Settings/Help/About/Theme/Logout; naye Settings, Help, About pages.
+- **Dark/Light pakka**: har page par theme script (head mein, FOUC nahi),
+  choice localStorage + cookie mein yaad, saare cards/tables/inputs dono
+  mode mein saaf, header text fix.
+- **Responsive**: mobile 360 / tablet 768 / PC 1200 — tables scroll,
+  bade tap-target, horizontal overflow band, companies table mobile-safe.
+- **Poori codebase check**: saari Python files compile, JS syntax, saare
+  templates render, saare routes smoke test, dead link/form fix
+  (department_items), 500 par friendly error page.
+- Tests: 59 pass (22 naye).
