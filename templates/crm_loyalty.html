@@ -1,0 +1,54 @@
+{% extends "acc_base.html" %}
+{% block title %}Loyalty / Wallet{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">CRM</p><h1>⭐ Loyalty Points / Wallet</h1>
+<p>Customer ke points aur wallet balance yahan se add ya redeem karo.</p></div>
+<section class="summary-grid">
+  <div class="summary-card"><small>Kul Points (list mein)</small><b>{{ totals.points }} ⭐</b></div>
+  <div class="summary-card"><small>Kul Wallet Balance</small><b>₹{{ "%.2f"|format(totals.wallet) }}</b></div>
+  <div class="summary-card"><small>Customers</small><b>{{ customers|length }}</b></div>
+</section>
+
+<form method="post" action="{{ url_for('accounts.loyalty_adjust') }}" class="retail-form wide">
+  <h2>Points / Wallet Adjust</h2>
+  <label>Customer
+    <select name="customer_id" required><option value="">— customer chuno —</option>
+    {% for c in customers %}<option value="{{ c.id }}">{{ c.name }} ({{ c.phone or 'no phone' }}) — {{ c.loyalty_points }} pts, ₹{{ "%.0f"|format(c.wallet_balance) }} wallet</option>{% endfor %}
+    </select></label>
+  <label>Kya?<select name="kind"><option value="points">Loyalty Points</option>
+    <option value="wallet">Wallet Balance (₹)</option></select></label>
+  <label>Add ya Redeem?<select name="direction"><option value="add">Add (+)</option>
+    <option value="redeem">Redeem (−)</option></select></label>
+  <label>Amount / Points<input type="number" name="amount" step="0.01" min="0.01" required></label>
+  <label>Remarks<input name="remarks" placeholder="jaise: bill no / birthday gift"></label>
+  <button class="retail-btn">Save Karo ✅</button>
+</form>
+
+<form method="get" class="retail-form inline">
+  <label>Customer Dhundo<input name="q" value="{{ search }}" placeholder="Naam ya phone"></label>
+  <button class="retail-btn">Search</button>
+  {% if search %}<a class="retail-btn secondary" href="{{ url_for('accounts.loyalty') }}">Clear</a>{% endif %}
+</form>
+
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Customer</th><th>Phone</th><th>Points</th><th class="acc-num">Wallet</th><th class="acc-num">Due</th></tr></thead>
+<tbody>
+{% for c in customers %}<tr>
+  <td><a href="{{ url_for('accounts.customer_detail', customer_id=c.id) }}"><b>{{ c.name }}</b></a>
+      {% if c.code %}<br><small>{{ c.code }}</small>{% endif %}</td>
+  <td>{{ c.phone or '-' }}</td><td><b>{{ c.loyalty_points }} ⭐</b></td>
+  <td class="acc-num">₹{{ "%.2f"|format(c.wallet_balance) }}</td>
+  <td class="acc-num">₹{{ "%.2f"|format(c.outstanding) }}</td></tr>
+{% else %}<tr><td colspan="5">Koi customer nahi mila.</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2>Recent Transactions</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Time</th><th>Customer</th><th>Points Change</th><th>Balance After</th><th>Remarks</th></tr></thead>
+<tbody>
+{% for t in transactions %}<tr><td>{{ t.created_at }}</td><td>{{ t.customer_name }}</td>
+<td>{{ '%+d'|format(t.points_change) }}</td><td>{{ t.balance_after }}</td>
+<td>{{ t.remarks or '-' }}</td></tr>
+{% else %}<tr><td colspan="5">Abhi koi transaction nahi hai.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

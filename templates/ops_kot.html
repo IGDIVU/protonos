@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOT - PortionOS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<style>
+.ops-wrap{max-width:1120px;margin:0 auto;padding:1.2rem 1rem 5rem}
+.ops-hero{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border-radius:20px;padding:1.3rem 1.4rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+.ops-hero h1{margin:.1rem 0;font-size:1.55rem}.ops-hero p{margin:0;opacity:.92}
+.ops-nav{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.ops-nav a{padding:.5rem .9rem;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--text);text-decoration:none;font-weight:600;font-size:.88rem}
+.ops-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.9rem;margin:1rem 0}
+.ops-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1rem;box-shadow:var(--shadow)}
+.ops-card h3{margin:.2rem 0}.ops-card small{color:var(--muted)}
+.badge{display:inline-block;padding:.18rem .6rem;border-radius:999px;font-size:.75rem;font-weight:800}
+.b-FREE,.b-APPROVED,.b-RECEIVED,.b-FINAL,.b-SERVED{background:#dcfce7;color:#166534}
+.b-OCCUPIED,.b-PREPARING,.b-PARTIAL,.b-IN_PROGRESS{background:#fef9c3;color:#854d0e}
+.b-BILLING,.b-OPEN,.b-PENDING,.b-DRAFT{background:#dbeafe;color:#1e40af}
+.b-READY{background:#ede9fe;color:#5b21b6}
+.b-CANCELLED,.b-REJECTED,.b-MERGED{background:#fee2e2;color:#b91c1c}
+.ops-form{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.1rem;box-shadow:var(--shadow);display:grid;gap:.7rem;margin-bottom:1.2rem}
+.ops-form.inline{display:flex;flex-wrap:wrap;align-items:end}
+.ops-form label{display:grid;gap:.3rem;font-weight:600;font-size:.9rem}
+.ops-form input,.ops-form select,.ops-form textarea{padding:.62rem .8rem;border:1.5px solid var(--border);border-radius:10px;font:inherit;background:var(--input-bg,#fff);color:var(--text)}
+.ops-line{display:flex;gap:.5rem;flex-wrap:wrap}.ops-line>*{flex:1;min-width:120px}
+.btn{display:inline-block;padding:.68rem 1.2rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:12px;font-weight:700;cursor:pointer;text-decoration:none;font:inherit}
+.btn.secondary{background:var(--card2,#eef2ff);color:var(--text);border:1px solid var(--border)}
+.btn.danger{background:linear-gradient(135deg,#dc2626,#ef4444)}
+.btn.small{padding:.4rem .8rem;font-size:.85rem}
+.ops-table-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);margin-bottom:1.2rem}
+.ops-table{width:100%;border-collapse:collapse;min-width:560px}
+.ops-table th,.ops-table td{padding:.6rem .8rem;text-align:left;border-bottom:1px solid var(--border);font-size:.92rem}
+.ops-table th{background:var(--card2,#eef2ff)}
+.ops-table input{width:90px;padding:.35rem;border:1px solid var(--border);border-radius:8px;background:var(--input-bg,#fff);color:var(--text)}
+.flash{background:#dcfce7;color:#166534;padding:.8rem 1rem;border-radius:10px;margin-bottom:1rem;font-weight:600}
+.stats{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.stats div{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1rem 1.3rem;box-shadow:var(--shadow);display:grid}
+.stats b{font-size:1.4rem}.stats small{color:var(--muted)}
+details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:700}
+@media(max-width:640px){.ops-grid{grid-template-columns:1fr 1fr}.ops-hero h1{font-size:1.25rem}.btn{width:auto}}
+@media print{.topbar,.ops-nav,.btn,.ops-form{display:none!important}}
+</style></head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>KOT</b>
+<button type="button" data-theme-toggle class="nav-theme">🌙</button>
+<a href="/logout">Logout</a></header>
+<main class="ops-wrap">
+<div class="ops-hero"><h1>🍽️ KOT — Kitchen Order</h1><p>Table ya department ke liye order, phir ek click mein bill</p></div>
+
+<nav class="ops-nav">
+<a href="/ops/tables">🪑 Tables</a><a href="/ops/kot">🍽️ KOT</a>
+<a href="/ops/billing">🧾 Billing</a><a href="/ops/session">💵 Shift</a>
+<a href="/ops/po">📋 Purchase Order</a><a href="/ops/po/suggest">🔔 Reorder</a>
+<a href="/ops/godowns">🏬 Godowns</a><a href="/ops/godown-stock">🚚 Transfer</a>
+<a href="/ops/stock-audit">📦 Stock Audit</a><a href="/ops/approvals">✅ Approvals</a>
+</nav>
+
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<form class="ops-form" method="post" id="kot-form">
+<div class="ops-line">
+<label>Table<select name="table_id"><option value="">— Takeaway / koi nahi —</option>
+{% for t in tables %}<option value="{{ t.id }}">{{ t.name }} ({{ t.status }})</option>{% endfor %}</select></label>
+<label>Department<select name="department_id"><option value="">— chuno —</option>
+{% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></label>
+<label>Type<select name="order_type"><option>DINE_IN</option><option>TAKEAWAY</option><option>DELIVERY</option></select></label>
+<label>Remarks<input name="remarks" placeholder="Kam mirchi..."></label></div>
+<div id="kot-lines">
+<div class="ops-line kot-line">
+<label>Item<select name="item_id"><option value="">— item —</option>
+{% for i in items %}<option value="{{ i.id }}" data-price="{{ i.selling_price }}">{{ i.name }} (₹{{ i.selling_price }}, stock {{ i.stock }})</option>{% endfor %}</select></label>
+<label>ya Recipe<select name="recipe_id"><option value="">— recipe —</option>
+{% for r in recipes %}<option value="{{ r.id }}" data-price="{{ r.selling_price }}">{{ r.name }} (₹{{ r.selling_price }})</option>{% endfor %}</select></label>
+<label>Qty<input name="qty" type="number" step="any" min="0" value="1"></label>
+<label>Rate (khaali = master price)<input name="rate" type="number" step="any" min="0"></label>
+</div></div>
+<div><button type="button" class="btn secondary small" onclick="addLine()">+ Line</button>
+<button class="btn">KOT Banao</button></div></form>
+<p>{% for s in statuses %}<a class="btn secondary small" href="/ops/kot?status={{ s }}">{{ s }}</a> {% endfor %}
+<a class="btn secondary small" href="/ops/kot">Sab</a></p>
+{% for k in kots %}
+<div class="ops-card" style="margin-bottom:.8rem">
+<span class="badge b-{{ k.status }}">{{ k.status }}</span>
+<b>{{ k.kot_no or ('KOT-' ~ k.id) }}</b>
+<small>{{ k.table_name or k.order_type }}{% if k.department_name %} · {{ k.department_name }}{% endif %}
+· {{ k.created_at }} · {{ k.created_name or '' }}</small>
+<ul>{% for i in k['items'] %}<li>{{ i.name }} × {{ i.qty }} @ ₹{{ i.rate }}</li>{% endfor %}</ul>
+<p><b>Total ₹{{ '%.2f'|format(k.total) }}</b></p>
+{% for ns in k.next_statuses %}
+<form method="post" action="/ops/kot/{{ k.id }}/status" style="display:inline">
+<input type="hidden" name="status" value="{{ ns }}">
+<button class="btn small {% if ns=='CANCELLED' %}danger{% else %}secondary{% endif %}">{{ ns }}</button></form>
+{% endfor %}
+{% if not k.bill_id and k.status!='CANCELLED' %}
+<form method="post" action="/ops/kot/{{ k.id }}/bill" style="display:inline">
+<button class="btn small">🧾 Bill Banao (stock auto-deduct)</button></form>
+{% elif k.bill_id %}<a class="btn small secondary" href="/ops/billing">Bill #{{ k.bill_id }} dekho</a>{% endif %}
+</div>
+{% else %}<p>Is status ka koi KOT nahi hai.</p>{% endfor %}
+
+</main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+<script>
+function addLine(){var l=document.querySelector('.kot-line').cloneNode(true);
+l.querySelectorAll('input').forEach(function(x){x.value=x.name==='qty'?1:''});
+l.querySelectorAll('select').forEach(function(x){x.selectedIndex=0});
+document.getElementById('kot-lines').appendChild(l);}
+</script>
+</body></html>

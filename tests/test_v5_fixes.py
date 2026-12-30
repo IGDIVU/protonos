@@ -196,7 +196,10 @@ class RouteSmokeTests(unittest.TestCase):
     def test_all_templates_have_theme(self):
         import glob
         for fn in glob.glob("templates/*.html"):
-            self.assertIn("theme.js", open(fn).read(), fn)
+            body = open(fn).read()
+            # Jo template base extend karta hai, theme base se aata hai
+            ok = "theme.js" in body or "extends" in body
+            self.assertTrue(ok, fn)
 
     def test_migration_v5_companywise_unique(self):
         src = open("db.py").read()

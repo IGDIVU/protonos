@@ -1,0 +1,55 @@
+{% extends "acc_base.html" %}
+{% block title %}Profit &amp; Loss{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">Accounts</p><h1>📈 Profit &amp; Loss</h1>
+<p>Mahine-wise hisaab. COGS item ke avg_cost se approx hai, isliye net profit bhi approx samjho.</p></div>
+
+<form method="get" class="retail-form inline">
+  <label>From<input type="date" name="from" value="{{ date_from }}"></label>
+  <label>To<input type="date" name="to" value="{{ date_to }}"></label>
+  <button class="retail-btn">Show</button>
+  <a class="retail-btn secondary" href="?from={{ date_from }}&to={{ date_to }}&format=csv">⬇ CSV Export</a>
+  <button type="button" class="retail-btn secondary" onclick="window.print()">🖨️ Print</button>
+</form>
+
+<section class="summary-grid">
+  <div class="summary-card"><small>🛒 Sale (ex-GST)</small><b>₹{{ "%.0f"|format(totals.sale) }}</b></div>
+  <div class="summary-card"><small>Gross Profit ({{ totals.gross_margin_percent }}%)</small><b>₹{{ "%.0f"|format(totals.gross_profit) }}</b></div>
+  <div class="summary-card {{ 'good' if totals.net_profit >= 0 else 'warn' }}"><small>Net Profit ({{ totals.net_margin_percent }}%)</small><b>₹{{ "%.0f"|format(totals.net_profit) }}</b></div>
+  <div class="summary-card"><small>Food Cost %</small><b>{{ totals.food_cost_percent }}%</b></div>
+</section>
+
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Month</th><th>Bills</th><th class="acc-num">Sale</th><th class="acc-num">Purchase</th>
+<th class="acc-num">COGS</th><th class="acc-num">Gross Profit</th><th class="acc-num">Expenses</th>
+<th class="acc-num">Salary</th><th class="acc-num">Other Income</th><th class="acc-num">Net Profit</th><th class="acc-num">Net %</th></tr></thead>
+<tbody>
+{% for r in rows %}<tr>
+  <td><b>{{ r.label }}</b></td><td>{{ r.bills }}</td>
+  <td class="acc-num">{{ "%.2f"|format(r.sale) }}</td>
+  <td class="acc-num">{{ "%.2f"|format(r.purchase) }}</td>
+  <td class="acc-num">{{ "%.2f"|format(r.cogs) }}</td>
+  <td class="acc-num">{{ "%.2f"|format(r.gross_profit) }}</td>
+  <td class="acc-num">{{ "%.2f"|format(r.expenses) }}</td>
+  <td class="acc-num">{{ "%.2f"|format(r.salary_cost) }}</td>
+  <td class="acc-num">{{ "%.2f"|format(r.other_income) }}</td>
+  <td class="acc-num"><b>{{ "%.2f"|format(r.net_profit) }}</b></td>
+  <td class="acc-num">{{ r.net_margin_percent }}%</td></tr>
+{% else %}<tr><td colspan="11">Is period mein data nahi hai.</td></tr>{% endfor %}
+{% if rows %}<tr>
+  <td><b>TOTAL</b></td><td><b>{{ totals.bills }}</b></td>
+  <td class="acc-num"><b>{{ "%.2f"|format(totals.sale) }}</b></td>
+  <td class="acc-num"><b>{{ "%.2f"|format(totals.purchase) }}</b></td>
+  <td class="acc-num"><b>{{ "%.2f"|format(totals.cogs) }}</b></td>
+  <td class="acc-num"><b>{{ "%.2f"|format(totals.gross_profit) }}</b></td>
+  <td class="acc-num"><b>{{ "%.2f"|format(totals.expenses) }}</b></td>
+  <td class="acc-num"><b>{{ "%.2f"|format(totals.salary_cost) }}</b></td>
+  <td class="acc-num"><b>{{ "%.2f"|format(totals.other_income) }}</b></td>
+  <td class="acc-num"><b>{{ "%.2f"|format(totals.net_profit) }}</b></td>
+  <td class="acc-num"><b>{{ totals.net_margin_percent }}%</b></td></tr>{% endif %}
+</tbody></table></div>
+<p class="retail-note">Formula: Gross = Sale − COGS (bika hua maal avg_cost par).
+Net = Gross − Expenses − Salary Cost + Other Income. Purchase column jaankari ke
+liye hai, alag se minus nahi hota (warna double counting). Salary expense
+category yahan nahi judti, salary slips se aati hai.</p>
+{% endblock %}

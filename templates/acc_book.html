@@ -1,0 +1,37 @@
+{% extends "acc_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">Accounts</p><h1>{{ '💵' if book_key=='cash-book' else '🏦' }} {{ title }}</h1>
+<p>Sale + income andar, expense + supplier payment + salary bahar. Har line ke baad running balance.</p></div>
+
+<form method="get" class="retail-form inline">
+  <label>From<input type="date" name="from" value="{{ date_from }}"></label>
+  <label>To<input type="date" name="to" value="{{ date_to }}"></label>
+  <button class="retail-btn">Show</button>
+  <a class="retail-btn secondary" href="?from={{ date_from }}&to={{ date_to }}&format=csv">⬇ CSV Export</a>
+  <button type="button" class="retail-btn secondary" onclick="window.print()">🖨️ Print</button>
+</form>
+
+<section class="summary-grid">
+  <div class="summary-card"><small>Opening Balance</small><b>₹{{ "%.2f"|format(opening) }}</b></div>
+  <div class="summary-card good"><small>⬇️ Kul In</small><b>₹{{ "%.2f"|format(total_in) }}</b></div>
+  <div class="summary-card warn"><small>⬆️ Kul Out</small><b>₹{{ "%.2f"|format(total_out) }}</b></div>
+  <div class="summary-card"><small>Closing Balance</small><b>₹{{ "%.2f"|format(closing) }}</b></div>
+</section>
+
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Date</th><th>Particulars</th><th>Ref</th><th class="acc-num">In (₹)</th><th class="acc-num">Out (₹)</th><th class="acc-num">Balance (₹)</th></tr></thead>
+<tbody>
+<tr><td>{{ date_from }}</td><td><b>Opening Balance</b></td><td>-</td><td></td><td></td>
+    <td class="acc-num"><b>₹{{ "%.2f"|format(opening) }}</b></td></tr>
+{% for e in entries %}<tr>
+  <td>{{ e.dt }}</td><td>{{ e.particulars }}</td><td>{{ e.ref or '-' }}</td>
+  <td class="acc-num">{{ "%.2f"|format(e.amount_in) if e.amount_in else '' }}</td>
+  <td class="acc-num">{{ "%.2f"|format(e.amount_out) if e.amount_out else '' }}</td>
+  <td class="acc-num">₹{{ "%.2f"|format(e.balance) }}</td></tr>
+{% else %}<tr><td colspan="6">Is period mein koi entry nahi hai.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="retail-note">Note: Split payment wale bill mein har mode alag gina jata hai,
+warna bill ka tender mode. Customer udhaar payment yahan nahi aata — wo
+<a href="{{ url_for('accounts.customer_ledger') }}">customer ledger</a> mein hai.</p>
+{% endblock %}

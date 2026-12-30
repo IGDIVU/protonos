@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6366f1">
+  <link rel="manifest" href="/manifest.json">
+  <title>Admin Dashboard - PortionOS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <style>
+    .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.9rem;margin:1rem 0}
+    .summary-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1rem;box-shadow:var(--shadow,0 2px 10px rgba(0,0,0,.06))}
+    .summary-card small{display:block;color:var(--muted);font-weight:600;margin-bottom:.35rem}
+    .summary-card b{font-size:1.45rem;line-height:1.1}
+    .summary-card.warn b{color:#dc2626}
+    @media (max-width:480px){.summary-grid{grid-template-columns:1fr 1fr}.summary-card b{font-size:1.2rem}}
+
+    .chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;margin:1rem 0}
+    .chart-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1rem;box-shadow:var(--shadow,0 2px 10px rgba(0,0,0,.06))}
+    .chart-card h3{margin:.1rem 0 .7rem;font-size:1rem}
+    .chart-card canvas{width:100%}
+    .chart-legend{font-size:.82rem;color:var(--muted);margin-top:.5rem}
+    .dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+    .dot-sale{background:#6366f1}.dot-pur{background:#f59e0b}
+    .mini-list{list-style:none;margin:0;padding:0}
+    .mini-list li{display:flex;gap:.6rem;align-items:baseline;padding:.42rem 0;border-bottom:1px dashed var(--border)}
+    .mini-list li span{flex:1}
+    .mini-list small{color:var(--muted)}
+    .muted{color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="profile">👑 {{ user_name }} <small>Admin</small></div>
+    <nav class="app-nav">
+      <a href="/reports">📊 Reports</a>
+      <a href="/admin/users">👥 Users</a>
+      <a href="/admin/departments">🏢 Departments</a>
+      <a href="/settings">⚙️ Settings</a>
+      <a href="/help">❓ Help</a>
+      <button type="button" data-theme-toggle class="nav-theme">🌙</button>
+      <a href="/logout">Logout</a>
+    </nav>
+  </header>
+
+  <main class="store-dashboard">
+    <div class="dash-hero">
+      <div>
+        <p class="dash-eyebrow">Admin Dashboard</p>
+        <h1>Namaste, {{ user_name }} 👋</h1>
+        <p>Poori company ek nazar mein — aaj ka hisaab upar, management neeche.</p>
+      </div>
+    </div>
+
+    <section class="summary-grid" aria-label="Aaj ka summary">
+      <div class="summary-card"><small>🛒 Aaj ki Sale</small><b>₹{{ "%.0f"|format(summary.today_sale or 0) }}</b></div>
+      <div class="summary-card"><small>📥 Aaj ki Purchase</small><b>₹{{ "%.0f"|format(summary.today_purchase or 0) }}</b></div>
+      <div class="summary-card"><small>📦 Stock Value</small><b>₹{{ "%.0f"|format(summary.stock_value or 0) }}</b></div>
+      <div class="summary-card warn"><small>🔔 Low Stock Items</small><b>{{ summary.low_stock or 0 }}</b></div>
+      <div class="summary-card"><small>⏳ Pending Indents</small><b>{{ summary.pending_indents or 0 }}</b></div>
+      <div class="summary-card"><small>👥 Users · 🏢 Departments</small><b>{{ summary.users or 0 }} · {{ summary.departments or 0 }}</b></div>
+    </section>
+
+
+    <section class="summary-grid" aria-label="Comparison">
+      <div class="summary-card"><small>📅 Is Hafte ki Sale</small><b>₹{{ "%.0f"|format(analytics.week_sale) }}</b>
+        {% if analytics.week_change is not none %}<small style="color:{{ '#16a34a' if analytics.week_change>=0 else '#dc2626' }}">{{ '▲' if analytics.week_change>=0 else '▼' }} {{ analytics.week_change }}% pichhle hafte se</small>{% endif %}</div>
+      <div class="summary-card"><small>🗓️ Is Mahine ki Sale</small><b>₹{{ "%.0f"|format(analytics.month_sale) }}</b>
+        {% if analytics.month_change is not none %}<small style="color:{{ '#16a34a' if analytics.month_change>=0 else '#dc2626' }}">{{ '▲' if analytics.month_change>=0 else '▼' }} {{ analytics.month_change }}% pichhle mahine se</small>{% endif %}</div>
+      <div class="summary-card"><small>🧾 Aaj ke Bills · Avg Bill</small><b>{{ analytics.today_bills }} · ₹{{ "%.0f"|format(analytics.avg_bill) }}</b></div>
+      <div class="summary-card"><small>👨‍🍳 Staff Present Aaj</small><b>{{ analytics.staff_present }} / {{ analytics.staff_total }}</b></div>
+      <div class="summary-card"><small>💸 Customer Due · Supplier Due</small><b>₹{{ "%.0f"|format(analytics.customer_due) }} · ₹{{ "%.0f"|format(analytics.supplier_due) }}</b></div>
+      <div class="summary-card"><small>🧮 Is Mahine ka Kharcha</small><b>₹{{ "%.0f"|format(analytics.expense_month) }}</b></div>
+    </section>
+
+    <section class="chart-grid">
+      <div class="chart-card">
+        <h3>📈 Sale vs Purchase — pichhle 14 din</h3>
+        <canvas id="trendChart" height="180"></canvas>
+        <p class="chart-legend"><span class="dot dot-sale"></span> Sale &nbsp; <span class="dot dot-pur"></span> Purchase</p>
+      </div>
+      <div class="chart-card">
+        <h3>🥧 Category Sale (30 din)</h3>
+        <canvas id="catChart" height="180"></canvas>
+        <div id="catLegend" class="chart-legend"></div>
+      </div>
+      <div class="chart-card">
+        <h3>🏆 Top Items (30 din)</h3>
+        {% if analytics.top_items %}<ol class="mini-list">
+          {% for t in analytics.top_items %}<li><span>{{ t.name }}</span><b>₹{{ "%.0f"|format(t.amount) }}</b><small>{{ t.qty }} qty</small></li>{% endfor %}
+        </ol>{% else %}<p class="muted">Abhi sale data nahi hai.</p>{% endif %}
+      </div>
+    </section>
+
+    <section class="chart-grid">
+      <div class="chart-card">
+        <h3>🔔 Low Stock Alert</h3>
+        {% if analytics.low_stock_list %}<ul class="mini-list">
+          {% for i in analytics.low_stock_list %}<li><span>{{ i.name }}</span><b style="color:#dc2626">{{ i.qty }}</b><small>min {{ i.min }}</small></li>{% endfor %}
+        </ul><a href="/ops/po/suggest">➕ Purchase Order suggestion dekho</a>
+        {% else %}<p class="muted">Sab stock theek hai ✅</p>{% endif %}
+      </div>
+      <div class="chart-card">
+        <h3>⏰ Expiry Alert (7 din)</h3>
+        {% if analytics.expiry_list %}<ul class="mini-list">
+          {% for e in analytics.expiry_list %}<li><span>{{ e.name }} ({{ e.batch }})</span><b>{{ e.expiry }}</b><small>{{ e.qty }} qty</small></li>{% endfor %}
+        </ul>{% else %}<p class="muted">Expiry paas wala stock nahi hai ✅</p>{% endif %}
+      </div>
+      <div class="chart-card">
+        <h3>✅ Pending Approvals ({{ analytics.pending_approvals }})</h3>
+        {% if analytics.approvals %}<ul class="mini-list">
+          {% for a in analytics.approvals %}<li><span>{{ a.title or a.type }}</span><b>₹{{ "%.0f"|format(a.amount) }}</b></li>{% endfor %}
+        </ul><a href="/ops/approvals">Approvals kholo →</a>
+        {% else %}<p class="muted">Koi approval pending nahi hai ✅</p>{% endif %}
+        <h3 style="margin-top:1rem">🕘 Recent Activity</h3>
+        {% if analytics.activity %}<ul class="mini-list">
+          {% for a in analytics.activity %}<li><span>{{ a.action }} · {{ a.entity }}</span><small>{{ a.at }}</small></li>{% endfor %}
+        </ul>{% else %}<p class="muted">Abhi activity nahi hai.</p>{% endif %}
+      </div>
+    </section>
+
+    <h2 class="dash-section">Pro Modules</h2>
+    <section class="store-card-grid">
+      <a class="store-action-card" href="/staff"><span class="store-action-icon">👨‍🍳</span><b>Staff + Salary</b><small>Attendance, advance, salary slip</small></a>
+      <a class="store-action-card" href="/ops/tables"><span class="store-action-icon">🍽️</span><b>Tables + KOT</b><small>Table billing, kitchen tickets</small></a>
+      <a class="store-action-card" href="/ops/po"><span class="store-action-icon">📋</span><b>Purchase Orders</b><small>PO → GRN → payment flow</small></a>
+      <a class="store-action-card" href="/ops/godowns"><span class="store-action-icon">🏬</span><b>Godown / Transfer</b><small>Multi-godown stock</small></a>
+      <a class="store-action-card" href="/ops/stock-audit"><span class="store-action-icon">🔍</span><b>Stock Audit</b><small>Physical count, variance</small></a>
+      <a class="store-action-card" href="/accounts/expenses"><span class="store-action-icon">🧮</span><b>Accounts</b><small>Kharcha, cash/bank, P&amp;L, GST, Tally</small></a>
+      <a class="store-action-card" href="/crm/loyalty"><span class="store-action-icon">🎁</span><b>CRM + Loyalty</b><small>Points, wallet, coupons</small></a>
+      <a class="store-action-card" href="/reports/advanced"><span class="store-action-icon">📈</span><b>Advanced Reports</b><small>Hourly, food cost, top/slow items</small></a>
+      <a class="store-action-card" href="/ops/session"><span class="store-action-icon">💵</span><b>Cashier Shift</b><small>Shift open/close, cash milan</small></a>
+      <a class="store-action-card" href="/ops/approvals"><span class="store-action-icon">✅</span><b>Approvals</b><small>Discount/wastage/price approval</small></a>
+    </section>
+
+    <h2 class="dash-section">Management</h2>
+    <section class="store-card-grid">
+      <a class="store-action-card" href="/admin/users">
+        <span class="store-action-icon">👥</span><b>Users</b>
+        <small>User banao, role aur PIN set karo</small></a>
+      <a class="store-action-card" href="/admin/departments">
+        <span class="store-action-icon">🏢</span><b>Departments</b>
+        <small>Kitchen, store aur baaki departments</small></a>
+      <a class="store-action-card" href="/admin/items">
+        <span class="store-action-icon">🏷️</span><b>Item Master</b>
+        <small>Veg + store items add/edit</small></a>
+      <a class="store-action-card" href="/masters">
+        <span class="store-action-icon">🗂️</span><b>All Masters</b>
+        <small>Category, GST/HSN, customer, tender, area</small></a>
+      <a class="store-action-card" href="/store/suppliers">
+        <span class="store-action-icon">🏭</span><b>Suppliers</b>
+        <small>Supplier records aur price history</small></a>
+      <a class="store-action-card" href="/reports">
+        <span class="store-action-icon">📊</span><b>Reports</b>
+        <small>Sale, purchase, stock, margin — CSV export</small></a>
+    </section>
+
+    <h2 class="dash-section">Store Tools</h2>
+    <section class="top-tools" aria-label="Store tools">
+      <a class="top-tool tool-sale" href="/store/sale">
+        <span class="top-tool-icon">🛒</span>
+        <b>Sale</b><small>Direct sale, live stock ke saath</small>
+      </a>
+      <a class="top-tool tool-purchase" href="/store/grn/new">
+        <span class="top-tool-icon">📥</span>
+        <b>Purchase</b><small>Supplier bill / GRN, stock badhao</small>
+      </a>
+      <a class="top-tool tool-stock" href="/store/stock">
+        <span class="top-tool-icon">📦</span>
+        <b>Stock Management</b><small>Current stock, count, ledger</small>
+      </a>
+      <a class="top-tool tool-reports" href="/billing">
+        <span class="top-tool-icon">🧾</span>
+        <b>Billing / POS</b><small>Bill, hold/recall, day-end</small>
+      </a>
+    </section>
+
+    <h2 class="dash-section">System</h2>
+    <section class="store-card-grid">
+      <a class="store-action-card" href="/settings">
+        <span class="store-action-icon">⚙️</span><b>Settings</b>
+        <small>Theme, PIN, company settings</small></a>
+      <a class="store-action-card" href="/help">
+        <span class="store-action-icon">❓</span><b>Help</b>
+        <small>Sale, GRN, PIN — kaise use karein</small></a>
+      <a class="store-action-card" href="/about">
+        <span class="store-action-icon">ℹ️</span><b>About</b>
+        <small>App aur company jaankari</small></a>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <a href="/home">🏠<span>Home</span></a>
+    <a href="/reports">📊<span>Reports</span></a>
+    <a href="/admin/users">👥<span>Users</span></a>
+    <a href="/store/stock">📦<span>Stock</span></a>
+    <a href="/settings">⚙️<span>Settings</span></a>
+  </nav>
+
+<script>
+(function(){
+  var labels={{ analytics.trend_labels|tojson }}, sale={{ analytics.trend_sale|tojson }},
+      pur={{ analytics.trend_purchase|tojson }}, cats={{ analytics.categories|tojson }};
+  function setup(id){var c=document.getElementById(id);if(!c)return null;
+    var r=c.getBoundingClientRect();c.width=r.width*2;c.height=360;
+    var x=c.getContext('2d');x.scale(2,2);return [x,r.width,180];}
+  var t=setup('trendChart');
+  if(t){var x=t[0],W=t[1],H=t[2],pad=28,max=Math.max.apply(null,sale.concat(pur).concat([1]));
+    x.strokeStyle='rgba(128,128,128,.35)';x.beginPath();x.moveTo(pad,8);x.lineTo(pad,H-22);x.lineTo(W-6,H-22);x.stroke();
+    x.fillStyle='rgba(128,128,128,.9)';x.font='10px sans-serif';
+    x.fillText('₹'+Math.round(max),2,14);
+    function line(data,color){x.strokeStyle=color;x.lineWidth=2.4;x.beginPath();
+      data.forEach(function(v,i){var px=pad+(W-pad-12)*(data.length<2?0:i/(data.length-1)),
+        py=H-22-(H-38)*(v/max);i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();
+      x.fillStyle=color;data.forEach(function(v,i){var px=pad+(W-pad-12)*(data.length<2?0:i/(data.length-1)),
+        py=H-22-(H-38)*(v/max);x.beginPath();x.arc(px,py,2.6,0,7);x.fill();});}
+    line(sale,'#6366f1');line(pur,'#f59e0b');
+    labels.forEach(function(l,i){if(i%2===0){x.fillStyle='rgba(128,128,128,.9)';
+      x.fillText(l,pad+(W-pad-12)*(labels.length<2?0:i/(labels.length-1))-12,H-8);}});}
+  var c2=setup('catChart');
+  if(c2){var y=c2[0],W2=c2[1],colors=['#6366f1','#f59e0b','#10b981','#ef4444','#06b6d4','#a855f7'],
+      total=cats.reduce(function(a,c){return a+c.amount;},0),start=-Math.PI/2,legend='';
+    if(total>0){cats.forEach(function(c,i){var ang=Math.PI*2*c.amount/total;
+        y.fillStyle=colors[i%6];y.beginPath();y.moveTo(W2/2,88);
+        y.arc(W2/2,88,72,start,start+ang);y.closePath();y.fill();start+=ang;
+        legend+='<span class="dot" style="background:'+colors[i%6]+'"></span> '+c.name+' ₹'+Math.round(c.amount)+' &nbsp; ';});
+      y.globalCompositeOperation='destination-out';y.beginPath();y.arc(W2/2,88,40,0,7);y.fill();
+      y.globalCompositeOperation='source-over';
+    } else {legend='Abhi category sale data nahi hai.';}
+    document.getElementById('catLegend').innerHTML=legend;}
+})();
+</script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body>
+</html>

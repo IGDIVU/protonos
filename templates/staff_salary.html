@@ -1,0 +1,90 @@
+{% extends "staff_base.html" %}
+{% block title %}Salary Slip{% endblock %}
+{% block content %}
+<div class="staff-hero">
+  <p class="dash-eyebrow">Salary Slips</p>
+  <h1>💰 {{ month_name }} {{ year }} ki Salary</h1>
+  <p>Attendance se saare staff ki salary ek click mein calculate karo. Leave paid maani jayegi.</p>
+</div>
+
+<form class="retail-form inline wide" method="get" action="/staff/salary">
+  <label>Month
+    <select name="month">
+      {% for i in range(1,13) %}
+      <option value="{{ i }}" {% if i == month %}selected{% endif %}>{{ month_names[i] }}</option>
+      {% endfor %}
+    </select></label>
+  <label>Year <input type="number" name="year" value="{{ year }}" min="2000" max="2100" style="width:110px"></label>
+  <button class="retail-btn secondary" type="submit">Us Mahine ki Slips Dekho</button>
+</form>
+
+<form method="post" action="/staff/salary"
+      onsubmit="return confirm('{{ month_name }} {{ year }} ki salary attendance se calculate kar dein? DRAFT slips update ho jayengi, PAID wali nahi chhuengi.')">
+  <input type="hidden" name="month" value="{{ month }}">
+  <input type="hidden" name="year" value="{{ year }}">
+  <div class="staff-actions">
+    <button class="retail-btn" type="submit">🧮 Salary Calculate Karo ({{ month_name }} {{ year }})</button>
+    <a class="retail-btn secondary" href="/staff/attendance/report?month={{ month }}&year={{ year }}">📋 Pehle Attendance Check Karo</a>
+  </div>
+</form>
+<p class="retail-note">📌 Formula: Payable din = Present + Half ka aadha + Leave (paid).
+  Monthly = salary × payable din ÷ {{ days_in_month }} din. Daily = dihadi × payable din.
+  Overtime = ghante × rate. Bacha advance net se zyada kabhi nahi katega.</p>
+
+{% if slips %}
+<section class="staff-grid" aria-label="Salary summary">
+  <div class="staff-stat"><small>🧾 Kul Slips</small><b>{{ slips|length }}</b></div>
+  <div class="staff-stat"><small>💰 Kul Net Salary</small><b>₹{{ '%.0f'|format(totals.net) }}</b></div>
+  <div class="staff-stat"><small>✅ Paid ({{ totals.paid }} slip)</small><b>₹{{ '%.0f'|format(totals.paid_net) }}</b></div>
+  <div class="staff-stat warn"><small>⏳ Dena Baki ({{ totals.draft }} slip)</small><b>₹{{ '%.0f'|format(totals.pending_net) }}</b></div>
+  <div class="staff-stat"><small>💸 Advance Kata</small><b>₹{{ '%.0f'|format(totals.advance) }}</b></div>
+</section>
+
+<div class="retail-table-wrap">
+<table class="retail-table">
+  <thead><tr>
+    <th>Staff</th><th>Attendance</th><th class="num">Gross + OT</th>
+    <th class="num">Advance Kata</th><th class="num">Other Deduction</th>
+    <th class="num">Net Dena Hai</th><th>Status</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for s in slips %}
+    <tr>
+      <td><b>{{ s.staff_name }}</b>
+        {% if s.staff_role %}<br><small>{{ s.staff_role }}</small>{% endif %}
+        <br><small>{{ 'Daily dihadi' if s.salary_type == 'DAILY' else 'Monthly salary' }}</small></td>
+      <td><small>✅ {{ s.present_days }} · ❌ {{ s.absent_days }} ·
+        🌗 {{ s.half_days }} · 🏖️ {{ s.leave_days }}
+        {% if s.overtime_hours and s.overtime_hours > 0 %}<br>⏰ OT {{ s.overtime_hours }} ghante{% endif %}</small></td>
+      <td class="num">₹{{ '%.0f'|format((s.gross_amount or 0) + (s.overtime_amount or 0)) }}</td>
+      <td class="num">{% if s.advance_deduction and s.advance_deduction > 0 %}
+        − ₹{{ '%.0f'|format(s.advance_deduction) }}{% else %}—{% endif %}</td>
+      <td class="num">{% if s.other_deduction and s.other_deduction > 0 %}
+        − ₹{{ '%.0f'|format(s.other_deduction) }}{% else %}—{% endif %}</td>
+      <td class="num"><b>₹{{ '%.2f'|format(s.net_payable or 0) }}</b></td>
+      <td>{% if s.status == 'PAID' %}
+            <span class="pill pill-paid">PAID ✅</span>
+            <br><small>{{ s.paid_date.strftime('%d-%m-%Y') if s.paid_date else '' }}
+            {{ s.payment_mode or '' }}</small>
+          {% else %}<span class="pill pill-draft">DRAFT</span>{% endif %}</td>
+      <td><a class="retail-btn secondary small" href="/staff/salary/{{ s.id }}">🧾 Slip Dekho</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr>
+    <td colspan="2"><b>Kul ({{ slips|length }} staff)</b></td>
+    <td class="num"><b>₹{{ '%.0f'|format(totals.gross) }}</b></td>
+    <td class="num"><b>− ₹{{ '%.0f'|format(totals.advance) }}</b></td>
+    <td class="num"><b>− ₹{{ '%.0f'|format(totals.other) }}</b></td>
+    <td class="num"><b>₹{{ '%.2f'|format(totals.net) }}</b></td>
+    <td colspan="2"></td>
+  </tr></tfoot>
+</table>
+</div>
+{% else %}
+<div class="empty">
+  <p>😕 {{ month_name }} {{ year }} ki salary slip abhi nahi bani.</p>
+  <p>Pehle attendance bharo, phir upar <b>🧮 Salary Calculate Karo</b> dabao.</p>
+</div>
+{% endif %}
+{% endblock %}

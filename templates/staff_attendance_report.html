@@ -1,0 +1,60 @@
+{% extends "staff_base.html" %}
+{% block title %}Attendance Report{% endblock %}
+{% block content %}
+<div class="staff-hero">
+  <p class="dash-eyebrow">Mahine ki Attendance Report</p>
+  <h1>📋 {{ month_name }} {{ year }}</h1>
+  <p>Staff-wise present, absent, half, leave aur overtime — salary yahi se banti hai.</p>
+</div>
+
+<form class="retail-form inline wide" method="get" action="/staff/attendance/report">
+  <label>Month
+    <select name="month">
+      {% for i in range(1,13) %}
+      <option value="{{ i }}" {% if i == month %}selected{% endif %}>{{ month_names[i] }}</option>
+      {% endfor %}
+    </select></label>
+  <label>Year <input type="number" name="year" value="{{ year }}" min="2000" max="2100" style="width:110px"></label>
+  <button class="retail-btn" type="submit">Report Dekho</button>
+  <a class="retail-btn secondary" href="/staff/attendance/report?month={{ month }}&year={{ year }}&format=csv">⬇️ CSV Download</a>
+</form>
+
+<section class="staff-grid" aria-label="Mahine ka kul">
+  <div class="staff-stat"><small>✅ Kul Present Din</small><b>{{ totals.present_days }}</b></div>
+  <div class="staff-stat warn"><small>❌ Kul Absent Din</small><b>{{ totals.absent_days }}</b></div>
+  <div class="staff-stat"><small>🌗 Half / 🏖️ Leave</small><b>{{ totals.half_days }} / {{ totals.leave_days }}</b></div>
+  <div class="staff-stat"><small>⏰ Kul Overtime Ghante</small><b>{{ totals.overtime_hours }}</b></div>
+</section>
+
+{% if rows %}
+<div class="retail-table-wrap">
+<table class="retail-table">
+  <thead><tr>
+    <th>Staff</th><th class="num">Present</th><th class="num">Absent</th>
+    <th class="num">Half</th><th class="num">Leave (paid)</th>
+    <th class="num">Payable Din</th><th class="num">Overtime</th><th class="num">Attendance %</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td><b>{{ r.name }}</b>{% if r.role %}<br><small>{{ r.role }}</small>{% endif %}
+        {% if r.department_name %}<br><small>🏢 {{ r.department_name }}</small>{% endif %}
+        {% if not r.is_active %}<br><span class="pill pill-off">Inactive</span>{% endif %}</td>
+      <td class="num">{{ r.present_days }}</td>
+      <td class="num">{{ r.absent_days }}</td>
+      <td class="num">{{ r.half_days }}</td>
+      <td class="num">{{ r.leave_days }}</td>
+      <td class="num"><b>{{ r.payable_days }}</b></td>
+      <td class="num">{{ r.overtime_hours }} ghante</td>
+      <td class="num"><b>{{ r.attendance_percent }}%</b></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="retail-note">📌 Payable din = Present + Half ka aadha + Leave (paid).
+  Attendance % = mark hue dinon mein se kitna kaam hua.</p>
+{% else %}
+<div class="empty"><p>😕 Is mahine ke liye koi staff record nahi hai.</p></div>
+{% endif %}
+{% endblock %}

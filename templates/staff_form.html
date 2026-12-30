@@ -1,0 +1,85 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ 'Staff Edit' if staff else 'Naya Staff' }}{% endblock %}
+{% block content %}
+{% set v = form %}
+<div class="staff-hero">
+  <p class="dash-eyebrow">Staff Master</p>
+  <h1>{{ '✏️ Staff Edit Karo' if staff else '➕ Naya Staff Add Karo' }}</h1>
+  <p>Salary, bank/UPI aur department — salary slip yahi jaankari se banegi.</p>
+</div>
+
+<form class="retail-form wide" method="post"
+      action="{{ '/staff/%d/edit'|format(staff.id) if staff else '/staff/new' }}">
+  <h2 class="staff-section" style="margin-top:0">👤 Basic Jaankari</h2>
+  <div class="staff-form-grid">
+    <label>Naam * <input name="name" required maxlength="150"
+      value="{{ v.get('name', staff.name if staff else '') }}" placeholder="Poora naam"></label>
+    <label>Role / Kaam <input name="role" maxlength="60"
+      value="{{ v.get('role', staff.role if staff and staff.role else '') }}"
+      placeholder="Jaise: Chef, Helper, Cashier, Waiter"></label>
+    <label>Department
+      <select name="department_id">
+        <option value="">— Koi nahi —</option>
+        {% for d in departments %}
+        <option value="{{ d.id }}"
+          {% if v.get('department_id', staff.department_id if staff else '')|string == d.id|string %}selected{% endif %}>
+          {{ d.name }}</option>
+        {% endfor %}
+      </select></label>
+    <label>Phone <input name="phone" type="tel" inputmode="tel"
+      value="{{ v.get('phone', staff.phone if staff and staff.phone else '') }}"
+      placeholder="10 digit mobile number"></label>
+    <label>Joining Date <input name="joining_date" type="date"
+      value="{{ v.get('joining_date', staff.joining_date.isoformat() if staff and staff.joining_date else '') }}"></label>
+    <label>Login User se Link (optional)
+      <select name="user_id">
+        <option value="">— Link nahi —</option>
+        {% for u in users %}
+        <option value="{{ u.id }}"
+          {% if v.get('user_id', staff.user_id if staff else '')|string == u.id|string %}selected{% endif %}>
+          {{ u.full_name or u.user_id }} ({{ u.user_id }} · {{ u.role }})</option>
+        {% endfor %}
+      </select></label>
+  </div>
+
+  <h2 class="staff-section">💰 Salary Setup</h2>
+  <div class="staff-form-grid">
+    <label>Salary Type *
+      <select name="salary_type" id="salary_type">
+        <option value="MONTHLY" {% if v.get('salary_type', staff.salary_type if staff else 'MONTHLY') == 'MONTHLY' %}selected{% endif %}>
+          Monthly (mahine ki fix salary)</option>
+        <option value="DAILY" {% if v.get('salary_type', staff.salary_type if staff else '') == 'DAILY' %}selected{% endif %}>
+          Daily (roz ki dihadi)</option>
+      </select></label>
+    <label>Monthly Salary (₹) <input name="monthly_salary" type="number" min="0" step="0.01" inputmode="decimal"
+      value="{{ v.get('monthly_salary', staff.monthly_salary if staff else '') }}" placeholder="Jaise: 18000"></label>
+    <label>Daily Wage (₹/din) <input name="daily_wage" type="number" min="0" step="0.01" inputmode="decimal"
+      value="{{ v.get('daily_wage', staff.daily_wage if staff else '') }}" placeholder="Jaise: 600"></label>
+    <label>Overtime Rate (₹/ghanta) <input name="overtime_rate" type="number" min="0" step="0.01" inputmode="decimal"
+      value="{{ v.get('overtime_rate', staff.overtime_rate if staff else '') }}" placeholder="Jaise: 100 (0 = OT nahi)"></label>
+  </div>
+  <p class="retail-note">📌 Monthly salary attendance ke hisaab se kategi:
+    salary × payable din ÷ mahine ke din. <b>Leave paid maani jayegi.</b>
+    Daily wale ko sirf payable din (present + aadha half + leave) ki dihadi milegi.</p>
+
+  <h2 class="staff-section">🏦 Bank / UPI (salary bhejne ke liye)</h2>
+  <div class="staff-form-grid">
+    <label>Bank Naam <input name="bank_name" maxlength="100"
+      value="{{ v.get('bank_name', staff.bank_name if staff and staff.bank_name else '') }}"
+      placeholder="Jaise: SBI, HDFC"></label>
+    <label>Account Number <input name="bank_account" maxlength="40" inputmode="numeric"
+      value="{{ v.get('bank_account', staff.bank_account if staff and staff.bank_account else '') }}"></label>
+    <label>IFSC Code <input name="bank_ifsc" maxlength="20" style="text-transform:uppercase"
+      value="{{ v.get('bank_ifsc', staff.bank_ifsc if staff and staff.bank_ifsc else '') }}"
+      placeholder="Jaise: SBIN0123456"></label>
+    <label>UPI ID <input name="upi_id" maxlength="80"
+      value="{{ v.get('upi_id', staff.upi_id if staff and staff.upi_id else '') }}"
+      placeholder="Jaise: naam@okhdfcbank"></label>
+  </div>
+
+  <div class="staff-actions" style="margin-top:1.2rem">
+    <button class="retail-btn" type="submit">{{ '✅ Update Karo' if staff else '✅ Staff Add Karo' }}</button>
+    <a class="retail-btn secondary" href="/staff">← Wapas Staff List</a>
+  </div>
+</form>
+{% endblock %}

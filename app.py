@@ -12,6 +12,9 @@ from retail import bp as retail_bp
 from platform_admin import bp as platform_bp, company_access_error, ensure_master_from_env
 from pin_auth import bp as pin_bp, set_user_pin
 from site_pages import bp as site_bp
+from staff import bp as staff_bp
+from ops import bp as ops_bp
+from accounts_crm import bp as accounts_bp
 from ui_helpers import friendly_error
 
 load_dotenv()
@@ -22,6 +25,9 @@ app.register_blueprint(retail_bp)
 app.register_blueprint(platform_bp)
 app.register_blueprint(pin_bp)
 app.register_blueprint(site_bp)
+app.register_blueprint(staff_bp)
+app.register_blueprint(ops_bp)
+app.register_blueprint(accounts_bp)
 try:
     # Render free plan par Shell nahi milta: env vars set hon aur master na
     # bana ho to pehla master account app start par khud ban jata hai.
@@ -345,6 +351,160 @@ def logout():
     return redirect(url_for("login_page"))
 
 
+def _admin_summary(user):
+    """Admin dashboard ke summary numbers. Har query alag safe hai:
+    ek fail ho to baaki dashboard phir bhi khulta hai (500 nahi)."""
+    cid = user["company_id"]
+    queries = {
+        "today_sale": ("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
+                          WHERE company_id=%s AND bill_date=CURRENT_DATE
+                            AND status='FINAL'""", (cid,)),
+        "today_purchase": ("""SELECT COALESCE(SUM(invoice_amount),0) FROM grn
+                              WHERE company_id=%s
+                                AND COALESCE(invoice_date, grn_date)=CURRENT_DATE""", (cid,)),
+        "stock_value": ("""SELECT COALESCE(SUM(s.qty * COALESCE(i.purchase_price,0)),0)
+                           FROM stock s JOIN items i ON i.id=s.item_id
+                           WHERE s.company_id=%s""", (cid,)),
+        "low_stock": ("""SELECT COUNT(*) FROM items i
+                         LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=i.company_id
+                         WHERE i.company_id=%s AND COALESCE(i.reorder_min,0) > 0
+                           AND COALESCE(s.qty,0) <= i.reorder_min""", (cid,)),
+        "pending_indents": ("""SELECT COUNT(*) FROM indents
+                               WHERE company_id=%s AND status IN ('PENDING','AUTHORIZED')""", (cid,)),
+        "users": ("SELECT COUNT(*) FROM users WHERE company_id=%s", (cid,)),
+        "departments": ("""SELECT COUNT(*) FROM departments
+                           WHERE company_id=%s AND is_active=TRUE""", (cid,)),
+    }
+    summary = {key: 0 for key in queries}
+    try:
+        conn = get_db()
+    except Exception:
+        return summary
+    try:
+        cur = conn.cursor()
+        for key, (sql, params) in queries.items():
+            try:
+                cur.execute(sql, params)
+                row = cur.fetchone()
+                summary[key] = row[0] if row and row[0] is not None else 0
+            except Exception:
+                conn.rollback()
+        cur.close()
+    finally:
+        conn.close()
+    return summary
+
+
+def _admin_analytics(user):
+    """Premium dashboard data: trend, comparison, category, top items,
+    alerts, approvals, activity. Har query fail-safe (500 kabhi nahi)."""
+    cid = user["company_id"]
+    out = {"trend_labels": [], "trend_sale": [], "trend_purchase": [],
+           "week_sale": 0, "prev_week_sale": 0, "month_sale": 0,
+           "prev_month_sale": 0, "week_change": None, "month_change": None,
+           "categories": [], "top_items": [], "low_stock_list": [],
+           "expiry_list": [], "pending_approvals": 0, "approvals": [],
+           "activity": [], "today_bills": 0, "avg_bill": 0,
+           "staff_present": 0, "staff_total": 0, "customer_due": 0,
+           "supplier_due": 0, "expense_month": 0}
+    def q(cur, sql, params):
+        try:
+            cur.execute(sql, params)
+            return cur.fetchall()
+        except Exception:
+            return []
+    try:
+        conn = get_db()
+    except Exception:
+        return out
+    try:
+        cur = conn.cursor()
+        rows = q(cur, """SELECT d::date, COALESCE(SUM(b.total_amount),0)
+                         FROM generate_series(CURRENT_DATE-13, CURRENT_DATE, '1 day') d
+                         LEFT JOIN sales_bills b ON b.bill_date=d::date
+                           AND b.company_id=%s AND b.status='FINAL'
+                         GROUP BY d ORDER BY d""", (cid,))
+        out["trend_labels"] = [str(r[0])[5:] for r in rows]
+        out["trend_sale"] = [float(r[1] or 0) for r in rows]
+        rows = q(cur, """SELECT d::date, COALESCE(SUM(g.invoice_amount),0)
+                         FROM generate_series(CURRENT_DATE-13, CURRENT_DATE, '1 day') d
+                         LEFT JOIN grn g ON COALESCE(g.invoice_date,g.grn_date)=d::date
+                           AND g.company_id=%s
+                         GROUP BY d ORDER BY d""", (cid,))
+        out["trend_purchase"] = [float(r[1] or 0) for r in rows]
+        def scalar(sql, params=(cid,)):
+            r = q(cur, sql, params)
+            return float(r[0][0] or 0) if r else 0
+        out["week_sale"] = scalar("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
+            WHERE company_id=%s AND status='FINAL' AND bill_date>CURRENT_DATE-7""")
+        out["prev_week_sale"] = scalar("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
+            WHERE company_id=%s AND status='FINAL'
+              AND bill_date>CURRENT_DATE-14 AND bill_date<=CURRENT_DATE-7""")
+        out["month_sale"] = scalar("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
+            WHERE company_id=%s AND status='FINAL'
+              AND bill_date>=date_trunc('month',CURRENT_DATE)""")
+        out["prev_month_sale"] = scalar("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
+            WHERE company_id=%s AND status='FINAL'
+              AND bill_date>=date_trunc('month',CURRENT_DATE)-interval '1 month'
+              AND bill_date<date_trunc('month',CURRENT_DATE)""")
+        for cur_key, prev_key, change_key in (
+                ("week_sale", "prev_week_sale", "week_change"),
+                ("month_sale", "prev_month_sale", "month_change")):
+            if out[prev_key] > 0:
+                out[change_key] = round((out[cur_key] - out[prev_key]) * 100.0 / out[prev_key], 1)
+        out["today_bills"] = int(scalar("""SELECT COUNT(*) FROM sales_bills
+            WHERE company_id=%s AND status='FINAL' AND bill_date=CURRENT_DATE"""))
+        out["avg_bill"] = scalar("""SELECT COALESCE(AVG(total_amount),0) FROM sales_bills
+            WHERE company_id=%s AND status='FINAL' AND bill_date>CURRENT_DATE-30""")
+        out["categories"] = [{"name": r[0] or "Other", "amount": float(r[1] or 0)}
+            for r in q(cur, """SELECT COALESCE(i.category,'Other'), SUM(bi.line_total)
+                FROM sales_bill_items bi JOIN sales_bills b ON b.id=bi.bill_id
+                JOIN items i ON i.id=bi.item_id
+                WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_date>CURRENT_DATE-30
+                GROUP BY i.category ORDER BY 2 DESC LIMIT 6""", (cid,))]
+        out["top_items"] = [{"name": r[0], "qty": float(r[1] or 0), "amount": float(r[2] or 0)}
+            for r in q(cur, """SELECT i.name, SUM(bi.qty), SUM(bi.line_total)
+                FROM sales_bill_items bi JOIN sales_bills b ON b.id=bi.bill_id
+                JOIN items i ON i.id=bi.item_id
+                WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_date>CURRENT_DATE-30
+                GROUP BY i.name ORDER BY 3 DESC LIMIT 5""", (cid,))]
+        out["low_stock_list"] = [{"name": r[0], "qty": float(r[1] or 0), "min": float(r[2] or 0)}
+            for r in q(cur, """SELECT i.name, COALESCE(s.qty,0), i.reorder_min
+                FROM items i LEFT JOIN stock s ON s.item_id=i.id AND s.company_id=i.company_id
+                WHERE i.company_id=%s AND COALESCE(i.reorder_min,0)>0
+                  AND COALESCE(s.qty,0)<=i.reorder_min
+                ORDER BY COALESCE(s.qty,0) LIMIT 8""", (cid,))]
+        out["expiry_list"] = [{"name": r[0], "batch": r[1] or "-", "expiry": str(r[2]), "qty": float(r[3] or 0)}
+            for r in q(cur, """SELECT i.name, sb.batch_no, sb.expiry_date, sb.qty
+                FROM stock_batches sb JOIN items i ON i.id=sb.item_id
+                WHERE sb.company_id=%s AND sb.expiry_date IS NOT NULL
+                  AND sb.expiry_date<=CURRENT_DATE+7 AND sb.qty>0
+                ORDER BY sb.expiry_date LIMIT 8""", (cid,))]
+        out["pending_approvals"] = int(scalar(
+            "SELECT COUNT(*) FROM approvals WHERE company_id=%s AND status='PENDING'"))
+        out["approvals"] = [{"id": r[0], "type": r[1], "title": r[2] or "", "amount": float(r[3] or 0)}
+            for r in q(cur, """SELECT id, approval_type, title, amount FROM approvals
+                WHERE company_id=%s AND status='PENDING' ORDER BY id DESC LIMIT 5""", (cid,))]
+        out["activity"] = [{"action": r[0], "entity": r[1], "details": r[2] or "", "at": str(r[3])[:16]}
+            for r in q(cur, """SELECT action, entity, details, created_at FROM audit_log
+                WHERE company_id=%s ORDER BY id DESC LIMIT 8""", (cid,))]
+        out["staff_total"] = int(scalar(
+            "SELECT COUNT(*) FROM staff WHERE company_id=%s AND is_active=TRUE"))
+        out["staff_present"] = int(scalar("""SELECT COUNT(*) FROM attendance
+            WHERE company_id=%s AND att_date=CURRENT_DATE AND status IN ('PRESENT','HALF')"""))
+        out["customer_due"] = scalar(
+            "SELECT COALESCE(SUM(outstanding),0) FROM customers WHERE company_id=%s")
+        out["supplier_due"] = scalar("""SELECT COALESCE(SUM(g.invoice_amount
+            - COALESCE(g.paid_amount,0)),0) FROM grn g WHERE g.company_id=%s""")
+        out["expense_month"] = scalar("""SELECT COALESCE(SUM(amount),0) FROM expense_entries
+            WHERE company_id=%s AND entry_type='EXPENSE'
+              AND entry_date>=date_trunc('month',CURRENT_DATE)""")
+        cur.close()
+    finally:
+        conn.close()
+    return out
+
+
 # ---------- Home ----------
 @app.route("/home")
 def home():
@@ -357,6 +517,11 @@ def home():
         return render_template("store_home.html",
                                user_name=user["full_name"] or user["user_id"],
                                role=user["role"])
+    if user["role"] == "admin":
+        return render_template("admin_home.html",
+                               user_name=user["full_name"] or user["user_id"],
+                               role=user["role"], summary=_admin_summary(user),
+                               analytics=_admin_analytics(user))
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT id, name FROM departments WHERE company_id=%s AND is_active=TRUE ORDER BY id", (user["company_id"],))

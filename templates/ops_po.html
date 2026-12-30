@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purchase Orders - PortionOS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<style>
+.ops-wrap{max-width:1120px;margin:0 auto;padding:1.2rem 1rem 5rem}
+.ops-hero{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border-radius:20px;padding:1.3rem 1.4rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+.ops-hero h1{margin:.1rem 0;font-size:1.55rem}.ops-hero p{margin:0;opacity:.92}
+.ops-nav{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.ops-nav a{padding:.5rem .9rem;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--text);text-decoration:none;font-weight:600;font-size:.88rem}
+.ops-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.9rem;margin:1rem 0}
+.ops-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1rem;box-shadow:var(--shadow)}
+.ops-card h3{margin:.2rem 0}.ops-card small{color:var(--muted)}
+.badge{display:inline-block;padding:.18rem .6rem;border-radius:999px;font-size:.75rem;font-weight:800}
+.b-FREE,.b-APPROVED,.b-RECEIVED,.b-FINAL,.b-SERVED{background:#dcfce7;color:#166534}
+.b-OCCUPIED,.b-PREPARING,.b-PARTIAL,.b-IN_PROGRESS{background:#fef9c3;color:#854d0e}
+.b-BILLING,.b-OPEN,.b-PENDING,.b-DRAFT{background:#dbeafe;color:#1e40af}
+.b-READY{background:#ede9fe;color:#5b21b6}
+.b-CANCELLED,.b-REJECTED,.b-MERGED{background:#fee2e2;color:#b91c1c}
+.ops-form{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.1rem;box-shadow:var(--shadow);display:grid;gap:.7rem;margin-bottom:1.2rem}
+.ops-form.inline{display:flex;flex-wrap:wrap;align-items:end}
+.ops-form label{display:grid;gap:.3rem;font-weight:600;font-size:.9rem}
+.ops-form input,.ops-form select,.ops-form textarea{padding:.62rem .8rem;border:1.5px solid var(--border);border-radius:10px;font:inherit;background:var(--input-bg,#fff);color:var(--text)}
+.ops-line{display:flex;gap:.5rem;flex-wrap:wrap}.ops-line>*{flex:1;min-width:120px}
+.btn{display:inline-block;padding:.68rem 1.2rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:12px;font-weight:700;cursor:pointer;text-decoration:none;font:inherit}
+.btn.secondary{background:var(--card2,#eef2ff);color:var(--text);border:1px solid var(--border)}
+.btn.danger{background:linear-gradient(135deg,#dc2626,#ef4444)}
+.btn.small{padding:.4rem .8rem;font-size:.85rem}
+.ops-table-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);margin-bottom:1.2rem}
+.ops-table{width:100%;border-collapse:collapse;min-width:560px}
+.ops-table th,.ops-table td{padding:.6rem .8rem;text-align:left;border-bottom:1px solid var(--border);font-size:.92rem}
+.ops-table th{background:var(--card2,#eef2ff)}
+.ops-table input{width:90px;padding:.35rem;border:1px solid var(--border);border-radius:8px;background:var(--input-bg,#fff);color:var(--text)}
+.flash{background:#dcfce7;color:#166534;padding:.8rem 1rem;border-radius:10px;margin-bottom:1rem;font-weight:600}
+.stats{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.stats div{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1rem 1.3rem;box-shadow:var(--shadow);display:grid}
+.stats b{font-size:1.4rem}.stats small{color:var(--muted)}
+details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:700}
+@media(max-width:640px){.ops-grid{grid-template-columns:1fr 1fr}.ops-hero h1{font-size:1.25rem}.btn{width:auto}}
+@media print{.topbar,.ops-nav,.btn,.ops-form{display:none!important}}
+</style></head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>Purchase Orders</b>
+<button type="button" data-theme-toggle class="nav-theme">🌙</button>
+<a href="/logout">Logout</a></header>
+<main class="ops-wrap">
+<div class="ops-hero"><h1>📋 Purchase Order</h1><p>Supplier ko order, approval, phir GRN receive</p></div>
+
+<nav class="ops-nav">
+<a href="/ops/tables">🪑 Tables</a><a href="/ops/kot">🍽️ KOT</a>
+<a href="/ops/billing">🧾 Billing</a><a href="/ops/session">💵 Shift</a>
+<a href="/ops/po">📋 Purchase Order</a><a href="/ops/po/suggest">🔔 Reorder</a>
+<a href="/ops/godowns">🏬 Godowns</a><a href="/ops/godown-stock">🚚 Transfer</a>
+<a href="/ops/stock-audit">📦 Stock Audit</a><a href="/ops/approvals">✅ Approvals</a>
+</nav>
+
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<form class="ops-form" method="post">
+<input type="hidden" name="action" value="create">
+<div class="ops-line">
+<label>Supplier<select name="supplier_id" required><option value="">— chuno —</option>
+{% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+<label>Expected date<input name="expected_date" type="date"></label>
+<label>Remarks<input name="remarks"></label></div>
+<div id="po-lines"><div class="ops-line po-line">
+<label>Item<select name="item_id"><option value="">— item —</option>
+{% for i in items %}<option value="{{ i.id }}">{{ i.name }} (stock {{ i.stock }})</option>{% endfor %}</select></label>
+<label>Qty<input name="qty" type="number" step="any" min="0"></label>
+<label>Rate<input name="rate" type="number" step="any" min="0"></label>
+<label>GST%<input name="tax_percent" type="number" step="any" min="0" value="0"></label>
+</div></div>
+<div><button type="button" class="btn secondary small" onclick="addLine()">+ Line</button>
+<button class="btn">PO Draft Banao</button>
+<a class="btn secondary" href="/ops/po/suggest">🔔 Reorder suggestion</a></div></form>
+<div class="ops-table-wrap"><table class="ops-table">
+<tr><th>PO</th><th>Date</th><th>Supplier</th><th>Status</th><th>Total</th><th>Expected</th><th></th></tr>
+{% for p in pos %}<tr><td><a href="/ops/po/{{ p.id }}">{{ p.po_no or p.id }}</a></td>
+<td>{{ p.po_date }}</td><td>{{ p.supplier_name or '—' }}</td>
+<td><span class="badge b-{{ p.status }}">{{ p.status }}</span></td>
+<td>₹{{ p.total_amount }}</td><td>{{ p.expected_date or '—' }}</td>
+<td>{% if p.status=='DRAFT' %}
+<form method="post" style="display:inline"><input type="hidden" name="action" value="approve">
+<input type="hidden" name="po_id" value="{{ p.id }}"><button class="btn small">Approve</button></form>{% endif %}
+{% if p.status not in ('RECEIVED','CANCELLED') %}
+<form method="post" style="display:inline"><input type="hidden" name="action" value="cancel">
+<input type="hidden" name="po_id" value="{{ p.id }}"><button class="btn small danger">Cancel</button></form>{% endif %}
+</td></tr>
+{% else %}<tr><td colspan="7">Abhi koi PO nahi</td></tr>{% endfor %}
+</table></div>
+
+</main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+<script>
+function addLine(){var l=document.querySelector('.po-line').cloneNode(true);
+l.querySelectorAll('input').forEach(function(x){x.value=x.name==='tax_percent'?0:''});
+l.querySelectorAll('select').forEach(function(x){x.selectedIndex=0});
+document.getElementById('po-lines').appendChild(l);}
+</script>
+</body></html>

@@ -1,0 +1,28 @@
+{% extends "acc_base.html" %}
+{% block title %}Customer Ledger{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">Accounts</p><h1>👥 Customer Ledger</h1>
+<p>{{ 'Saare customer' if show_all else 'Sirf jinka due bacha hai' }}. Naam par click karke payment receive karo.</p></div>
+<section class="summary-grid">
+  <div class="summary-card warn"><small>Kul Lena Bacha</small><b>₹{{ "%.2f"|format(total_due) }}</b></div>
+  <div class="summary-card"><small>Customers</small><b>{{ customers|length }}</b></div>
+</section>
+<p>
+{% if show_all %}<a class="retail-btn secondary" href="{{ url_for('accounts.customer_ledger') }}">Sirf Due Wale</a>
+{% else %}<a class="retail-btn secondary" href="?all=1">Saare Customer</a>{% endif %}
+<a class="retail-btn secondary" href="?all={{ '1' if show_all else '0' }}&format=csv">⬇ CSV Export</a></p>
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Customer</th><th>Phone</th><th class="acc-num">Credit Limit</th>
+<th class="acc-num">Outstanding</th><th class="acc-num">Wallet</th><th>Points</th><th>Last Entry</th></tr></thead>
+<tbody>
+{% for c in customers %}<tr>
+  <td><a href="{{ url_for('accounts.customer_detail', customer_id=c.id) }}"><b>{{ c.name }}</b></a>
+      {% if c.code %}<br><small>{{ c.code }}</small>{% endif %}</td>
+  <td>{{ c.phone or '-' }}</td>
+  <td class="acc-num">{{ "%.2f"|format(c.credit_limit or 0) }}</td>
+  <td class="acc-num"><b>₹{{ "%.2f"|format(c.outstanding) }}</b></td>
+  <td class="acc-num">{{ "%.2f"|format(c.wallet_balance) }}</td>
+  <td>{{ c.loyalty_points }}</td><td>{{ c.last_entry or '-' }}</td></tr>
+{% else %}<tr><td colspan="7">Koi customer due nahi hai. 🎉</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

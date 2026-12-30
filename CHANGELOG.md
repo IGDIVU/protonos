@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-30 — Admin dashboard alag banaya (indent hataya)
+- Admin ko ab purana indent wala home page nahi milta. Naya
+  `admin_home.html`: summary cards (aaj ki sale/purchase, stock value,
+  low stock, pending indent sirf number, users/departments), Management
+  group (Users, Departments, Items, Masters, Suppliers, Reports),
+  Store Tools (Sale, Purchase, Stock, Billing), System
+  (Settings/Help/About), mobile bottom nav.
+- Indent punch/issue admin page par nahi hai — indent kitchen/department
+  aur store ke pending list mein hi hai. Kitchen role ko indent page
+  pehle jaisa milta hai, kisi ka access nahi toota.
+- Summary ki har query alag fail-safe hai, ek fail ho to dashboard
+  phir bhi khulta hai.
+
 ## 2026-12-30 — Live 500 fix (v5 migration)
 - **Asal wajah**: v5 migration mein `array_agg(att.attname)` Postgres par
   `name[]` deta tha, `ARRAY['user_id']` `text[]` hai — har `get_db()` par
@@ -71,3 +84,18 @@
   templates render, saare routes smoke test, dead link/form fix
   (department_items), 500 par friendly error page.
 - Tests: 59 pass (22 naye).
+
+## v6 — Pro Backend (30 Dec 2026, push pending Boss approval)
+- 33 competitor systems research (COMPETITOR-RESEARCH.md, 69-feature table)
+- Staff + attendance + advance + salary slips/reports
+- Table billing + KOT + split/merge bill + split payment + cashier shift
+- Purchase orders (PO → partial GRN → payment), reorder suggestion
+- Multi-godown + stock transfer, stock audit with variance approval
+- Approvals (discount/PO/audit), scanner-grade Code128 barcode
+- Accounts: expense/income, cash/bank book, P&L, GSTR-1/3B summary, Tally XML export
+- Supplier/customer ledger + FIFO payments, CRM coupons/loyalty/wallet/birthdays
+- 14 advanced reports (hourly, food cost, top/slow, staff cost...)
+- Premium admin dashboard: 14-day sale vs purchase chart, category pie,
+  week/month comparison, low-stock/expiry alerts, approvals, activity feed
+- Har module per-company switch (master dashboard, default ON)
+- Asal Postgres par poora flow test, 114 unit tests pass

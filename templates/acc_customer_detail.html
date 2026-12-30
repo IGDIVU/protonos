@@ -1,0 +1,52 @@
+{% extends "acc_base.html" %}
+{% block title %}{{ customer.name }} Ledger{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">Customer Ledger</p><h1>👥 {{ customer.name }}</h1>
+<p>{{ customer.phone or '' }} {{ customer.city or '' }} {{ customer.gst_no or '' }}</p></div>
+<section class="summary-grid">
+  <div class="summary-card warn"><small>Outstanding Due</small><b>₹{{ "%.2f"|format(customer.outstanding) }}</b></div>
+  <div class="summary-card"><small>Credit Limit</small><b>₹{{ "%.2f"|format(customer.credit_limit or 0) }}</b></div>
+  <div class="summary-card"><small>Wallet</small><b>₹{{ "%.2f"|format(customer.wallet_balance) }}</b></div>
+  <div class="summary-card"><small>Loyalty Points</small><b>{{ customer.loyalty_points }} ⭐</b></div>
+</section>
+
+<form method="post" class="retail-form wide">
+  <h2>Payment Receive / Due Entry</h2>
+  <label>Entry Type
+    <select name="entry_kind">
+      <option value="PAYMENT">Payment Receive (due kam hoga)</option>
+      <option value="DUE">Due / Opening Balance (due badhega)</option>
+    </select></label>
+  <label>Date<input type="date" name="entry_date" value="{{ today }}" required></label>
+  <label>Amount (₹)<input type="number" name="amount" step="0.01" min="0.01" required></label>
+  <label>Payment Mode
+    <select name="payment_mode">{% for m in modes %}<option>{{ m }}</option>{% endfor %}</select></label>
+  <label>Remarks<input name="remarks" placeholder="jaise: UTR / bill no"></label>
+  <button class="retail-btn">Save Karo ✅</button>
+</form>
+
+<h2>Ledger Entries</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Date</th><th>Type</th><th class="acc-num">Debit (due +)</th>
+<th class="acc-num">Credit (payment)</th><th class="acc-num">Balance</th><th>Remarks</th></tr></thead>
+<tbody>
+{% for e in ledger %}<tr><td>{{ e.entry_date }}</td>
+<td><span class="acc-badge">{{ e.entry_type }}</span></td>
+<td class="acc-num">{{ "%.2f"|format(e.debit or 0) if e.debit else '' }}</td>
+<td class="acc-num">{{ "%.2f"|format(e.credit or 0) if e.credit else '' }}</td>
+<td class="acc-num">₹{{ "%.2f"|format(e.balance_after or 0) }}</td>
+<td>{{ e.remarks or '-' }}</td></tr>
+{% else %}<tr><td colspan="6">Abhi koi ledger entry nahi hai.</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2>Recent Bills</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Date</th><th>Bill</th><th class="acc-num">Total</th><th>Mode</th><th>Status</th></tr></thead>
+<tbody>
+{% for b in bills %}<tr><td>{{ b.bill_date }}</td><td>{{ b.bill_no or ('#' ~ b.id) }}</td>
+<td class="acc-num">₹{{ "%.2f"|format(b.total_amount or 0) }}</td>
+<td>{{ b.tender_mode or '-' }}</td><td>{{ b.status }}</td></tr>
+{% else %}<tr><td colspan="5">Koi bill nahi hai.</td></tr>{% endfor %}
+</tbody></table></div>
+<p><a class="retail-btn secondary" href="{{ url_for('accounts.customer_ledger') }}">← Saare Customer</a></p>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "acc_base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">Accounts</p>
+<h1>Paisa kahan gaya, kahan se aaya 💰</h1>
+<p>Expense, cash/bank, P&amp;L, GST, Tally aur dono ledger — sab ek jagah.</p></div>
+<section class="store-card-grid">
+  <a class="store-action-card" href="{{ url_for('accounts.expenses') }}"><span class="store-action-icon">💸</span><b>Expense / Income</b><small>Roz ka kharcha aur dusri income category ke saath</small></a>
+  <a class="store-action-card" href="{{ url_for('accounts.cash_book') }}"><span class="store-action-icon">💵</span><b>Cash Book</b><small>Cash in/out aur running balance, CSV ke saath</small></a>
+  <a class="store-action-card" href="{{ url_for('accounts.bank_book') }}"><span class="store-action-icon">🏦</span><b>Bank Book</b><small>UPI, card aur bank entries</small></a>
+  <a class="store-action-card" href="{{ url_for('accounts.profit_loss') }}"><span class="store-action-icon">📈</span><b>Profit &amp; Loss</b><small>Mahine-wise sale, COGS, kharcha, net profit</small></a>
+  <a class="store-action-card" href="{{ url_for('accounts.gst_summary') }}"><span class="store-action-icon">🧾</span><b>GST Summary</b><small>GSTR-1 slab-wise + GSTR-3B net payable</small></a>
+  <a class="store-action-card" href="{{ url_for('accounts.tally_export') }}"><span class="store-action-icon">⬇️</span><b>Tally Export</b><small>Is mahine ke sale/purchase/expense voucher XML download</small></a>
+  <a class="store-action-card" href="{{ url_for('accounts.supplier_ledger') }}"><span class="store-action-icon">🏭</span><b>Supplier Ledger</b><small>Kisko kitna dena bacha hai</small></a>
+  <a class="store-action-card" href="{{ url_for('accounts.supplier_payment') }}"><span class="store-action-icon">💳</span><b>Supplier Payment</b><small>Payment entry, purane GRN pehle band (FIFO)</small></a>
+  <a class="store-action-card" href="{{ url_for('accounts.customer_ledger') }}"><span class="store-action-icon">👥</span><b>Customer Ledger</b><small>Kisse kitna lena bacha hai</small></a>
+  <a class="store-action-card" href="{{ url_for('accounts.advanced_reports_home') }}"><span class="store-action-icon">📊</span><b>Advanced Reports</b><small>Hourly sale, food cost, slow movers aur bahut kuch</small></a>
+</section>
+{% endblock %}

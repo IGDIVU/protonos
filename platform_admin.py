@@ -66,6 +66,11 @@ HIDDEN_FEATURES = {
 }
 PLANS = ("TRIAL", "BASIC", "PRO", "ENTERPRISE", "LIFETIME")
 
+# Pro modules default ON hain (Boss: sab daalo, baad mein hide/remove karenge).
+# Master dashboard se per-company OFF ho sakte hain.
+from pro_common import MODULE_FEATURES
+ALL_FEATURES = {**MODULE_FEATURES, **HIDDEN_FEATURES}
+
 
 def company_access_error(company):
     """Pure check: returns block reason or None. company is a dict."""
@@ -293,7 +298,7 @@ def company_edit(cid):
                 _audit_master(cur, "SET_PIN", "users", target_pk)
                 flash("User ka PIN set ho gaya — Company + PIN se login hoga")
             elif action == "features":
-                for key in HIDDEN_FEATURES:
+                for key in ALL_FEATURES:
                     cur.execute("""INSERT INTO company_features (company_id,feature_key,is_enabled)
                                    VALUES (%s,%s,%s)
                                    ON CONFLICT (company_id,feature_key)
@@ -350,7 +355,7 @@ def company_edit(cid):
                      for r in cur.fetchall()]
     cur.close(); conn.close()
     return render_template("master_company.html", master=master, company=company,
-                           features=HIDDEN_FEATURES, feats=feats,
+                           features=ALL_FEATURES, feats={**{k: True for k in MODULE_FEATURES}, **feats},
                            memberships=memberships, stats=stats, plans=PLANS,
                            company_users=company_users)
 

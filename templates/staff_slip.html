@@ -1,0 +1,120 @@
+{% extends "staff_base.html" %}
+{% block title %}Salary Slip - {{ slip.staff_name }}{% endblock %}
+{% block head %}
+<style>
+  .slip-card{background:var(--card);border:1px solid var(--border);border-radius:18px;
+    padding:1.5rem;max-width:680px;margin:0 auto 1.2rem;box-shadow:var(--shadow,0 8px 24px rgba(0,0,0,.08))}
+  .slip-head{text-align:center;border-bottom:2px dashed var(--border);padding-bottom:1rem;margin-bottom:1rem}
+  .slip-head h1{font-size:1.4rem;margin:.2rem 0}
+  .slip-head p{color:var(--muted)}
+  .slip-rows{display:grid;gap:.45rem}
+  .slip-row{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;
+    border-bottom:1px solid var(--border);font-size:.97rem}
+  .slip-row.total{border-bottom:none;border-top:2px solid var(--border);
+    font-size:1.2rem;font-weight:800;padding-top:.8rem}
+  .slip-row .minus{color:#dc2626}
+  @media print{
+    body{background:#fff!important}
+    .slip-card{box-shadow:none;border:1px solid #cbd5e1;color:#111}
+    .slip-head p{color:#475569}
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div class="staff-actions no-print">
+  <a class="retail-btn secondary" href="/staff/salary?month={{ slip.period_month }}&year={{ slip.period_year }}">
+    ← Saari Slips</a>
+  <button class="retail-btn" type="button" onclick="window.print()">🖨️ Print / PDF Karo</button>
+</div>
+
+<article class="slip-card">
+  <div class="slip-head">
+    <p class="dash-eyebrow">{{ slip.company_name or 'PortionOS' }}</p>
+    <h1>💰 Salary Slip</h1>
+    <p>{{ month_name }} {{ slip.period_year }} ·
+      {% if slip.status == 'PAID' %}<span class="pill pill-paid">PAID ✅</span>
+      {% else %}<span class="pill pill-draft">DRAFT — payment baki</span>{% endif %}</p>
+  </div>
+
+  <div class="slip-rows">
+    <div class="slip-row"><span>👤 Staff</span>
+      <b>{{ slip.staff_name }}{% if slip.staff_role %} ({{ slip.staff_role }}){% endif %}</b></div>
+    {% if slip.department_name %}
+    <div class="slip-row"><span>🏢 Department</span><span>{{ slip.department_name }}</span></div>{% endif %}
+    {% if slip.phone %}
+    <div class="slip-row"><span>📞 Phone</span><span>{{ slip.phone }}</span></div>{% endif %}
+    <div class="slip-row"><span>Salary Type</span>
+      <span>{% if slip.salary_type == 'DAILY' %}Daily — ₹{{ '%.0f'|format(slip.daily_wage or 0) }}/din
+            {% else %}Monthly — ₹{{ '%.0f'|format(slip.monthly_salary or 0) }}/mahina{% endif %}</span></div>
+    <div class="slip-row"><span>🗓️ Attendance</span>
+      <span>✅ {{ slip.present_days }} present · ❌ {{ slip.absent_days }} absent ·
+        🌗 {{ slip.half_days }} half · 🏖️ {{ slip.leave_days }} leave (paid)</span></div>
+    <div class="slip-row"><span>Payable Din</span>
+      <b>{{ payable_days }}{% if slip.salary_type != 'DAILY' %} / {{ days_in_month }} din{% endif %}</b></div>
+
+    <div class="slip-row"><span>Gross Salary</span>
+      <span>₹{{ '%.2f'|format(slip.gross_amount or 0) }}</span></div>
+    <div class="slip-row"><span>⏰ Overtime ({{ slip.overtime_hours }} ghante ×
+        ₹{{ '%.0f'|format(slip.overtime_rate or 0) }})</span>
+      <span>+ ₹{{ '%.2f'|format(slip.overtime_amount or 0) }}</span></div>
+    <div class="slip-row"><span>💸 Advance Kata</span>
+      <span class="minus">− ₹{{ '%.2f'|format(slip.advance_deduction or 0) }}</span></div>
+    <div class="slip-row"><span>Other Deduction</span>
+      <span class="minus">− ₹{{ '%.2f'|format(slip.other_deduction or 0) }}</span></div>
+    <div class="slip-row total"><span>Net Dena Hai</span>
+      <span>₹{{ '%.2f'|format(slip.net_payable or 0) }}</span></div>
+
+    {% if slip.bank_name or slip.bank_account or slip.upi_id %}
+    <div class="slip-row"><span>🏦 Payment Detail</span>
+      <span>{% if slip.bank_name %}{{ slip.bank_name }} {% endif %}
+        {% if slip.bank_account %}A/c {{ slip.bank_account }}{% endif %}
+        {% if slip.bank_ifsc %}<br>IFSC {{ slip.bank_ifsc }}{% endif %}
+        {% if slip.upi_id %}<br>UPI {{ slip.upi_id }}{% endif %}</span></div>
+    {% endif %}
+    {% if slip.status == 'PAID' %}
+    <div class="slip-row"><span>✅ Payment</span>
+      <span>{{ slip.paid_date.strftime('%d-%m-%Y') if slip.paid_date else '' }}
+        · {{ slip.payment_mode or '' }}</span></div>
+    {% endif %}
+    {% if slip.remarks %}
+    <div class="slip-row"><span>📝 Note</span><span>{{ slip.remarks }}</span></div>
+    {% endif %}
+  </div>
+  <p class="retail-note" style="margin-top:1rem">📌 Leave paid maani gayi hai.
+    {% if slip.salary_type != 'DAILY' %}Monthly salary payable din ke hisaab se bani hai.{% endif %}</p>
+</article>
+
+{% if slip.status != 'PAID' %}
+<div class="no-print" style="max-width:680px;margin:0 auto">
+  <h2 class="staff-section">✂️ Other Deduction Set Karo</h2>
+  <form class="retail-form inline wide" method="post" action="/staff/salary/{{ slip.id }}/deduction">
+    <label>Deduction Amount (₹)
+      <input name="other_deduction" type="number" min="0" step="0.01" inputmode="decimal"
+             value="{{ slip.other_deduction or 0 }}"></label>
+    <button class="retail-btn secondary" type="submit">Deduction Lagao</button>
+  </form>
+
+  <h2 class="staff-section">✅ Salary Paid Mark Karo</h2>
+  <form class="retail-form wide" method="post" action="/staff/salary/{{ slip.id }}/pay"
+        onsubmit="return confirm('{{ slip.staff_name }} ko ₹{{ '%.2f'|format(slip.net_payable or 0) }} paid mark kar dein? Advance bhi kat jayega aur slip phir badlegi nahi.')">
+    <div class="staff-form-grid">
+      <label>Payment Date <input name="paid_date" type="date" value="{{ today.isoformat() }}"></label>
+      <label>Payment Mode
+        <select name="payment_mode">
+          {% for m in payment_modes %}
+          <option value="{{ m }}">{{ {'CASH':'💵 Cash','BANK':'🏦 Bank Transfer','UPI':'📱 UPI','CHEQUE':'🧾 Cheque'}[m] }}</option>
+          {% endfor %}
+        </select></label>
+      <label>Remarks <input name="remarks" maxlength="255" placeholder="Optional note"></label>
+    </div>
+    <div><button class="retail-btn" type="submit">
+      ✅ ₹{{ '%.2f'|format(slip.net_payable or 0) }} Paid Mark Karo</button></div>
+    <p class="retail-note">Paid mark karte hi ₹{{ '%.0f'|format(slip.advance_deduction or 0) }}
+      advance bhi kata hua maana jayega. PAID slip dobara calculate/edit nahi hogi.</p>
+  </form>
+</div>
+{% else %}
+<p class="retail-note no-print" style="text-align:center">
+  Ye slip PAID hai — ab isme koi badlaav nahi hoga. ✅</p>
+{% endif %}
+{% endblock %}

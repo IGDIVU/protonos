@@ -334,4 +334,204 @@ def _run_migrations(conn):
                        ON pin_login_attempts (company_id, attempted_at)""")
         cur.execute("INSERT INTO app_schema_migrations (version) VALUES (5) ON CONFLICT DO NOTHING")
         conn.commit()
+
+    # ---- v6: pro backend — staff/salary, KOT/table, PO, godown, audit,
+    # accounts, CRM/loyalty, approvals (additive only, sab company-wise) ----
+    cur.execute("SELECT to_regclass('companies')")
+    if cur.fetchone()[0]:
+        v6_tables = [
+        # Staff + salary
+        """CREATE TABLE IF NOT EXISTS staff (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            user_id INT REFERENCES users(id), name VARCHAR(150) NOT NULL,
+            role VARCHAR(60), department_id INT REFERENCES departments(id),
+            phone VARCHAR(30), joining_date DATE, salary_type VARCHAR(20) DEFAULT 'MONTHLY',
+            monthly_salary NUMERIC(12,2) DEFAULT 0, daily_wage NUMERIC(12,2) DEFAULT 0,
+            overtime_rate NUMERIC(12,2) DEFAULT 0, bank_name VARCHAR(100),
+            bank_account VARCHAR(40), bank_ifsc VARCHAR(20), upi_id VARCHAR(80),
+            is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW())""",
+        """CREATE TABLE IF NOT EXISTS attendance (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            staff_id INT REFERENCES staff(id) ON DELETE CASCADE,
+            att_date DATE NOT NULL, status VARCHAR(20) DEFAULT 'PRESENT',
+            check_in TIME, check_out TIME, overtime_hours NUMERIC(6,2) DEFAULT 0,
+            remarks VARCHAR(255), marked_by INT REFERENCES users(id),
+            created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, staff_id, att_date))""",
+        """CREATE TABLE IF NOT EXISTS salary_advances (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            staff_id INT REFERENCES staff(id) ON DELETE CASCADE,
+            advance_date DATE DEFAULT CURRENT_DATE, amount NUMERIC(12,2) NOT NULL,
+            recovered NUMERIC(12,2) DEFAULT 0, remarks VARCHAR(255),
+            created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""",
+        """CREATE TABLE IF NOT EXISTS salary_slips (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            staff_id INT REFERENCES staff(id) ON DELETE CASCADE,
+            period_month INT NOT NULL, period_year INT NOT NULL,
+            present_days NUMERIC(6,2) DEFAULT 0, absent_days NUMERIC(6,2) DEFAULT 0,
+            half_days NUMERIC(6,2) DEFAULT 0, leave_days NUMERIC(6,2) DEFAULT 0,
+            overtime_hours NUMERIC(8,2) DEFAULT 0, gross_amount NUMERIC(12,2) DEFAULT 0,
+            overtime_amount NUMERIC(12,2) DEFAULT 0, advance_deduction NUMERIC(12,2) DEFAULT 0,
+            other_deduction NUMERIC(12,2) DEFAULT 0, net_payable NUMERIC(12,2) DEFAULT 0,
+            status VARCHAR(20) DEFAULT 'DRAFT', paid_date DATE, payment_mode VARCHAR(30),
+            remarks VARCHAR(255), created_by INT REFERENCES users(id),
+            created_at TIMESTAMP DEFAULT NOW(),
+            UNIQUE(company_id, staff_id, period_month, period_year))""",
+        # Tables / KOT / billing deep
+        """CREATE TABLE IF NOT EXISTS dining_tables (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            name VARCHAR(60) NOT NULL, seats INT DEFAULT 4, area VARCHAR(60),
+            status VARCHAR(20) DEFAULT 'FREE', is_active BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, name))""",
+        """CREATE TABLE IF NOT EXISTS kot_orders (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            kot_no VARCHAR(40), table_id INT REFERENCES dining_tables(id),
+            department_id INT REFERENCES departments(id),
+            order_type VARCHAR(20) DEFAULT 'DINE_IN', status VARCHAR(20) DEFAULT 'OPEN',
+            bill_id INT REFERENCES sales_bills(id), remarks VARCHAR(255),
+            created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW(),
+            updated_at TIMESTAMP DEFAULT NOW())""",
+        """CREATE TABLE IF NOT EXISTS kot_items (
+            id SERIAL PRIMARY KEY, kot_id INT REFERENCES kot_orders(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), recipe_id INT REFERENCES recipes(id),
+            name VARCHAR(150), qty NUMERIC(12,2) NOT NULL, rate NUMERIC(12,2) DEFAULT 0,
+            status VARCHAR(20) DEFAULT 'PENDING', remarks VARCHAR(255))""",
+        """CREATE TABLE IF NOT EXISTS bill_payments (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            bill_id INT REFERENCES sales_bills(id) ON DELETE CASCADE,
+            tender_mode VARCHAR(60) DEFAULT 'CASH', amount NUMERIC(12,2) NOT NULL,
+            reference VARCHAR(100), created_by INT REFERENCES users(id),
+            created_at TIMESTAMP DEFAULT NOW())""",
+        """CREATE TABLE IF NOT EXISTS cashier_sessions (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            user_id INT REFERENCES users(id), shift_name VARCHAR(60) DEFAULT 'GENERAL',
+            opened_at TIMESTAMP DEFAULT NOW(), closed_at TIMESTAMP,
+            opening_cash NUMERIC(12,2) DEFAULT 0, closing_cash NUMERIC(12,2),
+            expected_cash NUMERIC(12,2), difference NUMERIC(12,2),
+            status VARCHAR(20) DEFAULT 'OPEN', remarks VARCHAR(255))""",
+        # Purchase order + supplier ledger
+        """CREATE TABLE IF NOT EXISTS purchase_orders (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            po_no VARCHAR(40), po_date DATE DEFAULT CURRENT_DATE,
+            supplier_id INT REFERENCES suppliers(id), status VARCHAR(20) DEFAULT 'DRAFT',
+            expected_date DATE, total_amount NUMERIC(12,2) DEFAULT 0,
+            remarks VARCHAR(255), approved_by INT REFERENCES users(id),
+            created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""",
+        """CREATE TABLE IF NOT EXISTS purchase_order_items (
+            id SERIAL PRIMARY KEY, po_id INT REFERENCES purchase_orders(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), qty NUMERIC(12,2) NOT NULL,
+            received_qty NUMERIC(12,2) DEFAULT 0, rate NUMERIC(12,2) DEFAULT 0,
+            tax_percent NUMERIC(5,2) DEFAULT 0, line_total NUMERIC(12,2) DEFAULT 0)""",
+        """CREATE TABLE IF NOT EXISTS supplier_payments (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            supplier_id INT REFERENCES suppliers(id), payment_date DATE DEFAULT CURRENT_DATE,
+            amount NUMERIC(12,2) NOT NULL, payment_mode VARCHAR(30) DEFAULT 'BANK',
+            reference VARCHAR(100), grn_id INT REFERENCES grn(id), remarks VARCHAR(255),
+            created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""",
+        # Godown / transfer / stock audit
+        """CREATE TABLE IF NOT EXISTS godowns (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            name VARCHAR(100) NOT NULL, address TEXT, is_main BOOLEAN DEFAULT FALSE,
+            is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(),
+            UNIQUE(company_id, name))""",
+        """CREATE TABLE IF NOT EXISTS godown_stock (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            godown_id INT REFERENCES godowns(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), qty NUMERIC(12,2) DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, godown_id, item_id))""",
+        """CREATE TABLE IF NOT EXISTS stock_transfers (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            transfer_date DATE DEFAULT CURRENT_DATE,
+            from_godown_id INT REFERENCES godowns(id),
+            to_godown_id INT REFERENCES godowns(id),
+            to_department_id INT REFERENCES departments(id),
+            status VARCHAR(20) DEFAULT 'DONE', remarks VARCHAR(255),
+            created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""",
+        """CREATE TABLE IF NOT EXISTS stock_transfer_items (
+            id SERIAL PRIMARY KEY, transfer_id INT REFERENCES stock_transfers(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), qty NUMERIC(12,2) NOT NULL)""",
+        """CREATE TABLE IF NOT EXISTS stock_audits (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            audit_date DATE DEFAULT CURRENT_DATE, status VARCHAR(20) DEFAULT 'DRAFT',
+            remarks VARCHAR(255), created_by INT REFERENCES users(id),
+            approved_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""",
+        """CREATE TABLE IF NOT EXISTS stock_audit_items (
+            id SERIAL PRIMARY KEY, audit_id INT REFERENCES stock_audits(id) ON DELETE CASCADE,
+            item_id INT REFERENCES items(id), system_qty NUMERIC(12,2) DEFAULT 0,
+            physical_qty NUMERIC(12,2) DEFAULT 0, variance NUMERIC(12,2) DEFAULT 0,
+            rate NUMERIC(12,2) DEFAULT 0, variance_value NUMERIC(12,2) DEFAULT 0)""",
+        # Approvals (discount, wastage, price change, PO...)
+        """CREATE TABLE IF NOT EXISTS approvals (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            approval_type VARCHAR(40) NOT NULL, entity VARCHAR(60), entity_id INT,
+            title VARCHAR(200), details TEXT, amount NUMERIC(12,2) DEFAULT 0,
+            status VARCHAR(20) DEFAULT 'PENDING',
+            requested_by INT REFERENCES users(id), decided_by INT REFERENCES users(id),
+            decided_at TIMESTAMP, created_at TIMESTAMP DEFAULT NOW())""",
+        # Accounts
+        """CREATE TABLE IF NOT EXISTS expense_categories (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            name VARCHAR(100) NOT NULL, is_active BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, name))""",
+        """CREATE TABLE IF NOT EXISTS expense_entries (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            entry_date DATE DEFAULT CURRENT_DATE, entry_type VARCHAR(20) DEFAULT 'EXPENSE',
+            category_id INT REFERENCES expense_categories(id), category_name VARCHAR(100),
+            amount NUMERIC(12,2) NOT NULL, payment_mode VARCHAR(30) DEFAULT 'CASH',
+            paid_to VARCHAR(150), bill_no VARCHAR(80), remarks VARCHAR(255),
+            created_by INT REFERENCES users(id), created_at TIMESTAMP DEFAULT NOW())""",
+        """CREATE TABLE IF NOT EXISTS customer_ledger (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            customer_id INT REFERENCES customers(id) ON DELETE CASCADE,
+            entry_date DATE DEFAULT CURRENT_DATE, entry_type VARCHAR(20) DEFAULT 'SALE',
+            debit NUMERIC(12,2) DEFAULT 0, credit NUMERIC(12,2) DEFAULT 0,
+            balance_after NUMERIC(12,2) DEFAULT 0, ref_type VARCHAR(40), ref_id INT,
+            remarks VARCHAR(255), created_by INT REFERENCES users(id),
+            created_at TIMESTAMP DEFAULT NOW())""",
+        # CRM / loyalty / offers
+        """CREATE TABLE IF NOT EXISTS coupons (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            code VARCHAR(40) NOT NULL, title VARCHAR(150),
+            discount_type VARCHAR(20) DEFAULT 'PERCENT', discount_value NUMERIC(12,2) DEFAULT 0,
+            min_bill NUMERIC(12,2) DEFAULT 0, max_discount NUMERIC(12,2) DEFAULT 0,
+            valid_from DATE, valid_to DATE, usage_limit INT DEFAULT 0, used_count INT DEFAULT 0,
+            is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(),
+            UNIQUE(company_id, code))""",
+        """CREATE TABLE IF NOT EXISTS loyalty_transactions (
+            id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+            customer_id INT REFERENCES customers(id) ON DELETE CASCADE,
+            bill_id INT REFERENCES sales_bills(id), points_change INT NOT NULL,
+            balance_after INT DEFAULT 0, remarks VARCHAR(255),
+            created_at TIMESTAMP DEFAULT NOW())""",
+        ]
+        for ddl in v6_tables:
+            cur.execute(ddl)
+        # Additive columns on existing tables
+        for col in ("birthday DATE", "anniversary DATE",
+                    "wallet_balance NUMERIC(12,2) DEFAULT 0",
+                    "loyalty_points INT DEFAULT 0"):
+            cur.execute(f"ALTER TABLE customers ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "customers") else None
+        for col in ("table_id INT", "kot_id INT", "coupon_code VARCHAR(40)",
+                    "coupon_discount NUMERIC(12,2) DEFAULT 0",
+                    "discount_approved_by INT", "session_id INT",
+                    "merged_into INT", "split_from INT"):
+            cur.execute(f"ALTER TABLE sales_bills ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "sales_bills") else None
+        for col in ("po_id INT", "payment_status VARCHAR(20) DEFAULT 'UNPAID'",
+                    "paid_amount NUMERIC(12,2) DEFAULT 0"):
+            cur.execute(f"ALTER TABLE grn ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "grn") else None
+        for col in ("opening_balance NUMERIC(12,2) DEFAULT 0",
+                    "outstanding NUMERIC(12,2) DEFAULT 0"):
+            cur.execute(f"ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "suppliers") else None
+        for col in ("unit_conversion NUMERIC(12,3) DEFAULT 1",
+                    "alternate_unit VARCHAR(20)", "min_margin_percent NUMERIC(5,2) DEFAULT 0"):
+            cur.execute(f"ALTER TABLE items ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "items") else None
+        # Default expense categories + main godown har company ke liye
+        for cat in ("Rent", "Electricity", "Gas/Fuel", "Salary", "Transport",
+                    "Repair/Maintenance", "Packing", "Marketing", "Miscellaneous"):
+            cur.execute("""INSERT INTO expense_categories (company_id, name)
+                           SELECT id, %s FROM companies ON CONFLICT DO NOTHING""", (cat,))
+        cur.execute("""INSERT INTO godowns (company_id, name, is_main)
+                       SELECT id, 'Main Store', TRUE FROM companies
+                       ON CONFLICT DO NOTHING""")
+        cur.execute("INSERT INTO app_schema_migrations (version) VALUES (6) ON CONFLICT DO NOTHING")
+        conn.commit()
     cur.close()

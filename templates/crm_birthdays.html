@@ -1,0 +1,39 @@
+{% extends "acc_base.html" %}
+{% block title %}Birthdays{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">CRM</p><h1>🎂 Birthdays &amp; Anniversaries</h1>
+<p>Aaj aur agle 7 din mein jinka khaas din hai. Button dabao, WhatsApp message queue mein chala jayega.</p></div>
+
+{% if today_list %}
+<h2>🎉 Aaj Ka Khaas Din ({{ today_list|length }})</h2>
+{% endif %}
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Customer</th><th>Occasion</th><th>Date</th><th>Kitne Din Baad</th><th>Phone</th><th>Points</th><th></th></tr></thead>
+<tbody>
+{% for o in occasions %}<tr>
+  <td><b>{{ o.name }}</b></td>
+  <td>{{ '🎂' if o.occasion=='Birthday' else '💐' }} {{ o.occasion }}</td>
+  <td>{{ o.occasion_date }}</td>
+  <td>{% if o.days_left==0 %}<span class="acc-badge on">AAJ HAI 🎉</span>
+      {% elif o.days_left==1 %}Kal{% else %}{{ o.days_left }} din{% endif %}</td>
+  <td>{{ o.phone or 'phone nahi hai' }}</td><td>{{ o.loyalty_points }} ⭐</td>
+  <td><form method="post">
+      <input type="hidden" name="customer_id" value="{{ o.id }}">
+      <input type="hidden" name="occasion" value="{{ o.occasion }}">
+      <button class="retail-btn small" {% if not o.phone %}disabled{% endif %}>💬 WhatsApp Queue</button>
+      </form></td></tr>
+{% else %}<tr><td colspan="7">Agle 7 din mein kisi ka birthday/anniversary nahi hai.
+Customer master mein birthday date daalte raho, yahan apne aap dikhega.</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2>Queue Mein Gaye Messages</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Time</th><th>Recipient</th><th>Message</th><th>Status</th></tr></thead>
+<tbody>
+{% for q in queued %}<tr><td>{{ q.created_at }}</td><td>{{ q.recipient }}</td>
+<td>{{ q.message }}</td><td><span class="acc-badge">{{ q.status }}</span></td></tr>
+{% else %}<tr><td colspan="4">Queue khaali hai.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="retail-note">Note: Message queue mein jaata hai; WhatsApp bhejna message
+system ke hisaab se hoga. Bina phone wale customer ka button band rahega.</p>
+{% endblock %}

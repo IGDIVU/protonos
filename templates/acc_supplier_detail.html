@@ -1,0 +1,46 @@
+{% extends "acc_base.html" %}
+{% block title %}{{ supplier.name }} Ledger{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">Supplier Ledger</p><h1>🏭 {{ supplier.name }}</h1>
+<p>{{ supplier.phone or '' }} {{ supplier.gst_no or '' }}</p></div>
+<section class="summary-grid">
+  <div class="summary-card"><small>Opening</small><b>₹{{ "%.2f"|format(supplier.opening_balance) }}</b></div>
+  <div class="summary-card"><small>GRN Total</small><b>₹{{ "%.2f"|format(supplier.grn_total) }}</b></div>
+  <div class="summary-card"><small>Returns</small><b>₹{{ "%.2f"|format(supplier.return_total) }}</b></div>
+  <div class="summary-card"><small>Payments</small><b>₹{{ "%.2f"|format(supplier.payment_total) }}</b></div>
+  <div class="summary-card warn"><small>Outstanding</small><b>₹{{ "%.2f"|format(supplier.outstanding) }}</b></div>
+</section>
+<p><a class="retail-btn" href="{{ url_for('accounts.supplier_payment', supplier_id=supplier.id) }}">💳 Payment Karo</a>
+<a class="retail-btn secondary" href="{{ url_for('accounts.supplier_ledger') }}">← Saare Supplier</a></p>
+
+<h2>GRN / Purchase Bills</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Date</th><th>Invoice</th><th class="acc-num">Amount</th><th class="acc-num">Paid</th><th class="acc-num">Bacha</th><th>Status</th></tr></thead>
+<tbody>
+{% for g in grns %}<tr><td>{{ g.grn_date }}</td><td>{{ g.invoice_no or ('#' ~ g.id) }}</td>
+<td class="acc-num">{{ "%.2f"|format(g.invoice_amount or 0) }}</td>
+<td class="acc-num">{{ "%.2f"|format(g.paid_amount or 0) }}</td>
+<td class="acc-num">{{ "%.2f"|format((g.invoice_amount or 0) - (g.paid_amount or 0)) }}</td>
+<td><span class="acc-badge {{ 'on' if g.payment_status=='PAID' else '' }}">{{ g.payment_status or 'UNPAID' }}</span></td></tr>
+{% else %}<tr><td colspan="6">Koi GRN nahi hai.</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2>Payments</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Date</th><th class="acc-num">Amount</th><th>Mode</th><th>Reference</th><th>Remarks</th></tr></thead>
+<tbody>
+{% for p in payments %}<tr><td>{{ p.payment_date }}</td>
+<td class="acc-num">₹{{ "%.2f"|format(p.amount) }}</td><td>{{ p.payment_mode }}</td>
+<td>{{ p.reference or '-' }}</td><td>{{ p.remarks or '-' }}</td></tr>
+{% else %}<tr><td colspan="5">Koi payment nahi hai.</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2>Purchase Returns</h2>
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Date</th><th>Type</th><th class="acc-num">Amount</th><th>Reason</th></tr></thead>
+<tbody>
+{% for r in returns %}<tr><td>{{ r.return_date }}</td><td>{{ r.return_type }}</td>
+<td class="acc-num">₹{{ "%.2f"|format(r.total_amount or 0) }}</td><td>{{ r.reason or '-' }}</td></tr>
+{% else %}<tr><td colspan="4">Koi return nahi hai.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

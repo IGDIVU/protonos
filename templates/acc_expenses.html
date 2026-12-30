@@ -1,0 +1,71 @@
+{% extends "acc_base.html" %}
+{% block title %}Expense / Income{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">Accounts</p><h1>💸 Expense / Income</h1>
+<p>Rent, bijli, gas, repair — har kharcha category ke saath. Dusri income bhi yahin.</p></div>
+
+<section class="summary-grid">
+  <div class="summary-card warn"><small>💸 Kul Expense</small><b>₹{{ "%.2f"|format(totals.expense) }}</b></div>
+  <div class="summary-card good"><small>💰 Kul Income</small><b>₹{{ "%.2f"|format(totals.income) }}</b></div>
+  <div class="summary-card"><small>⚖️ Net (Income − Expense)</small><b>₹{{ "%.2f"|format(totals.net) }}</b></div>
+  <div class="summary-card"><small>🧾 Entries</small><b>{{ entries|length }}</b></div>
+</section>
+
+<div class="acc-two">
+<form method="post" class="retail-form">
+  <h2>Nayi Entry</h2>
+  <label>Type
+    <select name="entry_type"><option value="EXPENSE">Expense (kharcha)</option>
+    <option value="INCOME">Income (aamdani)</option></select></label>
+  <label>Date<input type="date" name="entry_date" value="{{ today }}" required></label>
+  <label>Category
+    <select name="category_id"><option value="">— nayi category neeche likho —</option>
+    {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <label>Nayi Category (agar upar nahi hai)<input name="category_name" placeholder="jaise: Water Bill"></label>
+  <label>Amount (₹)<input type="number" name="amount" step="0.01" min="0.01" required></label>
+  <label>Payment Mode
+    <select name="payment_mode">{% for m in modes %}<option>{{ m }}</option>{% endfor %}</select></label>
+  <label>Kisko Diya / Kisse Mila<input name="paid_to" placeholder="Naam"></label>
+  <label>Bill No<input name="bill_no"></label>
+  <label>Remarks<input name="remarks"></label>
+  <button class="retail-btn">Save Karo ✅</button>
+</form>
+
+<form method="post" class="retail-form">
+  <h2>Nayi Category</h2>
+  <input type="hidden" name="action" value="category">
+  <label>Category Naam<input name="category_name" required placeholder="jaise: Internet"></label>
+  <button class="retail-btn secondary">Category Banao</button>
+  <p class="retail-note">Default categories: Rent, Electricity, Gas/Fuel, Salary,
+  Transport, Repair/Maintenance, Packing, Marketing, Miscellaneous.
+  Note: Salary category ka kharcha P&amp;L mein alag se nahi judta — salary cost
+  salary slips se aati hai, double counting rokne ke liye.</p>
+</form>
+</div>
+
+<form method="get" class="retail-form inline">
+  <label>From<input type="date" name="from" value="{{ date_from }}"></label>
+  <label>To<input type="date" name="to" value="{{ date_to }}"></label>
+  <label>Type<select name="entry_type">
+    <option value="">Sab</option>
+    <option value="EXPENSE" {% if entry_type=='EXPENSE' %}selected{% endif %}>Expense</option>
+    <option value="INCOME" {% if entry_type=='INCOME' %}selected{% endif %}>Income</option></select></label>
+  <label>Category<select name="category_id"><option value="">Sab</option>
+    {% for c in categories %}<option value="{{ c.id }}" {% if category_id==c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+  <button class="retail-btn">Show</button>
+  <a class="retail-btn secondary" href="?from={{ date_from }}&to={{ date_to }}&entry_type={{ entry_type }}&category_id={{ category_id }}&format=csv">⬇ CSV</a>
+</form>
+
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Date</th><th>Type</th><th>Category</th><th class="acc-num">Amount</th><th>Mode</th><th>Kisko/Kisse</th><th>Bill</th><th>Remarks</th></tr></thead>
+<tbody>
+{% for e in entries %}<tr>
+  <td>{{ e.entry_date }}</td>
+  <td><span class="acc-badge {{ 'on' if e.entry_type=='INCOME' else 'off' }}">{{ e.entry_type }}</span></td>
+  <td>{{ e.category_name or '-' }}</td>
+  <td class="acc-num">₹{{ "%.2f"|format(e.amount) }}</td>
+  <td>{{ e.payment_mode }}</td><td>{{ e.paid_to or '-' }}</td>
+  <td>{{ e.bill_no or '-' }}</td><td>{{ e.remarks or '-' }}</td></tr>
+{% else %}<tr><td colspan="8">Is period mein koi entry nahi hai. Upar se pehli entry daalo.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

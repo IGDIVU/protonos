@@ -1,0 +1,29 @@
+{% extends "acc_base.html" %}
+{% block title %}Supplier Ledger{% endblock %}
+{% block content %}
+<div class="acc-hero"><p class="acc-eyebrow">Accounts</p><h1>🏭 Supplier Ledger</h1>
+<p>Outstanding = Opening + GRN Total − Returns − Payments.</p></div>
+<section class="summary-grid">
+  <div class="summary-card warn"><small>Kul Dena Bacha</small><b>₹{{ "%.2f"|format(total_due) }}</b></div>
+  <div class="summary-card"><small>Suppliers</small><b>{{ suppliers|length }}</b></div>
+</section>
+<p><a class="retail-btn" href="{{ url_for('accounts.supplier_payment') }}">💳 Payment Entry Karo</a>
+<a class="retail-btn secondary" href="?format=csv">⬇ CSV Export</a></p>
+<div class="retail-table-wrap"><table class="retail-table">
+<thead><tr><th>Supplier</th><th>Phone</th><th class="acc-num">Opening</th><th class="acc-num">GRN Total</th>
+<th class="acc-num">Returns</th><th class="acc-num">Payments</th><th class="acc-num">Outstanding</th><th></th></tr></thead>
+<tbody>
+{% for s in suppliers %}<tr>
+  <td><a href="{{ url_for('accounts.supplier_detail', supplier_id=s.id) }}"><b>{{ s.name }}</b></a>
+      {% if s.gst_no %}<br><small>{{ s.gst_no }}</small>{% endif %}</td>
+  <td>{{ s.phone or '-' }}</td>
+  <td class="acc-num">{{ "%.2f"|format(s.opening_balance) }}</td>
+  <td class="acc-num">{{ "%.2f"|format(s.grn_total) }}</td>
+  <td class="acc-num">{{ "%.2f"|format(s.return_total) }}</td>
+  <td class="acc-num">{{ "%.2f"|format(s.payment_total) }}</td>
+  <td class="acc-num"><b>₹{{ "%.2f"|format(s.outstanding) }}</b></td>
+  <td><a class="retail-btn small secondary" href="{{ url_for('accounts.supplier_payment', supplier_id=s.id) }}">Pay</a></td></tr>
+{% else %}<tr><td colspan="8">Abhi koi supplier nahi hai. Pehle supplier master banao.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="retail-note">Note: Sirf wahi GRN gine jate hain jinke saath supplier master juda hai.</p>
+{% endblock %}

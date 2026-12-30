@@ -1,0 +1,87 @@
+{% extends "staff_base.html" %}
+{% block title %}Salary Advance{% endblock %}
+{% block content %}
+<div class="staff-hero">
+  <p class="dash-eyebrow">Salary Advance</p>
+  <h1>💸 Advance Entry</h1>
+  <p>Staff ko advance do — salary slip bante waqt bacha hua advance apne aap kat jayega.</p>
+</div>
+
+<section class="staff-grid" aria-label="Advance summary">
+  <div class="staff-stat warn"><small>💸 Kul Bacha Advance</small>
+    <b>₹{{ '%.0f'|format(total_outstanding) }}</b></div>
+  <div class="staff-stat"><small>👥 Advance Wale Staff</small>
+    <b>{{ balances|selectattr('outstanding','gt',0)|list|length }}</b></div>
+</section>
+
+{% if staff %}
+<form class="retail-form wide" method="post" action="/staff/advance">
+  <div class="staff-form-grid">
+    <label>Staff * 
+      <select name="staff_id" required>
+        <option value="">— Staff chuno —</option>
+        {% for s in staff %}
+        <option value="{{ s.id }}">{{ s.name }}{% if s.role %} ({{ s.role }}){% endif %}</option>
+        {% endfor %}
+      </select></label>
+    <label>Advance Amount (₹) *
+      <input name="amount" type="number" min="1" step="0.01" inputmode="decimal" required
+             placeholder="Jaise: 2000"></label>
+    <label>Date <input name="advance_date" type="date" value="{{ today.isoformat() }}"
+             max="{{ today.isoformat() }}"></label>
+    <label>Remarks <input name="remarks" maxlength="255" placeholder="Jaise: ghar ke kaam ke liye"></label>
+  </div>
+  <div><button class="retail-btn" type="submit">💸 Advance Entry Karo</button></div>
+</form>
+{% else %}
+<div class="empty"><p>😕 Pehle staff add karo, phir advance entry hogi.</p>
+<p><a class="retail-btn" href="/staff/new">➕ Staff Add Karo</a></p></div>
+{% endif %}
+
+<h2 class="staff-section">👥 Staff-wise Bacha Advance</h2>
+{% if balances %}
+<div class="retail-table-wrap">
+<table class="retail-table">
+  <thead><tr><th>Staff</th><th class="num">Kul Advance</th>
+    <th class="num">Kat Chuka</th><th class="num">Bacha Hai</th></tr></thead>
+  <tbody>
+  {% for b in balances %}
+    <tr>
+      <td><b>{{ b.name }}</b>{% if b.role %}<br><small>{{ b.role }}</small>{% endif %}</td>
+      <td class="num">₹{{ '%.0f'|format(b.total_advance or 0) }}</td>
+      <td class="num">₹{{ '%.0f'|format(b.total_recovered or 0) }}</td>
+      <td class="num">{% if b.outstanding and b.outstanding > 0 %}
+        <b>₹{{ '%.0f'|format(b.outstanding) }}</b>{% else %}
+        <span class="pill pill-paid">Clear ✅</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+<h2 class="staff-section">🧾 Haal ki Advance Entries</h2>
+{% if advances %}
+<div class="retail-table-wrap">
+<table class="retail-table">
+  <thead><tr><th>Date</th><th>Staff</th><th class="num">Amount</th>
+    <th class="num">Kat Chuka</th><th class="num">Bacha</th><th>Remarks</th></tr></thead>
+  <tbody>
+  {% for a in advances %}
+    <tr>
+      <td>{{ a.advance_date.strftime('%d-%m-%Y') if a.advance_date else '—' }}</td>
+      <td><b>{{ a.staff_name }}</b></td>
+      <td class="num">₹{{ '%.0f'|format(a.amount or 0) }}</td>
+      <td class="num">₹{{ '%.0f'|format(a.recovered or 0) }}</td>
+      <td class="num">{% if a.balance and a.balance > 0 %}<b>₹{{ '%.0f'|format(a.balance) }}</b>
+        {% else %}<span class="pill pill-paid">Clear ✅</span>{% endif %}</td>
+      <td>{{ a.remarks or '—' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty"><p>Abhi tak koi advance entry nahi hai. 👍</p></div>
+{% endif %}
+{% endblock %}
