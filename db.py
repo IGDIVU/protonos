@@ -1,14 +1,48 @@
+import logging
 import os
+import time
+
 import psycopg2
 from dotenv import load_dotenv
 
 load_dotenv()
+
+log = logging.getLogger(__name__)
+
+# Migrations process mein ek hi baar chalti hain. Pehle har get_db() par
+# poori DDL chalti thi — ek bhi statement fail ho to HAR page 500 deta tha
+# (v5 mein name[] = text[] wali galti se bilkul yahi hua tha). Ab migration
+# fail ho to log hota hai, app chalta rehta hai, aur 30 second baad dobara
+# try hota hai (deploy/restart par turant).
+_migration_state = {"done": False, "last_try": 0.0}
+
 
 def get_db():
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         raise RuntimeError("DATABASE_URL is not configured")
     conn = psycopg2.connect(database_url)
+    if not _migration_state["done"] and time.time() - _migration_state["last_try"] > 30:
+        _migration_state["last_try"] = time.time()
+        try:
+            _run_migrations(conn)
+            _migration_state["done"] = True
+        except Exception:
+            log.exception("Schema migration fail hui — app purane schema par "
+                          "chalta rahega, 30s baad dobara try hoga")
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+    return conn
+
+
+def _table_exists(cur, name):
+    cur.execute("SELECT to_regclass(%s)", (name,))
+    return bool(cur.fetchone()[0])
+
+
+def _run_migrations(conn):
     cur = conn.cursor()
     cur.execute("SELECT to_regclass('items')")
     if cur.fetchone()[0]:
@@ -88,9 +122,9 @@ def get_db():
                     "reorder_min NUMERIC(12,2) DEFAULT 0","reorder_max NUMERIC(12,2) DEFAULT 0",
                     "barcode VARCHAR(60)","batch_required BOOLEAN DEFAULT FALSE",
                     "expiry_required BOOLEAN DEFAULT FALSE","category_id INT","manufacturer_id INT"):
-            cur.execute(f"ALTER TABLE items ADD COLUMN IF NOT EXISTS {col}")
+            cur.execute(f"ALTER TABLE items ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "items") else None
         for col in ("pan_no VARCHAR(20)","credit_days INT DEFAULT 0","city VARCHAR(100)","pincode VARCHAR(12)"):
-            cur.execute(f"ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS {col}")
+            cur.execute(f"ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "suppliers") else None
         cur.execute("""CREATE TABLE IF NOT EXISTS item_categories (
             id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
             name VARCHAR(100) NOT NULL, is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(),
@@ -197,13 +231,13 @@ def get_db():
                     "customer_id INT", "customer_name VARCHAR(150)",
                     "total_amount NUMERIC(12,2) DEFAULT 0",
                     "tender_mode VARCHAR(60)", "remarks VARCHAR(255)"):
-            cur.execute(f"ALTER TABLE indents ADD COLUMN IF NOT EXISTS {col}")
+            cur.execute(f"ALTER TABLE indents ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "indents") else None
         for col in ("rate NUMERIC(12,2) DEFAULT 0", "amount NUMERIC(12,2) DEFAULT 0"):
-            cur.execute(f"ALTER TABLE indent_items ADD COLUMN IF NOT EXISTS {col}")
+            cur.execute(f"ALTER TABLE indent_items ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "indent_items") else None
         for col in ("rate NUMERIC(12,2) DEFAULT 0", "amount NUMERIC(12,2) DEFAULT 0"):
-            cur.execute(f"ALTER TABLE stock_ledger ADD COLUMN IF NOT EXISTS {col}")
-        cur.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS avg_cost NUMERIC(12,2) DEFAULT 0")
-        cur.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS last_grn_date DATE")
+            cur.execute(f"ALTER TABLE stock_ledger ADD COLUMN IF NOT EXISTS {col}") if _table_exists(cur, "stock_ledger") else None
+        cur.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS avg_cost NUMERIC(12,2) DEFAULT 0") if _table_exists(cur, "items") else None
+        cur.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS last_grn_date DATE") if _table_exists(cur, "items") else None
         cur.execute("""CREATE TABLE IF NOT EXISTS master_admins (
             id SERIAL PRIMARY KEY, user_id VARCHAR(60) UNIQUE NOT NULL,
             password_hash VARCHAR(255) NOT NULL, full_name VARCHAR(100),
@@ -265,7 +299,7 @@ def get_db():
         cur.execute("""SELECT con.conname FROM pg_constraint con
                        JOIN pg_class rel ON rel.oid=con.conrelid
                        WHERE rel.relname='users' AND con.contype='u'
-                         AND (SELECT array_agg(att.attname ORDER BY att.attname)
+                         AND (SELECT array_agg(att.attname::text ORDER BY att.attname::text)
                               FROM unnest(con.conkey) k
                               JOIN pg_attribute att
                                 ON att.attrelid=rel.oid AND att.attnum=k)
@@ -301,4 +335,3 @@ def get_db():
         cur.execute("INSERT INTO app_schema_migrations (version) VALUES (5) ON CONFLICT DO NOTHING")
         conn.commit()
     cur.close()
-    return conn

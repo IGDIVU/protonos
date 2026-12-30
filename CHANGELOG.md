@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-30 — Live 500 fix (v5 migration)
+- **Asal wajah**: v5 migration mein `array_agg(att.attname)` Postgres par
+  `name[]` deta tha, `ARRAY['user_id']` `text[]` hai — har `get_db()` par
+  "operator does not exist: name[] = text[]" fail hota tha, isliye login
+  ke baad har page 500 deta tha. `attname::text` cast laga diya.
+- Migrations ab process mein **ek hi baar** chalti hain aur fail hon to
+  app band nahi hota — log hota hai, 30s baad dobara try hota hai.
+- 500 handler asal exception Render logs mein likhta hai, user ko
+  friendly page hi dikhta hai.
+- Asal Postgres (purani schema, global unique user_id) par poora flow
+  test: login, dashboard, sale, reports, master, nayi company same
+  "admin" ID se, PIN login, 60 GET routes — koi 500 nahi.
+
 ## 2026-12-30 — Multi-company platform + unified indent/sale/transfer
 - **Master Admin** (`/master/login`, `create_master.py`): companies
   create/edit/delete/block-unblock, membership plan/dates/user-limit,

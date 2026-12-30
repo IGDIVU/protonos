@@ -2394,6 +2394,8 @@ def not_found(_err):
 
 @app.errorhandler(500)
 def server_error(_err):
+    # Asal wajah Render logs mein jaye, user ko sirf friendly page dikhe.
+    app.logger.exception("500 error on %s %s", request.method, request.path)
     if request.path.startswith("/api/"):
         return jsonify({"ok": False,
                         "error": "Kuch gadbad ho gayi. Dobara try karo."}), 500
