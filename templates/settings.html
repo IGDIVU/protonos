@@ -7,7 +7,7 @@
 <header class="topbar">
   <a href="{% if is_master and not user %}/master{% else %}/home{% endif %}" class="brand-link">← Dashboard</a>
   <nav class="app-nav">
-    {% if user %}<a href="/store/sale">🛒 Sale</a><a href="/store/grn/new">📥 Purchase</a>
+    {% if user %}<a href="/store/transfer">🚚 Stock Transfer</a><a href="/store/grn/new">📥 Purchase</a>
     <a href="/store/stock">📦 Stock</a><a href="/reports">📊 Reports</a>{% endif %}
     <a href="/settings" class="active">⚙️ Settings</a>
     <a href="/help">❓ Help</a><a href="/about">ℹ️ About</a>
@@ -67,7 +67,7 @@
     <p class="retail-note">User banana, PIN set karna, permission dena — yahan se.</p>
     <a class="retail-btn" href="/admin/users">Users Manage Karo</a>
     <a class="retail-btn secondary" href="/admin/departments">Departments</a>
-    <a class="retail-btn secondary" href="/admin/items">Item Master</a>
+    <a class="retail-btn secondary" href="/masters-pro/items">Item Master</a>
   </div>
   {% endif %}
 

@@ -1,0 +1,72 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ meta.title }} - {{ mode }} - PortionOS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head><body>
+<header class="topbar"><a href="/masters-pro/{{ kind }}">← {{ meta.title }}</a><b>{{ meta.icon }} {{ meta.title }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+<div class="mode-banner">(Mode - {{ 'edit' if rid else 'new' }}) : {{ 'Editing record' if rid else 'Creating new record' }}</div>
+<form method="post" enctype="multipart/form-data" class="retail-form" id="masterForm">
+<div class="master-tabs" role="tablist">
+{% for tab, fields in meta.tabs %}
+<button type="button" class="master-tab{% if loop.first %} active{% endif %}" data-tab="{{ loop.index0 }}">{{ tab }}</button>
+{% endfor %}
+</div>
+{% for tab, fields in meta.tabs %}
+<fieldset class="master-tab-panel" data-panel="{{ loop.index0 }}"{% if not loop.first %} hidden{% endif %}>
+<legend>{{ tab }}</legend>
+{% if tab == 'Misc' and current_stock is not none %}
+<label>Current stock<input value="{{ current_stock }}" readonly></label>
+{% endif %}
+{% for f in fields %}
+<label>{{ f.label }}{% if f.required %} *{% endif %}
+{% if f.type == 'select' %}
+<select name="{{ f.name }}" {% if f.required %}required{% endif %}>
+<option value="">— chuno —</option>
+{% for val, lab in (lookups.get(f.name) or f.options or []) %}
+<option value="{{ val }}" {% if (record.get(f.name)|string) == (val|string) or (not record.get(f.name) and f.default == val) %}selected{% endif %}>{{ lab }}</option>
+{% endfor %}
+</select>
+{% elif f.type == 'checkbox' %}
+<input name="{{ f.name }}" type="checkbox" value="1"
+  {% if record.get(f.name) or (rid is none and f.default) %}checked{% endif %}>
+{% elif f.type == 'textarea' %}
+<textarea name="{{ f.name }}" rows="2">{{ record.get(f.name) or '' }}</textarea>
+{% elif f.type == 'image' %}
+{% if record.get(f.name) %}<img src="{{ record.get(f.name) }}" alt="Item image" width="100" height="100" style="object-fit:cover;border-radius:8px">
+<input type="hidden" name="{{ f.name }}_existing" value="{{ record.get(f.name) }}">{% endif %}
+<input name="{{ f.name }}" type="file" accept="image/*">
+<small>100x100 pixel mein save hogi</small>
+{% elif f.type == 'number' %}
+<input name="{{ f.name }}" type="number" step="0.01" min="0"
+  value="{{ record.get(f.name) if record.get(f.name) is not none else (f.default or '') }}"
+  {% if f.required %}required{% endif %}>
+{% elif f.type == 'date' %}
+<input name="{{ f.name }}" type="date"
+  value="{{ record.get(f.name) if record.get(f.name) else '' }}">
+{% else %}
+<input name="{{ f.name }}" type="{{ f.type }}"
+  value="{{ record.get(f.name) or f.default or '' }}"
+  {% if f.required %}required{% endif %}>
+{% endif %}
+{% if f.hint %}<small>{{ f.hint }}</small>{% endif %}
+</label>
+{% endfor %}
+</fieldset>
+{% endfor %}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+<button class="retail-btn" type="submit" data-fkey="save">💾 Save (F6)</button>
+<button class="retail-btn" type="reset" data-fkey="clear">Clear (F7)</button>
+<a class="retail-btn" href="/masters-pro/{{ kind }}" data-fkey="close">Close (F12)</a>
+{% if rid %}
+<form method="post" action="/masters-pro/{{ kind }}/{{ rid }}/delete" onsubmit="return confirm('Record band (inactive) kar dein?')">
+<button class="retail-btn danger" type="submit">Delete (F10)</button></form>
+{% endif %}
+</div>
+<div class="fkey-bar">▽ F2 dropdown · F3 New · F4 Edit · F5 View · F6 Save · F7 Clear · F10 Delete · F12 Close</div>
+</form></main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/master-keys.js') }}"></script>
+</body></html>

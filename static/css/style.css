@@ -982,3 +982,91 @@ img,video{max-width:100%}
   .login-card{width:calc(100vw - 2rem);padding:2rem 1.3rem}
 }
 @media print{.bottom-nav,.app-nav,.theme-toggle{display:none!important}body{background:#fff!important}}
+
+/* GoFrugal-style tabbed masters */
+.mode-banner{background:#facc15;color:#111827;font-weight:700;padding:8px 12px;border-radius:8px;margin:10px 0}
+.master-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 0}
+.master-tab{padding:8px 14px;border:1px solid var(--border,#cbd5e1);border-bottom:none;border-radius:8px 8px 0 0;background:var(--surface,#f1f5f9);color:inherit;cursor:pointer;font-weight:600}
+.master-tab.active{background:var(--accent,#6366f1);color:#fff}
+.master-tab-panel{border:1px solid var(--border,#cbd5e1);border-radius:0 8px 8px 8px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.master-tab-panel legend{font-weight:700;padding:0 6px}
+.fkey-bar{margin-top:14px;padding:8px 12px;border-top:2px solid var(--border,#cbd5e1);font-size:13px;opacity:.85;display:flex;gap:14px;flex-wrap:wrap}
+
+/* Item search picker (transfer / purchase / billing sab jagah) */
+.item-picker{position:relative;flex:1;min-width:200px}
+.item-picker .item-search-input{width:100%;min-height:48px}
+.item-results{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:400;
+  background:var(--surface,#fff);border:1px solid var(--border,#cbd5e1);
+  border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.22);overflow:hidden;
+  max-height:320px;overflow-y:auto}
+.item-result{display:flex;align-items:center;gap:.6rem;width:100%;text-align:left;
+  padding:.65rem .8rem;background:none;border:none;border-bottom:1px solid var(--border,#e2e8f0);
+  color:inherit;cursor:pointer;font-size:.95rem}
+.item-result:hover,.item-result:focus{background:var(--surface-muted,#f1f5f9)}
+.item-result b{flex:1}
+.item-result small{opacity:.7}
+.item-result .stock-ok{color:#059669;font-weight:700;white-space:nowrap}
+.item-result .stock-zero{color:#dc2626;font-weight:700;white-space:nowrap}
+.item-result-empty{padding:.8rem;opacity:.75}
+.count-variance{font-weight:800}
+.count-variance.neg{color:#dc2626}.count-variance.pos{color:#059669}
+tr.count-changed{background:rgba(99,102,241,.08)}
+
+/* ===== Dashboard redesign (Boss: pasand na aaye to rang/layout yahin se badlo) =====
+   Saare dashboard rang in --dash-* variables mein hain — ek jagah badlo,
+   Admin + Store dono dashboard badal jayenge. */
+:root{
+  --dash-accent:#6366f1;        /* main rang */
+  --dash-accent-2:#f59e0b;      /* dusra rang (purchase) */
+  --dash-hero-from:#4f46e5;     /* hero gradient shuru */
+  --dash-hero-to:#7c3aed;       /* hero gradient ant */
+  --dash-card-radius:18px;      /* card ke kone */
+  --dash-menu-bg:var(--card,#fff);
+}
+.dash-menubar{display:flex;gap:.35rem;flex-wrap:wrap;background:var(--dash-menu-bg);
+  border:1px solid var(--border);border-radius:var(--dash-card-radius);
+  padding:.45rem .6rem;margin:1rem 0;box-shadow:var(--shadow,0 2px 10px rgba(0,0,0,.06));
+  position:relative;z-index:200}
+.dash-menu{position:relative}
+.dash-menu>button{background:none;border:none;color:inherit;font-weight:700;
+  padding:.55rem .7rem;border-radius:10px;cursor:pointer;font-size:.95rem}
+.dash-menu>button:hover,.dash-menu:focus-within>button{background:var(--dash-accent);color:#fff}
+.dash-dropdown{display:none;position:absolute;left:0;top:calc(100% + 4px);min-width:250px;
+  background:var(--dash-menu-bg);border:1px solid var(--border);
+  border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.22);padding:.45rem;z-index:300}
+.dash-menu:hover .dash-dropdown,.dash-menu:focus-within .dash-dropdown{display:block}
+.dash-dropdown a{display:block;padding:.55rem .7rem;border-radius:9px;color:inherit;text-decoration:none}
+.dash-dropdown a:hover{background:var(--surface-muted,#f1f5f9)}
+.dash-hero{background:linear-gradient(135deg,var(--dash-hero-from),var(--dash-hero-to));
+  color:#fff;border-radius:calc(var(--dash-card-radius) + 6px)}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.9rem;margin:1rem 0}
+.summary-card{background:var(--card);border:1px solid var(--border);
+  border-radius:var(--dash-card-radius);padding:1rem;
+  box-shadow:var(--shadow,0 2px 10px rgba(0,0,0,.06))}
+.summary-card small{display:block;color:var(--muted);font-weight:600;margin-bottom:.35rem}
+.summary-card b{font-size:1.45rem;line-height:1.1}
+.summary-card.warn b{color:#dc2626}
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;margin:1rem 0}
+.chart-card{background:var(--card);border:1px solid var(--border);
+  border-radius:var(--dash-card-radius);padding:1rem;
+  box-shadow:var(--shadow,0 2px 10px rgba(0,0,0,.06))}
+.chart-card h3{margin:.1rem 0 .7rem;font-size:1rem}
+.chart-card canvas{width:100%}
+.chart-legend{font-size:.82rem;color:var(--muted);margin-top:.5rem}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+.dot-sale{background:var(--dash-accent)}.dot-pur{background:var(--dash-accent-2)}
+.mini-list{list-style:none;margin:0;padding:0}
+.mini-list li{display:flex;gap:.6rem;align-items:baseline;padding:.42rem 0;border-bottom:1px dashed var(--border)}
+.mini-list li span{flex:1}
+.mini-list small{color:var(--muted)}
+.quick-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
+.quick-actions a{background:var(--dash-accent);color:#fff;text-decoration:none;
+  font-weight:700;padding:.75rem 1.1rem;border-radius:999px}
+.quick-actions a.secondary{background:var(--card);color:inherit;border:1px solid var(--border)}
+@media (max-width:640px){
+  .dash-menubar{flex-wrap:nowrap;overflow-x:auto}
+  .dash-menu{flex:0 0 auto}
+  .dash-dropdown{position:fixed;left:.6rem;right:.6rem;top:auto}
+  .summary-grid{grid-template-columns:1fr 1fr}
+  .summary-card b{font-size:1.2rem}
+}

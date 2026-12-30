@@ -10,8 +10,11 @@
 
 <form method="post" class="retail-form">
 <label>Type<select name="adj_type">{% for k,v in adj_types.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
-<label>Item<select name="item_id" required><option value="">Select item</option>
-{% for it in items %}<option value="{{ it.id }}">{{ it.name }} (stock {{ it.stock }} {{ it.unit }})</option>{% endfor %}</select></label>
+<label>Item<div class="item-picker" data-item-picker>
+<input type="search" class="item-search-input" placeholder="🔍 Item search karo…" autocomplete="off">
+<input type="hidden" name="item_id">
+<div class="item-results" hidden></div>
+</div></label>
 <label>Qty (+ badhao / − ghatao, wastage mein sirf qty)<input name="qty" type="number" step="0.01" required></label>
 <label>Rate<input name="rate" type="number" step="0.01" min="0" value="0"></label>
 <label>Batch No<input name="batch_no"></label>
@@ -21,4 +24,5 @@
 <h2>Recent</h2><div class="retail-table-wrap"><table class="indent-table">
 <thead><tr><th>#</th><th>Date</th><th>Type</th><th>Item</th><th>Qty Change</th><th>Reason</th></tr></thead><tbody>
 {% for r in rows %}<tr><td>{{ r.id }}</td><td>{{ r.date }}</td><td>{{ r.type }}</td><td>{{ r.item }}</td><td>{{ r.qty }}</td><td>{{ r.reason }}</td></tr>
-{% else %}<tr><td colspan="6">No entries yet</td></tr>{% endfor %}</tbody></table></div></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>
+{% else %}<tr><td colspan="6">No entries yet</td></tr>{% endfor %}</tbody></table></div></main><script src="{{ url_for('static', filename='js/item-search.js') }}"></script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

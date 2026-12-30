@@ -16,7 +16,7 @@ class StoreDashboardTests(unittest.TestCase):
         self.assertIn(b"Store Dashboard", response.data)
         self.assertIn(b'href="/store/indent"', response.data)
         self.assertIn(b'href="/store/reports"', response.data)
-        self.assertIn(b'href="/admin/items"', response.data)
+        self.assertIn(b'href="/masters-pro/items"', response.data)
         self.assertIn(b'href="/store/orders"', response.data)
         self.assertNotIn(b'id="typeTabs"', response.data)
 

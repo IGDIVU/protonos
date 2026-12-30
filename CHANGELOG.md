@@ -1,5 +1,66 @@
 # Changelog
 
+## 2026-12-30 — Boss live feedback round + dashboard redesign (v8)
+- Departments hi customer: Direct Sale ab **Bill Entry / Stock Transfer**
+  (`/store/transfer`, purana `/store/sale` bhi chalta hai). Customer
+  (department) list se select, Customer Details (Door/Flat, Street,
+  Landmark, City, Category, Credit Limit, Outstanding) + Shipping Details,
+  auto TRF no + date, Enter par item search, grid Code/Item/MRP/Rate/Qty/
+  Dis%/Amount/SalesMan, Tot Qty/Items, Stock, Position, Pricing, Save Cash,
+  Quick Add Customer, Cash Discount, View Bills, Save, Clear Screen,
+  Reprint Bill, Recall, Hold Bill. Tender popup: Cash/Credit Sale/Credit
+  Card/UPI/Transfer, RRN, Surcharge, Advance, Tender Amount, Change,
+  Save [No Print]/Save/Cancel. Bill Edit (Date From/To, Customer, Counter,
+  Prefix, Bill No) — edit par stock delta se adjust. Credit par department
+  outstanding badhta hai. Purani SALE entries/reports nahi tooti.
+- Item search har screen par ek jaisa tez: `/api/items/search` (naam/code/
+  barcode/category/alias, stock ke saath) + shared picker. Pehle search
+  sirf `<option>` chhupata tha — mobile par kaam hi nahi karta tha.
+- Purchase Entry poori screenshot jaisi: header (Grn Type, Dist. Code,
+  Parcel No, Tax Exclusive/Inclusive, FormulaID, Pur. Type, More Options,
+  Dist Name/Address/GST/Phone/Type, GRN No/Date/Amount, Invoice
+  No/Date/Amt), amount side (Gross, Rate Deductions, Scheme/Cash Discount,
+  GST, Freight, Rounded Off), Created/Modified by/on, Counter, Distributor
+  List popup, search-add grid (Sno/Code/Name+HSN/Qty/Free/Pur.Rate/Batch/
+  Exp/MRP/Selling/Tax/Tstk), Purchase History last 10, footer (ROI%, Mar%,
+  Land Cost, Cur.Val, Conversion, Cur.Stock, Tax%, Goods/Other Tax, Total
+  Mar%/Lcost/Qty/FQ, Narration, Tax Details) aur saare 27 options button
+  ke roop mein — koi dead button nahi. Saare items load nahi hote.
+  TempSave/Load Temp/Load Old/Edit delta stock ke saath.
+- Physical stock count fix: pehle sirf STORE items dikhte the aur 0 count
+  ignore hota tha. Ab saare items, count bharo -> variance preview ->
+  approve par stock theek (0 bhi). Stock Management se Issue to Kitchen
+  hata — woh Bill Entry/Transfer screen ke side mein hai.
+- Item Master: purane `/admin/items` aur `/masters/items` ab
+  `/masters-pro/items` (9 tabs) par redirect; har link naya master kholta
+  hai, purana 4-field form kahin se nahi khulta.
+- **Dashboard redesign (Admin + Store):** upar menu bar (Customer,
+  Sales/Transfer, Purchase, Inventory, Accounts, Reports, Tools, Help),
+  quick actions, Favourites, Recently Viewed, aaj ke numbers, 14-din
+  Transfer/Sale vs Purchase chart, category chart, low-stock/expiry
+  alerts, top items, approvals, recent activity. Rang/layout
+  `style.css` ke `--dash-*` variables se aasani se badalta hai.
+- Migration v8 additive (transfer/GRN/department ke naye columns, item
+  alias + search index). Asal Postgres par purana schema -> migration ->
+  poora flow 186 checks pass; 129 unit tests + 49 subtests pass.
+  **Push Boss ki haan ke baad hoga.**
+
+
+## 2026-12-30 — GoFrugal-style deep tabbed masters (v7)
+- Naya `/masters-pro`: 17 masters, har ek tabs ke saath. Item Master ke
+  9 tabs (Gen/Sales/GST/Misc/Packing/Repackage/Re-Order/Category
+  Attributes/Activation Status) feature-list ke saare fields ke saath,
+  item image 100x100 upload. Distributor Details/Contact/GST (Discount %,
+  Activity Status, Purchase Type + poore GST/TDS fields), Customer
+  Details/Contact/GST/Credit, Department Details/Indent Settings, baaki
+  Category/Customer Category/Distributor Category/Manufacturer/Area/
+  Tender/Godown/Table/Staff/GST/Conversion/SalesMan/Counter.
+- Aadhaar save hota hai lekin list/view mein masked (XXXX XXXX + aakhri 4).
+- F-keys: F3 New, F4 Edit, F5 View, F6 Save, F7 Clear, F10 Delete,
+  F12 Close, F2 dropdown focus; neeche shortcut bar.
+- Migration v7 additive, fail-safe; asal Postgres par 17 masters
+  create/edit/view test, 122 unit tests pass.
+
 ## 2026-12-30 — Admin dashboard alag banaya (indent hataya)
 - Admin ko ab purana indent wala home page nahi milta. Naya
   `admin_home.html`: summary cards (aaj ki sale/purchase, stock value,

@@ -1,207 +1,771 @@
 <!DOCTYPE html>
-<html>
+<html lang="hi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>New Purchase / GRN</title>
+  <title>Purchase Entry / GRN - PortionOS</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/store/grn">← Back</a><b>📥 Purchase Bill / GRN</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
+  <header class="topbar">
+    <a href="/home" class="brand-link">← Dashboard</a>
+    <nav class="app-nav">
+      <a href="/store/transfer">🚚 Bill Entry</a>
+      <a href="/store/grn/new" class="active">📥 Purchase Entry</a>
+      <a href="/store/grn">🧾 Purchase Bills</a>
+      <a href="/store/stock">📦 Stock</a>
+      <a href="/reports">📊 Reports</a>
+      <button type="button" data-theme-toggle class="nav-theme">🌙</button>
+      <a href="/logout">Logout</a>
+    </nav>
+  </header>
+
+  <main class="retail-wrap">
+  <div class="page-hero"><h1>📥 Purchase Entry (GRN)</h1>
+  <p>Distributor list se supplier chuno, item search karke ek-ek add karo —
+  saare items ek saath load nahi hote.</p></div>
+  <div id="grnMsg" class="retail-flash" hidden></div>
 
   {% if not suppliers %}
   <div class="add-form" style="display:block;margin:1rem;">
-    <b>Create a supplier before entering a purchase bill.</b>
-    <a href="/store/suppliers" class="btn-sm" style="margin-left:1rem;">Create Supplier</a>
+    <b>Pehle distributor banao, phir purchase bill bharo.</b>
+    <a href="/masters-pro/suppliers/new" class="btn-sm" style="margin-left:1rem;">DistMaster — Naya Distributor</a>
   </div>
   {% endif %}
 
-  <section class="add-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end;">
-    <label>Supplier
-      <select id="supplier" required style="width:100%;padding:.7rem;border:1px solid #ddd;border-radius:8px;">
-        <option value="">Select supplier</option>
-        {% for supplier in suppliers %}
-        <option value="{{ supplier.id }}" data-gst="{{ supplier.gst_no or '' }}"
-                data-discount="{{ supplier.discount_percent }}" data-purchase-type="{{ supplier.purchase_type }}">
-          {{ supplier.name }}{% if supplier.code %} ({{ supplier.code }}){% endif %}
-        </option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>Supplier GST No.
-      <input type="text" id="gstNumber" placeholder="GSTIN">
-    </label>
-    <label>Supplier Invoice No.
-      <input type="text" id="invoiceNo" required placeholder="Invoice number">
-    </label>
-    <label>GRN / Received Date
-      <input type="date" id="grnDate" value="{{ today }}" required>
-    </label>
-    <label>Invoice Date
-      <input type="date" id="invoiceDate" value="{{ today }}" required>
-    </label>
-    <label>Purchase Type
-      <select id="purchaseType" style="width:100%;padding:.7rem;border:1px solid #ddd;border-radius:8px;">
-        <option value="CREDIT">Credit</option><option value="CASH">Cash</option>
-      </select>
-    </label>
-    <label>Bill Discount (%)
-      <input type="number" id="discountPercent" value="0" min="0" max="100" step="0.01">
-    </label>
-    <label>Additional Bill Discount
-      <input type="number" id="billDiscountAmount" value="0" min="0" step="0.01">
-    </label>
-    <label>Freight / Other Charges
-      <input type="number" id="freight" value="0" min="0" step="0.01">
-    </label>
-    <label style="grid-column:1/-1;">Remarks
-      <input type="text" id="remarks" placeholder="Optional notes">
-    </label>
+  <!-- ============ HEADER ============ -->
+  <section id="grnHeader" class="add-form" style="display:block;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem;">
+      <label>Grn Type
+        <select id="grnType">
+          <option value="DIRECT">Direct</option>
+          <option value="PO">Against PO</option>
+          <option value="RETURN">Return</option>
+        </select></label>
+      <label>Dist. Code
+        <input type="text" id="distCode" placeholder="Code se dhundho…"></label>
+      <label>Parcel No <input type="text" id="parcelNo"></label>
+      <label>Tax
+        <select id="taxMode">
+          <option value="EXCLUSIVE">Tax Exclusive</option>
+          <option value="INCLUSIVE">Tax Inclusive</option>
+        </select></label>
+      <label>FormulaID <input type="text" id="formulaId" placeholder="Optional"></label>
+      <label>Pur. Type
+        <select id="purchaseType">
+          <option value="CREDIT">CR - CREDIT PURCHASE</option>
+          <option value="CASH">CS - CASH PURCHASE</option>
+        </select></label>
+      <label>More Options
+        <select id="moreOptions">
+          <option value="">— Chuno —</option>
+          <option value="puradj">PurAdj (Purchase Return)</option>
+          <option value="barcode">Barcode Labels</option>
+          <option value="distview">Dist View</option>
+          <option value="refresh">Refresh</option>
+        </select></label>
+      <label>Counter
+        <select id="counterName">
+          {% for c in counters %}<option>{{ c }}</option>{% endfor %}
+        </select></label>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.7rem;margin-top:.7rem;">
+      <label>Dist Name
+        <div style="display:flex;gap:.4rem;">
+          <input type="text" id="distName" placeholder="Naam type karo / list kholo" style="flex:1;">
+          <button type="button" class="retail-btn small" id="distListBtn">📋 List</button>
+        </div>
+        <input type="hidden" id="supplierId">
+      </label>
+      <label>Address <input type="text" id="distAddress" readonly></label>
+      <label>GST <input type="text" id="gstNumber" placeholder="GSTIN"></label>
+      <label>Phone <input type="text" id="distPhone" readonly></label>
+      <label>Type
+        <select id="distType">
+          <option value="LOCAL">LOCAL</option>
+          <option value="INTERSTATE">INTERSTATE</option>
+        </select></label>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem;margin-top:.7rem;">
+      <label>GRN No <input type="text" id="grnNo" value="{{ next_grn_no }}" readonly></label>
+      <label>GRN Date <input type="date" id="grnDate" value="{{ today }}" required></label>
+      <label>GRN Amount <input type="text" id="grnAmount" readonly value="0.00"></label>
+      <label>Invoice No <input type="text" id="invoiceNo" required placeholder="Supplier invoice no"></label>
+      <label>Invoice Date <input type="date" id="invoiceDate" value="{{ today }}" required></label>
+      <label>Invoice Amt <input type="text" id="invoiceAmt" readonly value="0.00"></label>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem;margin-top:.7rem;">
+      <label>Gross Amount <input type="text" id="grossTotal" readonly value="0.00"></label>
+      <label>Rate Deductions <input type="number" id="rateDeductions" value="0" min="0" step="0.01"></label>
+      <label>Scheme Discount <input type="number" id="schemeDiscount" value="0" min="0" step="0.01"></label>
+      <label>Cash Discount <input type="number" id="cashDiscount" value="0" min="0" step="0.01"></label>
+      <label>Bill Disc % <input type="number" id="discountPercent" value="0" min="0" max="100" step="0.01"></label>
+      <label>GST <input type="text" id="gstTotal" readonly value="0.00"></label>
+      <label>Freight <input type="number" id="freight" value="0" min="0" step="0.01"></label>
+      <label>Rounded Off <input type="text" id="roundOff" readonly value="0.00"></label>
+    </div>
+
+    <div style="display:flex;gap:1.2rem;flex-wrap:wrap;margin-top:.7rem;">
+      <small>Created by: <b>{{ user_name }}</b></small>
+      <small>Created on: <b>{{ now }}</b></small>
+      <small>Modified by: <b id="modifiedBy">—</b></small>
+      <small>Modified on: <b id="modifiedOn">—</b></small>
+      <small>Counter: <b id="counterEcho">Main Counter</b></small>
+    </div>
   </section>
 
-  <div style="overflow-x:auto;margin:1rem;">
+  <!-- Distributor List popup -->
+  <div id="distPopup" hidden style="position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.55);
+       display:flex;align-items:center;justify-content:center;padding:1rem;">
+    <div class="side-card" style="max-width:640px;width:100%;max-height:90vh;overflow:auto;">
+      <h2>📋 Distributor List</h2>
+      <input type="search" id="distSearch" placeholder="Naam ya code se dhundho…"
+             style="width:100%;padding:.7rem;margin-bottom:.7rem;">
+      <div id="distList"></div>
+      <div id="distDetail" style="margin-top:.7rem;"></div>
+      <button type="button" class="retail-btn secondary" id="distCloseBtn" style="margin-top:.8rem;">Close</button>
+    </div>
+  </div>
+
+  <!-- Load popup (Old Purchase / Temp / RN) -->
+  <div id="loadPopup" hidden style="position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.55);
+       display:flex;align-items:center;justify-content:center;padding:1rem;">
+    <div class="side-card" style="max-width:640px;width:100%;max-height:90vh;overflow:auto;">
+      <h2 id="loadTitle">Load</h2>
+      <div id="loadList"></div>
+      <button type="button" class="retail-btn secondary" id="loadCloseBtn" style="margin-top:.8rem;">Close</button>
+    </div>
+  </div>
+
+  <!-- ============ ITEM SEARCH + GRID ============ -->
+  <section class="add-form" style="display:block;margin:1rem 0;">
+    <div style="display:flex;gap:.7rem;flex-wrap:wrap;align-items:end;">
+      <label style="flex:1;min-width:240px;">🔍 Item Search — naam/code/alias type karo, select karte hi grid mein add
+        <div class="item-picker" data-item-picker id="grnPicker">
+          <input type="search" class="item-search-input" placeholder="Item ka naam type karo…" autocomplete="off">
+          <input type="hidden" name="item_id">
+          <div class="item-results" hidden></div>
+        </div>
+      </label>
+      <label id="catFilterWrap" hidden>Cat Filter
+        <select id="catFilter">
+          <option value="">Sab Category</option>
+          {% for c in categories %}<option>{{ c }}</option>{% endfor %}
+        </select></label>
+    </div>
+  </section>
+
+  <div style="overflow-x:auto;">
     <table class="indent-table" id="billItems">
-      <thead><tr><th>Category</th><th>Item</th><th>Unit</th><th>Qty</th><th>Free Qty</th><th>Purchase Rate</th><th>Item Disc. %</th><th>GST %</th><th>Amount</th></tr></thead>
+      <thead><tr>
+        <th>Sno</th><th>Code</th><th>Name</th><th class="cat-col" hidden>Category</th>
+        <th>Qty</th><th>Free</th><th>Pur.Rate</th><th>Batch</th><th>Exp Date</th>
+        <th>MRP</th><th>Selling</th><th>Tax%</th><th>Tstk</th><th>Amount</th><th></th>
+      </tr></thead>
       <tbody>
-        {% for it in items %}
-        <tr data-item="{{ it.id }}" data-name="{{ it.name }}">
-          <td>{{ it.category }}</td>
-          <td>{{ it.name }}</td>
-          <td>{{ it.unit }}</td>
-          <td><input type="number" class="qty-input" value="0" min="0" step="0.01" style="width:90px;"></td>
-          <td><input type="number" class="free-input" value="0" min="0" step="0.01" style="width:90px;"></td>
-          <td><input type="number" class="rate-input" value="0" min="0" step="0.01" style="width:100px;"></td>
-          <td><input type="number" class="item-discount-input" value="0" min="0" max="100" step="0.01" style="width:90px;"></td>
-          <td><input type="number" class="tax-input" value="0" min="0" max="100" step="0.01" style="width:80px;"></td>
-          <td class="line-amount">0.00</td>
-        </tr>
-        {% endfor %}
+        <tr id="emptyRow"><td colspan="15" style="text-align:center;opacity:.7;">
+          Abhi koi item nahi — upar search karke ek-ek add karo</td></tr>
       </tbody>
     </table>
   </div>
 
-  <section class="add-form" style="display:flex;justify-content:flex-end;gap:1.5rem;flex-wrap:wrap;">
-    <span>Gross: <b id="grossTotal">0.00</b></span>
-    <span>Discount: <b id="discountTotal">0.00</b></span>
-    <span>GST: <b id="gstTotal">0.00</b></span>
-    <span>Freight: <b id="freightTotal">0.00</b></span>
-    <span>Invoice Total: <b id="invoiceTotal">0.00</b></span>
+  <!-- ============ PURCHASE HISTORY ============ -->
+  <section style="margin-top:1.2rem;">
+    <h2>🕘 Purchase History <small id="historyFor">(item select karne par last 10 transactions)</small></h2>
+    <div style="overflow-x:auto;">
+    <table class="indent-table" id="historyTable">
+      <thead><tr><th>Tran No</th><th>TranDate</th><th>SupplierName</th>
+      <th>InvoiceNo</th><th>InvoiceDate</th><th>Qty</th><th>Free</th>
+      <th>PurRate</th><th>MRP</th><th>Selling</th><th>BatchNo</th>
+      <th>ExpiryDt</th><th>Landing</th><th>Margin%</th></tr></thead>
+      <tbody><tr><td colspan="14" style="text-align:center;opacity:.7;">—</td></tr></tbody>
+    </table>
+    </div>
   </section>
-  <div style="margin:1.2rem;text-align:center;">
-    <button id="submitBtn" class="btn-sm" style="padding:.9rem 2rem;">Save Bill & Receive Stock</button>
+
+  <!-- ============ FOOTER ============ -->
+  <section class="add-form" style="display:block;margin-top:1rem;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.7rem;">
+      <label>ROI% <input type="text" id="fRoi" readonly value="0"></label>
+      <label>Mar% <input type="text" id="fMar" readonly value="0"></label>
+      <label>Land Cost <input type="text" id="fLandCost" readonly value="0"></label>
+      <label>Cur.Val <input type="text" id="fCurVal" readonly value="0"></label>
+      <label>Conversion <input type="text" id="fConversion" readonly value="1"></label>
+      <label>Cur.Stock <input type="text" id="fCurStock" readonly value="0"></label>
+      <label>Tax% <input type="text" id="fTaxPct" readonly value="0"></label>
+      <label>Goods Tax <input type="text" id="fGoodsTax" readonly value="0"></label>
+      <label>Other Tax <input type="text" id="fOtherTax" readonly value="0"></label>
+      <label>Total Mar% <input type="text" id="fTotalMar" readonly value="0"></label>
+      <label>Total Lcost <input type="text" id="fTotalLcost" readonly value="0"></label>
+      <label>Total Qty <input type="text" id="fTotalQty" readonly value="0"></label>
+      <label>Total FQ <input type="text" id="fTotalFq" readonly value="0"></label>
+    </div>
+    <label style="display:block;margin-top:.7rem;">Narration
+      <input type="text" id="narration" placeholder="Bill ke baare mein note"></label>
+    <div id="taxDetails" style="margin-top:.7rem;"></div>
+  </section>
+
+  <!-- ============ OPTIONS ============ -->
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0 2rem;">
+    <a class="retail-btn secondary small" href="/help">❓ Help</a>
+    <button type="button" class="retail-btn secondary small" id="toggleHeaderBtn">👁️ Show/Hide Header</button>
+    <a class="retail-btn secondary small" href="/store/purchase-return">↩️ PurAdj</a>
+    <a class="retail-btn secondary small" href="/store/grn">👁️ View</a>
+    <button type="button" class="retail-btn small" id="saveBtn">💾 Save</button>
+    <button type="button" class="retail-btn secondary small" id="clearBtn">🧹 Clear</button>
+    <button type="button" class="retail-btn secondary small" id="printBtn">🖨️ Print</button>
+    <button type="button" class="retail-btn secondary small" id="billDiscBtn">🏷️ Bill Disc</button>
+    <button type="button" class="retail-btn secondary small" id="tempSaveBtn">⏸️ TempSave</button>
+    <button type="button" class="retail-btn secondary small" id="taxInclusiveBtn">🧾 Tax Inclusive</button>
+    <a class="retail-btn secondary small" href="/home">✖ Close</a>
+    <a class="retail-btn secondary small" href="/masters-pro/items">🏷️ ItemMaster</a>
+    <button type="button" class="retail-btn secondary small" id="aliasBtn">🔤 AliasName</button>
+    <a class="retail-btn secondary small" href="/masters-pro/categories">🗂️ Cat Master</a>
+    <a class="retail-btn secondary small" href="/store/barcode">🏷️ Barcode</a>
+    <button type="button" class="retail-btn secondary small" id="editBtn">✏️ Edit</button>
+    <a class="retail-btn secondary small" href="/masters-pro/suppliers">🚚 DistMaster</a>
+    <button type="button" class="retail-btn secondary small" id="refreshBtn">🔄 Refresh</button>
+    <button type="button" class="retail-btn secondary small" id="repeatRowBtn">⧉ Repeat Row</button>
+    <button type="button" class="retail-btn secondary small" id="distViewBtn">👁️ Dist View</button>
+    <button type="button" class="retail-btn secondary small" id="catFilterBtn">🗂️ Cat Filter</button>
+    <button type="button" class="retail-btn secondary small" id="getHsnBtn">🔢 Get HSN</button>
+    <label class="retail-btn secondary small" style="cursor:pointer;">📥 From Excel
+      <input type="file" id="excelFile" accept=".csv,.txt" hidden></label>
+    <button type="button" class="retail-btn secondary small" id="loadOldBtn">📂 Load Old Purchase</button>
+    <button type="button" class="retail-btn secondary small" id="loadRnBtn">↩️ Load RN</button>
+    <button type="button" class="retail-btn secondary small" id="loadTempBtn">⏸️ Load Temp</button>
+    <button type="button" class="retail-btn secondary small" id="showCatBtn">🗂️ Show Cat</button>
   </div>
+  </main>
 
-  <script>
-    let hasChanges = false;
-    const money = value => (Number.isFinite(value) ? value : 0).toFixed(2);
-    const supplier = document.getElementById('supplier');
+<script>
+const SUPPLIERS = {{ suppliers|tojson }};
+let hasChanges = false;
+let editingGrnId = null;
+let lastSavedGrnId = null;
+const money = v => (Number.isFinite(v) ? v : 0).toFixed(2);
+const $ = id => document.getElementById(id);
 
-    supplier.addEventListener('change', () => {
-      const option = supplier.selectedOptions[0];
-      document.getElementById('gstNumber').value = option.dataset.gst || '';
-      document.getElementById('discountPercent').value = option.dataset.discount || '0';
-      document.getElementById('purchaseType').value = option.dataset.purchaseType || 'CREDIT';
-      hasChanges = true;
-      updateTotals();
-    });
+function showMsg(text, danger) {
+  const box = $('grnMsg');
+  box.textContent = text;
+  box.className = 'retail-flash' + (danger ? ' danger' : '');
+  box.hidden = false;
+  box.scrollIntoView({behavior: 'smooth', block: 'center'});
+}
 
-    function updateTotals() {
-      const lines = [];
-      let gross = 0;
-      let subtotal = 0;
-      document.querySelectorAll('#billItems tbody tr').forEach(row => {
-        const qty = Number(row.querySelector('.qty-input').value || 0);
-        const rate = Number(row.querySelector('.rate-input').value || 0);
-        const itemDiscount = Number(row.querySelector('.item-discount-input').value || 0);
-        const lineGross = qty * rate;
-        const lineNet = lineGross * (1 - itemDiscount / 100);
-        gross += lineGross;
-        subtotal += lineNet;
-        lines.push({row, qty, lineGross, lineNet, tax: Number(row.querySelector('.tax-input').value || 0)});
-      });
-      const headerDiscount = subtotal * Number(document.getElementById('discountPercent').value || 0) / 100
-        + Number(document.getElementById('billDiscountAmount').value || 0);
-      let gst = 0;
-      lines.forEach(line => {
-        const net = line.lineNet - (subtotal ? headerDiscount * line.lineNet / subtotal : 0);
-        const tax = net * line.tax / 100;
-        gst += tax;
-        line.row.querySelector('.line-amount').textContent = money(net + tax);
-      });
-      const freight = Number(document.getElementById('freight').value || 0);
-      document.getElementById('grossTotal').textContent = money(gross);
-      document.getElementById('discountTotal').textContent = money(headerDiscount + gross - subtotal);
-      document.getElementById('gstTotal').textContent = money(gst);
-      document.getElementById('freightTotal').textContent = money(freight);
-      document.getElementById('invoiceTotal').textContent = money(subtotal - headerDiscount + gst + freight);
+/* ---------- Distributor ---------- */
+function selectSupplier(sup) {
+  $('supplierId').value = sup.id;
+  $('distName').value = sup.name;
+  $('distCode').value = sup.code || '';
+  $('distAddress').value = sup.address || '';
+  $('distPhone').value = sup.phone || '';
+  $('gstNumber').value = sup.gst_no || '';
+  $('distType').value = sup.location_type || 'LOCAL';
+  $('discountPercent').value = sup.discount_percent || 0;
+  $('purchaseType').value = sup.purchase_type || 'CREDIT';
+  hasChanges = true;
+  updateTotals();
+}
+function renderDistList(filter) {
+  const q = (filter || '').trim().toLowerCase();
+  const list = SUPPLIERS.filter(s =>
+    !q || s.name.toLowerCase().includes(q) || (s.code || '').toLowerCase().includes(q));
+  $('distList').innerHTML = list.length ? '' :
+    '<p>Koi distributor nahi mila — DistMaster se naya banao.</p>';
+  list.forEach(sup => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'item-result';
+    b.innerHTML = '<b></b><small></small>';
+    b.querySelector('b').textContent = sup.name;
+    b.querySelector('small').textContent = sup.code || '';
+    b.onclick = () => {
+      $('distDetail').innerHTML =
+        '<div><small>Address:</small> <b></b></div>' +
+        '<div><small>Phone:</small> <b></b></div>' +
+        '<div><small>Area:</small> <b></b></div>' +
+        '<div><small>GST:</small> <b></b></div>';
+      const vals = [sup.address, sup.phone, sup.area, sup.gst_no];
+      $('distDetail').querySelectorAll('b').forEach((el, i) =>
+        el.textContent = vals[i] || '—');
+      selectSupplier(sup);
+      setTimeout(() => { $('distPopup').hidden = true; $('distPopup').style.display = 'none'; }, 350);
+    };
+    $('distList').appendChild(b);
+  });
+}
+$('distListBtn').onclick = () => {
+  $('distPopup').hidden = false; $('distPopup').style.display = 'flex';
+  renderDistList('');
+  $('distSearch').focus();
+};
+$('distSearch').addEventListener('input', e => renderDistList(e.target.value));
+$('distCloseBtn').onclick = () => { $('distPopup').hidden = true; $('distPopup').style.display = 'none'; };
+$('distName').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  const sup = SUPPLIERS.find(s => s.name.toLowerCase() === q);
+  if (sup) selectSupplier(sup);
+});
+$('distCode').addEventListener('change', e => {
+  const q = e.target.value.trim().toLowerCase();
+  const sup = SUPPLIERS.find(s => (s.code || '').toLowerCase() === q);
+  if (sup) selectSupplier(sup);
+  else if (q) showMsg('Is code ka distributor nahi mila — List se chuno', true);
+});
+$('distViewBtn').onclick = () => {
+  const sup = SUPPLIERS.find(s => s.id == $('supplierId').value);
+  if (!sup) return showMsg('Pehle distributor chuno', true);
+  showMsg(`Distributor: ${sup.name} (${sup.code || '-'}) · ${sup.address || '-'} · ` +
+          `Phone ${sup.phone || '-'} · Area ${sup.area || '-'} · GST ${sup.gst_no || '-'} · Type ${sup.location_type}`);
+};
+$('moreOptions').addEventListener('change', e => {
+  const v = e.target.value;
+  if (v === 'puradj') location.href = '/store/purchase-return';
+  else if (v === 'barcode') location.href = '/store/barcode';
+  else if (v === 'distview') $('distViewBtn').click();
+  else if (v === 'refresh') location.reload();
+  e.target.value = '';
+});
+$('counterName').addEventListener('change', e => $('counterEcho').textContent = e.target.value);
+
+/* ---------- Item grid ---------- */
+function renumber() {
+  document.querySelectorAll('#billItems tbody tr[data-item]').forEach((tr, i) => {
+    tr.querySelector('.sno').textContent = i + 1;
+  });
+}
+function addRow(it) {
+  const existing = document.querySelector(`#billItems tbody tr[data-item="${it.id}"]`);
+  if (existing) {
+    const qty = existing.querySelector('.qty-input');
+    qty.value = Number(qty.value || 0) + (it.qty || 1);
+    qty.focus(); qty.select();
+    updateTotals();
+    return existing;
+  }
+  $('emptyRow')?.remove();
+  const tr = document.createElement('tr');
+  tr.dataset.item = it.id;
+  tr.dataset.name = it.name;
+  tr.dataset.category = it.category || '';
+  tr.dataset.hsn = it.hsn || '';
+  tr.innerHTML = `
+    <td class="sno"></td>
+    <td><input class="code-input" readonly style="width:75px;"></td>
+    <td><b class="item-name"></b><br><small class="item-hsn"></small></td>
+    <td class="cat-col" hidden></td>
+    <td><input type="number" class="qty-input" min="0" step="0.01" style="width:80px;"></td>
+    <td><input type="number" class="free-input" min="0" step="0.01" style="width:70px;"></td>
+    <td><input type="number" class="rate-input" min="0" step="0.01" style="width:95px;"></td>
+    <td><input type="text" class="batch-input" style="width:90px;"></td>
+    <td><input type="date" class="expiry-input" style="width:135px;"></td>
+    <td><input type="number" class="mrp-input" min="0" step="0.01" style="width:85px;"></td>
+    <td><input type="number" class="selling-input" min="0" step="0.01" style="width:85px;"></td>
+    <td><input type="number" class="tax-input" min="0" max="100" step="0.01" style="width:65px;"></td>
+    <td class="tstk"></td>
+    <td class="line-amount" style="font-weight:700;">0.00</td>
+    <td><button type="button" class="retail-btn small danger">✕</button></td>`;
+  tr.querySelector('.code-input').value = it.code || '';
+  tr.querySelector('.item-name').textContent = it.name;
+  tr.querySelector('.item-hsn').textContent = it.hsn ? 'HSN/SAC: ' + it.hsn : '';
+  tr.querySelector('.cat-col').textContent = it.category || '';
+  tr.querySelector('.qty-input').value = it.qty ?? 1;
+  tr.querySelector('.free-input').value = it.free_qty ?? 0;
+  tr.querySelector('.rate-input').value = it.rate ?? it.purchase_price ?? 0;
+  tr.querySelector('.batch-input').value = it.batch_no || '';
+  tr.querySelector('.expiry-input').value = it.expiry_date || '';
+  tr.querySelector('.mrp-input').value = it.mrp ?? 0;
+  tr.querySelector('.selling-input').value = it.selling_price ?? 0;
+  tr.querySelector('.tax-input').value = it.tax_percent ?? it.gst_percent ?? 0;
+  tr.querySelector('.tstk').textContent = (it.stock ?? 0) + ' ' + (it.unit || '');
+  tr.querySelector('button').onclick = () => {
+    tr.remove(); hasChanges = true; renumber(); updateTotals();
+  };
+  tr.addEventListener('click', () => loadHistory(it.id, it.name));
+  document.querySelector('#billItems tbody').appendChild(tr);
+  renumber();
+  hasChanges = true;
+  updateTotals();
+  return tr;
+}
+
+const pickerHidden = document.querySelector('#grnPicker input[name=item_id]');
+pickerHidden.addEventListener('change', () => {
+  if (!pickerHidden.value) return;
+  const d = pickerHidden.dataset;
+  const row = addRow({
+    id: pickerHidden.value, name: d.name, code: d.code, hsn: d.hsn,
+    category: '', qty: 1, free_qty: 0, rate: d.purchase, mrp: d.mrp,
+    selling_price: d.rate, tax_percent: d.tax, stock: d.stock, unit: d.unit,
+  });
+  loadHistory(pickerHidden.value, d.name);
+  const search = document.querySelector('#grnPicker .item-search-input');
+  search.value = '';
+  pickerHidden.value = '';
+  const qty = row.querySelector('.qty-input');
+  qty.focus(); qty.select();
+});
+
+/* Cat Filter: search ko category se bandho */
+$('catFilterBtn').onclick = () => {
+  const wrap = $('catFilterWrap');
+  wrap.hidden = !wrap.hidden;
+  if (!wrap.hidden) $('catFilter').focus();
+};
+$('catFilter').addEventListener('change', async e => {
+  const cat = e.target.value;
+  if (!cat) return;
+  const items = await window.searchItems('').catch(() => []);
+  const res = await fetch('/api/items/search?cat=' + encodeURIComponent(cat))
+    .then(r => r.json()).catch(() => ({items: []}));
+  if (!res.items.length) return showMsg(cat + ' category mein koi item nahi mila', true);
+  showMsg(cat + ' ke ' + res.items.length + ' item mile — pehla add kar diya, baaki search se add karo');
+  const it = res.items[0];
+  addRow({...it, qty: 1, rate: it.purchase_price, tax_percent: it.gst_percent});
+});
+$('showCatBtn').onclick = () => {
+  document.querySelectorAll('.cat-col').forEach(td => td.hidden = !td.hidden);
+};
+$('aliasBtn').onclick = () =>
+  showMsg('AliasName se bhi search chalta hai — item ka doosra naam search box mein type karo, item mil jayega. Alias Item Master mein set hota hai.');
+$('getHsnBtn').onclick = () => {
+  let filled = 0;
+  document.querySelectorAll('#billItems tbody tr[data-item]').forEach(tr => {
+    if (tr.dataset.hsn) {
+      tr.querySelector('.item-hsn').textContent = 'HSN/SAC: ' + tr.dataset.hsn;
+      filled++;
     }
+  });
+  showMsg(filled ? filled + ' item ka HSN/SAC dikha diya' :
+    'Grid mein item add karo, HSN/SAC naam ke neeche dikhega', !filled);
+};
+$('repeatRowBtn').onclick = () => {
+  const rows = document.querySelectorAll('#billItems tbody tr[data-item]');
+  if (!rows.length) return showMsg('Pehle ek item add karo, phir Repeat Row chalega', true);
+  const last = rows[rows.length - 1];
+  const clone = last.cloneNode(true);
+  clone.querySelector('button').onclick = () => {
+    clone.remove(); hasChanges = true; renumber(); updateTotals();
+  };
+  document.querySelector('#billItems tbody').appendChild(clone);
+  renumber(); hasChanges = true; updateTotals();
+  showMsg('Row repeat ho gayi — qty/rate badal lo. Note: ek item bill mein ek hi baar save hoga, isliye qty ek hi row mein rakho.');
+};
 
-    document.querySelectorAll('input').forEach(input => {
-      input.addEventListener('input', () => {
-        hasChanges = true;
-        updateTotals();
-      });
-      input.addEventListener('focus', () => setTimeout(() => input.select(), 10));
-    });
+/* ---------- Purchase History ---------- */
+async function loadHistory(itemId, name) {
+  $('historyFor').textContent = '— ' + name + ' ke last 10 transactions';
+  const res = await fetch('/store/grn/history?item_id=' + itemId)
+    .then(r => r.json()).catch(() => ({rows: []}));
+  const tbody = document.querySelector('#historyTable tbody');
+  if (!res.rows.length) {
+    tbody.innerHTML = '<tr><td colspan="14" style="text-align:center;">Is item ki pehle koi purchase nahi hai</td></tr>';
+    return;
+  }
+  tbody.innerHTML = res.rows.map(r =>
+    `<tr><td>${r.tran_no}</td><td>${r.tran_date}</td><td>${r.supplier}</td>` +
+    `<td>${r.invoice_no}</td><td>${r.invoice_date}</td><td>${r.qty}</td>` +
+    `<td>${r.free}</td><td>${r.pur_rate}</td><td>${r.mrp}</td>` +
+    `<td>${r.selling}</td><td>${r.batch_no}</td><td>${r.expiry}</td>` +
+    `<td>${r.landing}</td><td>${r.margin_percent}%</td></tr>`).join('');
+}
 
-    document.getElementById('submitBtn').onclick = async () => {
-      const items = [];
-      document.querySelectorAll('#billItems tbody tr').forEach(row => {
-        const qty = Number(row.querySelector('.qty-input').value || 0);
-        if (qty > 0) {
-          items.push({
-            id: row.dataset.item,
-            qty,
-            free_qty: Number(row.querySelector('.free-input').value || 0),
-            rate: Number(row.querySelector('.rate-input').value || 0),
-            discount_percent: Number(row.querySelector('.item-discount-input').value || 0),
-            tax_percent: Number(row.querySelector('.tax-input').value || 0)
-          });
-        }
+/* ---------- Totals + Footer ---------- */
+function updateTotals() {
+  const inclusive = $('taxMode').value === 'INCLUSIVE';
+  let gross = 0, subtotal = 0, totQty = 0, totFq = 0, curStock = 0;
+  let landValue = 0, sellingValue = 0, curVal = 0;
+  const taxByRate = {};
+  const lines = [];
+  document.querySelectorAll('#billItems tbody tr[data-item]').forEach(row => {
+    const qty = Number(row.querySelector('.qty-input').value || 0);
+    let rate = Number(row.querySelector('.rate-input').value || 0);
+    const tax = Number(row.querySelector('.tax-input').value || 0);
+    if (inclusive && tax) rate = rate / (1 + tax / 100);
+    const lineGross = qty * rate;
+    gross += lineGross;
+    subtotal += lineGross;
+    totQty += qty;
+    totFq += Number(row.querySelector('.free-input').value || 0);
+    const tstk = parseFloat(row.querySelector('.tstk').textContent) || 0;
+    curStock += tstk;
+    const free = Number(row.querySelector('.free-input').value || 0);
+    const landing = (qty + free) ? (qty * rate / (qty + free)) : rate;
+    landValue += landing * (qty + free);
+    sellingValue += Number(row.querySelector('.selling-input').value || 0) * qty;
+    curVal += tstk * landing;
+    lines.push({row, qty, rate, tax, lineGross});
+  });
+  const headerDiscount = subtotal * Number($('discountPercent').value || 0) / 100
+    + Number($('schemeDiscount').value || 0)
+    + Number($('cashDiscount').value || 0);
+  let gst = 0;
+  lines.forEach(line => {
+    const net = line.lineGross - (subtotal ? headerDiscount * line.lineGross / subtotal : 0);
+    const taxAmt = net * line.tax / 100;
+    gst += taxAmt;
+    taxByRate[line.tax] = (taxByRate[line.tax] || 0) + taxAmt;
+    line.row.querySelector('.line-amount').textContent = money(net + taxAmt);
+  });
+  const freight = Number($('freight').value || 0);
+  const deductions = Number($('rateDeductions').value || 0);
+  const preRound = subtotal - headerDiscount + gst + freight - deductions;
+  const rounded = Math.round(preRound);
+  $('grossTotal').value = money(gross);
+  $('gstTotal').value = money(gst);
+  $('roundOff').value = money(rounded - preRound);
+  $('grnAmount').value = money(rounded);
+  $('invoiceAmt').value = money(rounded);
+  /* Footer */
+  const margin = sellingValue ? (sellingValue - landValue) / sellingValue * 100 : 0;
+  const roi = landValue ? (sellingValue - landValue) / landValue * 100 : 0;
+  $('fRoi').value = roi.toFixed(2);
+  $('fMar').value = margin.toFixed(2);
+  $('fTotalMar').value = margin.toFixed(2);
+  $('fLandCost').value = totQty ? money(landValue / (totQty + totFq || 1)) : '0';
+  $('fTotalLcost').value = money(landValue);
+  $('fCurVal').value = money(curVal);
+  $('fCurStock').value = curStock;
+  $('fTotalQty').value = totQty;
+  $('fTotalFq').value = totFq;
+  $('fGoodsTax').value = money(gst);
+  $('fOtherTax').value = '0.00';
+  $('fTaxPct').value = subtotal ? (gst / subtotal * 100).toFixed(2) : '0';
+  $('taxDetails').innerHTML = '<b>Tax Details:</b> ' +
+    (Object.keys(taxByRate).length
+      ? Object.entries(taxByRate).map(([rate, amt]) =>
+          `GST ${rate}% = ₹${money(amt)}`).join(' · ')
+      : '—');
+  return rounded;
+}
+document.addEventListener('input', e => {
+  if (e.target.classList.contains('item-search-input')) return;
+  hasChanges = true;
+  updateTotals();
+});
+document.addEventListener('change', e => {
+  if (['taxMode'].includes(e.target.id)) updateTotals();
+});
+document.addEventListener('focusin', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type === 'number') {
+    setTimeout(() => e.target.select(), 10);
+  }
+});
+
+/* ---------- Save / TempSave / Print ---------- */
+function collectPayload(isTemp) {
+  const items = [];
+  document.querySelectorAll('#billItems tbody tr[data-item]').forEach(row => {
+    const qty = Number(row.querySelector('.qty-input').value || 0);
+    if (qty > 0) {
+      items.push({
+        id: row.dataset.item, qty,
+        free_qty: Number(row.querySelector('.free-input').value || 0),
+        rate: Number(row.querySelector('.rate-input').value || 0),
+        discount_percent: 0,
+        tax_percent: Number(row.querySelector('.tax-input').value || 0),
+        batch_no: row.querySelector('.batch-input').value.trim(),
+        expiry_date: row.querySelector('.expiry-input').value || null,
+        mrp: Number(row.querySelector('.mrp-input').value || 0),
+        selling_price: Number(row.querySelector('.selling-input').value || 0),
+        item_code: row.querySelector('.code-input').value.trim(),
+        hsn_code: row.dataset.hsn || '',
       });
-      if (!supplier.value) return alert('Select a supplier');
-      if (!document.getElementById('invoiceNo').value.trim()) return alert('Enter supplier invoice number');
-      if (!items.length) return alert('Enter quantity for at least one item');
-      try {
-        const response = await fetch('/store/grn/new', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            supplier_id: supplier.value,
-            invoice_no: document.getElementById('invoiceNo').value.trim(),
-            grn_date: document.getElementById('grnDate').value,
-            invoice_date: document.getElementById('invoiceDate').value,
-            gst_number: document.getElementById('gstNumber').value.trim(),
-            purchase_type: document.getElementById('purchaseType').value,
-            discount_percent: Number(document.getElementById('discountPercent').value || 0),
-            bill_discount_amount: Number(document.getElementById('billDiscountAmount').value || 0),
-            freight: Number(document.getElementById('freight').value || 0),
-            remarks: document.getElementById('remarks').value.trim(),
-            items
-          })
-        });
-        const result = await response.json();
-        if (result.ok) {
-          hasChanges = false;
-          alert(`Purchase saved. Invoice total: ${result.totals.invoice_amount}. Stock updated.`);
-          location.href = `/store/grn/${result.grn_id}`;
-        } else {
-          alert(result.error || 'Could not save the purchase');
-        }
-      } catch (error) {
-        alert('Purchase could not be saved. Check your connection and try again.');
+    }
+  });
+  return {
+    grn_id: editingGrnId, is_temp: !!isTemp,
+    supplier_id: $('supplierId').value,
+    dist_code: $('distCode').value.trim(),
+    grn_type: $('grnType').value, parcel_no: $('parcelNo').value.trim(),
+    tax_mode: $('taxMode').value, formula_id: $('formulaId').value.trim(),
+    purchase_type: $('purchaseType').value,
+    counter_name: $('counterName').value,
+    gst_number: $('gstNumber').value.trim(),
+    invoice_no: $('invoiceNo').value.trim(),
+    grn_date: $('grnDate').value, invoice_date: $('invoiceDate').value,
+    discount_percent: Number($('discountPercent').value || 0),
+    scheme_discount: Number($('schemeDiscount').value || 0),
+    cash_discount: Number($('cashDiscount').value || 0),
+    rate_deductions: Number($('rateDeductions').value || 0),
+    freight: Number($('freight').value || 0),
+    narration: $('narration').value.trim(),
+    remarks: $('narration').value.trim(),
+    items,
+  };
+}
+async function saveGrn(isTemp, printAfter) {
+  const payload = collectPayload(isTemp);
+  if (!payload.supplier_id) return showMsg('Distributor list se supplier chuno', true);
+  if (!payload.invoice_no) return showMsg('Invoice No daalo', true);
+  if (!payload.items.length) return showMsg('Kam se kam ek item add karo — search karke', true);
+  try {
+    const res = await fetch('/store/grn/new', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    }).then(r => r.json());
+    if (!res.ok) return showMsg(res.error || 'Purchase save nahi hua', true);
+    hasChanges = false;
+    lastSavedGrnId = res.grn_id;
+    if (isTemp) {
+      editingGrnId = res.grn_id;
+      showMsg('⏸️ TempSave ho gaya — GRN #' + res.grn_id +
+              '. Stock abhi nahi badha. Load Temp se wapas khol sakte ho.');
+      return;
+    }
+    showMsg('✅ Purchase save ho gaya — GRN #' + res.grn_id +
+            ', Invoice Total ₹' + res.totals.invoice_amount + '. Stock badh gaya.');
+    if (printAfter) {
+      setTimeout(() => location.href = '/store/grn/' + res.grn_id + '?print=1', 700);
+    } else {
+      setTimeout(() => location.href = '/store/grn/' + res.grn_id, 900);
+    }
+  } catch (e) {
+    showMsg('Purchase save nahi hua — connection check karo', true);
+  }
+}
+$('saveBtn').onclick = () => saveGrn(false, false);
+$('tempSaveBtn').onclick = () => saveGrn(true, false);
+$('printBtn').onclick = () => {
+  if (lastSavedGrnId) location.href = '/store/grn/' + lastSavedGrnId + '?print=1';
+  else saveGrn(false, true);
+};
+$('clearBtn').onclick = () => {
+  if (!confirm('Screen clear kar dein? Bhara hua bill hat jayega.')) return;
+  location.href = '/store/grn/new';
+};
+$('refreshBtn').onclick = () => location.reload();
+$('toggleHeaderBtn').onclick = () => {
+  const h = $('grnHeader');
+  h.style.display = h.style.display === 'none' ? 'block' : 'none';
+};
+$('billDiscBtn').onclick = () => {
+  $('discountPercent').focus(); $('discountPercent').select();
+  showMsg('Bill Disc % yahan daalo — Scheme/Cash Discount alag fields mein hain');
+};
+$('taxInclusiveBtn').onclick = () => {
+  $('taxMode').value = $('taxMode').value === 'INCLUSIVE' ? 'EXCLUSIVE' : 'INCLUSIVE';
+  updateTotals();
+  showMsg('Tax mode: ' + ($('taxMode').value === 'INCLUSIVE'
+    ? 'Tax Inclusive — rate mein GST shamil maana jayega'
+    : 'Tax Exclusive — GST rate ke upar lagega'));
+};
+
+/* ---------- Load Old / Temp / RN / Edit ---------- */
+async function openLoad(kind, title) {
+  $('loadTitle').textContent = title;
+  const res = await fetch('/store/grn/list-json?kind=' + kind)
+    .then(r => r.json()).catch(() => ({rows: []}));
+  const box = $('loadList');
+  box.innerHTML = res.rows.length ? '' : '<p>Kuch nahi mila.</p>';
+  res.rows.forEach(r => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'item-result';
+    b.innerHTML = '<b></b><small></small>';
+    b.querySelector('b').textContent =
+      '#' + r.id + ' · ' + r.supplier + ' · ' + r.invoice_no;
+    b.querySelector('small').textContent = r.date + ' · ₹' + r.amount;
+    b.onclick = () => {
+      $('loadPopup').hidden = true; $('loadPopup').style.display = 'none';
+      if (kind === 'rn') {
+        showMsg('Return Note #' + r.id + ' (' + r.supplier + ', ₹' + r.amount +
+                ') — PurAdj se return entry dekho/banao.');
+        setTimeout(() => location.href = '/store/purchase-return', 900);
+      } else {
+        loadGrn(r.id, kind === 'old');
       }
     };
+    box.appendChild(b);
+  });
+  $('loadPopup').hidden = false; $('loadPopup').style.display = 'flex';
+}
+async function loadGrn(grnId, asEdit) {
+  const res = await fetch('/store/grn/' + grnId + '/json')
+    .then(r => r.json()).catch(() => ({ok: false}));
+  if (!res.ok) return showMsg(res.error || 'GRN load nahi hua', true);
+  const g = res.grn;
+  editingGrnId = asEdit || g.is_temp ? g.id : null;
+  const sup = SUPPLIERS.find(s => s.id == g.supplier_id);
+  if (sup) selectSupplier(sup);
+  $('grnNo').value = g.id;
+  $('grnType').value = g.grn_type || 'DIRECT';
+  $('parcelNo').value = g.parcel_no || '';
+  $('taxMode').value = g.tax_mode || 'EXCLUSIVE';
+  $('formulaId').value = g.formula_id || '';
+  $('purchaseType').value = g.purchase_type || 'CREDIT';
+  $('counterName').value = g.counter_name || 'Main Counter';
+  $('counterEcho').textContent = g.counter_name || 'Main Counter';
+  $('gstNumber').value = g.gst_number || '';
+  $('invoiceNo').value = g.invoice_no || '';
+  $('grnDate').value = g.grn_date;
+  $('invoiceDate').value = g.invoice_date || g.grn_date;
+  $('freight').value = g.freight || 0;
+  $('rateDeductions').value = g.rate_deductions || 0;
+  $('schemeDiscount').value = g.scheme_discount || 0;
+  $('cashDiscount').value = g.cash_discount || 0;
+  $('narration').value = g.narration || g.remarks || '';
+  document.querySelectorAll('#billItems tbody tr[data-item]').forEach(tr => tr.remove());
+  res.items.forEach(it => addRow(it));
+  $('modifiedBy').textContent = '{{ user_name }}';
+  $('modifiedOn').textContent = '{{ now }}';
+  hasChanges = false;
+  updateTotals();
+  showMsg((g.is_temp ? '⏸️ Temp GRN #' : '📂 GRN #') + g.id +
+          ' load ho gaya' + (editingGrnId
+            ? ' — Save karne par yahi bill update hoga, stock delta se adjust hoga.'
+            : ' — naya bill banega.'));
+}
+$('loadOldBtn').onclick = () => openLoad('old', '📂 Load Old Purchase');
+$('loadTempBtn').onclick = () => openLoad('temp', '⏸️ Load Temp');
+$('loadRnBtn').onclick = () => openLoad('rn', '↩️ Load RN (Return Note)');
+$('editBtn').onclick = () => openLoad('old', '✏️ Edit — purana GRN chuno');
+$('loadCloseBtn').onclick = () => {
+  $('loadPopup').hidden = true; $('loadPopup').style.display = 'none';
+};
 
-    window.addEventListener('beforeunload', event => {
-      if (hasChanges) { event.preventDefault(); event.returnValue = ''; }
-    });
-    document.querySelector('.topbar a').addEventListener('click', event => {
-      if (hasChanges && !confirm('You have unsaved changes. Leave anyway?')) event.preventDefault();
-    });
-    updateTotals();
-  </script>
+/* ---------- From Excel (CSV) ---------- */
+$('excelFile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) return showMsg('Excel/CSV file khali hai', true);
+  const head = lines[0].split(',').map(h => h.trim().toLowerCase());
+  const idx = name => head.findIndex(h => h.includes(name));
+  const iName = Math.max(idx('name'), idx('item'));
+  const iCode = idx('code'), iQty = idx('qty'), iRate = idx('rate');
+  let added = 0, missed = [];
+  for (const line of lines.slice(1)) {
+    const cols = line.split(',').map(c => c.trim());
+    const q = cols[iCode] || cols[iName] || '';
+    if (!q) continue;
+    const res = await fetch('/api/items/search?q=' + encodeURIComponent(q))
+      .then(r => r.json()).catch(() => ({items: []}));
+    if (!res.items.length) { missed.push(q); continue; }
+    const it = res.items[0];
+    addRow({...it, qty: Number(cols[iQty]) || 1,
+            rate: Number(cols[iRate]) || it.purchase_price,
+            tax_percent: it.gst_percent});
+    added++;
+  }
+  showMsg('📥 Excel se ' + added + ' item add hue' +
+          (missed.length ? '. Nahi mile: ' + missed.join(', ') : ''),
+          !!missed.length);
+  e.target.value = '';
+});
+
+window.addEventListener('beforeunload', e => {
+  if (hasChanges) { e.preventDefault(); e.returnValue = ''; }
+});
+updateTotals();
+</script>
+<script src="{{ url_for('static', filename='js/item-search.js') }}"></script>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

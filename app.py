@@ -1,7 +1,7 @@
 import os
 import unicodedata
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from psycopg2.errors import UniqueViolation
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_from_directory, Response
@@ -15,6 +15,7 @@ from site_pages import bp as site_bp
 from staff import bp as staff_bp
 from ops import bp as ops_bp
 from accounts_crm import bp as accounts_bp
+from masters_pro import bp as masters_pro_bp
 from ui_helpers import friendly_error
 
 load_dotenv()
@@ -28,6 +29,7 @@ app.register_blueprint(site_bp)
 app.register_blueprint(staff_bp)
 app.register_blueprint(ops_bp)
 app.register_blueprint(accounts_bp)
+app.register_blueprint(masters_pro_bp)
 try:
     # Render free plan par Shell nahi milta: env vars set hon aur master na
     # bana ho to pehla master account app start par khud ban jata hai.
@@ -516,7 +518,8 @@ def home():
     if user["role"] == "store":
         return render_template("store_home.html",
                                user_name=user["full_name"] or user["user_id"],
-                               role=user["role"])
+                               role=user["role"], summary=_admin_summary(user),
+                               analytics=_admin_analytics(user))
     if user["role"] == "admin":
         return render_template("admin_home.html",
                                user_name=user["full_name"] or user["user_id"],
@@ -931,18 +934,15 @@ def toggle_user(uid):
 # ---------- Items master ----------
 @app.route("/admin/items")
 def admin_items():
+    """Purana 4-field item master band — Boss ko naya 9-tab wala hi dikhe.
+
+    Dashboard/store/admin/settings har jagah ke links bhi /masters-pro/items
+    par hain; ye redirect purane bookmark/recent-menu ke liye hai.
+    """
     user = current_user()
     if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("""SELECT id, name, item_type, category, unit, icon_url, is_active
-                   FROM items WHERE company_id=%s AND is_active=TRUE
-                   ORDER BY item_type, category NULLS LAST, name""", (user["company_id"],))
-    items = [{"id": r[0], "name": r[1], "item_type": r[2], "category": r[3], "unit": r[4], "icon_url": r[5], "is_active": r[6]} for r in cur.fetchall()]
-    cur.close()
-    conn.close()
-    return render_template("admin_items.html", items=items)
+    return redirect("/masters-pro/items")
 
 
 @app.route("/admin/items/add", methods=["POST"])
@@ -984,7 +984,7 @@ def add_item():
         if wants_json:
             return jsonify({"ok": False, "error": "Enter at least one item name"}), 400
         flash("Enter at least one item name")
-        return redirect(url_for("admin_items"))
+        return redirect("/masters-pro/items")
 
     conn = get_db()
     cur = conn.cursor()
@@ -1010,7 +1010,7 @@ def add_item():
         if wants_json:
             return jsonify({"ok": False, "error": friendly_error(exc)}), 400
         flash(friendly_error(exc))
-        return redirect(url_for("admin_items"))
+        return redirect("/masters-pro/items")
     cur.close()
     conn.close()
     if wants_json:
@@ -1020,7 +1020,7 @@ def add_item():
         flash(f"{len(created)} item(s) added")
     else:
         flash("Items already exist")
-    return redirect(url_for("admin_items"))
+    return redirect("/masters-pro/items")
 
 
 @app.route("/admin/items/edit/<int:iid>", methods=["POST"])
@@ -1049,7 +1049,7 @@ def edit_item(iid):
             return jsonify({"ok": True})
     elif wants_json:
         return jsonify({"ok": False, "error": "Item name is required"}), 400
-    return redirect(url_for("admin_items"))
+    return redirect("/masters-pro/items")
 
 
 @app.route("/admin/items/delete/<int:iid>", methods=["POST"])
@@ -1086,7 +1086,7 @@ def delete_item(iid):
         conn.close()
     if wants_json:
         return jsonify({"ok": True, "mode": mode})
-    return redirect(url_for("admin_items"))
+    return redirect("/masters-pro/items")
 
 
 @app.route("/admin/items/icon/<int:iid>", methods=["POST"])
@@ -1101,7 +1101,7 @@ def admin_item_icon(iid):
     conn.commit()
     cur.close()
     conn.close()
-    return redirect(url_for("admin_items"))
+    return redirect("/masters-pro/items")
 
 
 # ---------- Stock management ----------
@@ -1112,21 +1112,27 @@ def store_stock():
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("""SELECT i.id, i.name, i.category, i.unit, COALESCE(s.qty, 0) as qty FROM items i
+    cur.execute("""SELECT i.id, i.name, i.category, i.unit, COALESCE(s.qty, 0) as qty,
+                          COALESCE(i.purchase_price, 0)
+                   FROM items i
                    LEFT JOIN stock s ON s.item_id = i.id AND s.company_id = %s
-                   WHERE i.company_id = %s AND i.is_active = TRUE AND i.item_type='STORE' ORDER BY i.category, i.name""",
+                   WHERE i.company_id = %s AND i.is_active = TRUE
+                   ORDER BY i.category NULLS LAST, i.name""",
                 (user["company_id"], user["company_id"]))
-    items = [{"id": r[0], "name": r[1], "category": r[2] or "Other", "unit": r[3], "qty": float(r[4])} for r in cur.fetchall()]
-    cur.execute("SELECT id, name FROM departments WHERE company_id=%s AND is_active=TRUE AND LOWER(name)<>'store' ORDER BY name",
-                (user["company_id"],))
-    departments = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
+    items = [{"id": r[0], "name": r[1], "category": r[2] or "Other", "unit": r[3],
+              "qty": float(r[4]), "rate": float(r[5] or 0)} for r in cur.fetchall()]
     cur.close()
     conn.close()
-    return render_template("store_stock.html", items=items, departments=departments)
+    # Issue to Kitchen yahan nahi — woh Stock Transfer screen par hai (Boss).
+    return render_template("store_stock.html", items=items)
 
 
 @app.route("/store/stock/count", methods=["POST"])
 def stock_count():
+    """Physical count: pehle action=preview se variance dekho, phir
+    action=approve par stock theek hota hai. 0 count bhi valid hai
+    (pehle qty>0 wale hi jaate the, isliye khali item count hota hi nahi tha).
+    """
     user = current_user()
     if not user or user["role"] not in ["admin", "store"]:
         return jsonify({"error": "auth"}), 401
@@ -1134,49 +1140,69 @@ def stock_count():
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "Invalid request"}), 400
     if not isinstance(data.get("items"), list) or not data["items"]:
-        return jsonify({"ok": False, "error": "Select at least one item"}), 400
+        return jsonify({"ok": False, "error": "Kam se kam ek item ka count bharo"}), 400
+    action = str(data.get("action", "approve")).lower()
+    if action not in ("preview", "approve"):
+        return jsonify({"ok": False, "error": "Invalid action"}), 400
     try:
         if any(not isinstance(item, dict) for item in data["items"]):
             raise ValueError("Invalid stock count item")
         entries = [(int(it["id"]), _decimal(it.get("qty"), "quantity")) for it in data["items"]]
         if any(qty < 0 for _, qty in entries):
-            raise ValueError("Stock quantity cannot be negative")
+            raise ValueError("Stock quantity negative nahi ho sakti")
         if len({item_id for item_id, _ in entries}) != len(entries):
-            raise ValueError("An item can only appear once in a stock count")
+            raise ValueError("Ek item count mein ek hi baar aayega")
     except (KeyError, TypeError, ValueError) as exc:
         return jsonify({"ok": False, "error": friendly_error(exc)}), 400
     conn = get_db()
     cur = conn.cursor()
     try:
-        for item_id, requested_qty in entries:
-            cur.execute("SELECT id FROM items WHERE id=%s AND company_id=%s AND item_type='STORE' AND is_active=TRUE",
+        lines = []
+        for item_id, counted_qty in entries:
+            cur.execute("""SELECT i.name, i.unit, COALESCE(i.purchase_price,0)
+                           FROM items i
+                           WHERE i.id=%s AND i.company_id=%s AND i.is_active=TRUE""",
                         (item_id, user["company_id"]))
-            if not cur.fetchone():
+            item = cur.fetchone()
+            if not item:
                 conn.rollback()
-                return jsonify({"ok": False, "error": "Invalid store item"}), 400
-            cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s FOR UPDATE", (user["company_id"], item_id))
+                return jsonify({"ok": False, "error": "Invalid item"}), 400
+            cur.execute("SELECT qty FROM stock WHERE company_id=%s AND item_id=%s FOR UPDATE",
+                        (user["company_id"], item_id))
             srow = cur.fetchone()
-            old_qty = Decimal(str(srow[0])) if srow else Decimal("0")
-            new_qty = requested_qty
-            delta = new_qty - old_qty
-            cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s, %s, %s)
-                           ON CONFLICT (company_id, item_id) DO UPDATE SET qty=%s, updated_at=NOW()
-                           RETURNING qty""",
-                        (user["company_id"], item_id, new_qty, new_qty))
-            balance = cur.fetchone()[0]
-            cur.execute("""INSERT INTO stock_ledger
-                           (company_id, item_id, ref_type, qty_change, balance_after, remarks, created_by)
-                           VALUES (%s, %s, 'COUNT', %s, %s, %s, %s)""",
-                        (user["company_id"], item_id, delta, balance,
-                         f"Physical count: {old_qty} -> {new_qty}", user["id"]))
-        conn.commit()
+            system_qty = Decimal(str(srow[0])) if srow else Decimal("0")
+            variance = counted_qty - system_qty
+            lines.append({"id": item_id, "name": item[0], "unit": item[1] or "",
+                          "system_qty": float(system_qty),
+                          "counted_qty": float(counted_qty),
+                          "variance": float(variance),
+                          "variance_value": float(variance * Decimal(str(item[2] or 0)))})
+            if action == "approve" and variance != 0:
+                cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s, %s, %s)
+                               ON CONFLICT (company_id, item_id) DO UPDATE SET qty=%s, updated_at=NOW()
+                               RETURNING qty""",
+                            (user["company_id"], item_id, counted_qty, counted_qty))
+                balance = cur.fetchone()[0]
+                cur.execute("""INSERT INTO stock_ledger
+                               (company_id, item_id, ref_type, qty_change, balance_after, remarks, created_by)
+                               VALUES (%s, %s, 'COUNT', %s, %s, %s, %s)""",
+                            (user["company_id"], item_id, variance, balance,
+                             f"Physical count approve: {system_qty} -> {counted_qty}",
+                             user["id"]))
+        if action == "approve":
+            conn.commit()
+        else:
+            conn.rollback()
     except Exception as exc:
         conn.rollback()
         return jsonify({"ok": False, "error": friendly_error(exc)}), 500
     finally:
         cur.close()
         conn.close()
-    return jsonify({"ok": True})
+    changed = [l for l in lines if l["variance"] != 0]
+    return jsonify({"ok": True, "action": action, "lines": lines,
+                    "changed": len(changed),
+                    "variance_value": sum(l["variance_value"] for l in lines)})
 
 
 @app.route("/store/issue", methods=["POST"])
@@ -1568,6 +1594,13 @@ def store_suppliers():
 
 @app.route("/store/grn/new", methods=["GET", "POST"])
 def grn_new():
+    """Purchase Entry — Boss ke screenshot ka poora flow.
+
+    Header (Grn Type, Dist Code, Parcel, Tax mode, Formula, Pur Type,
+    distributor details, GRN/Invoice no-date-amount), amount side
+    (Gross, Rate Deductions, Scheme/Cash Discount, GST, Freight, Rounded),
+    item grid search se ek-ek add, TempSave, purana GRN load/edit.
+    """
     user = current_user()
     if not user or user["role"] not in ["admin", "store"]:
         return redirect(url_for("home"))
@@ -1579,114 +1612,442 @@ def grn_new():
             conn.close()
             return jsonify({"ok": False, "error": "Invalid request"}), 400
         invoice_no = str(data.get("invoice_no", "")).strip()
+        is_temp = bool(data.get("is_temp"))
+        edit_grn_id = data.get("grn_id")
         try:
+            edit_grn_id = int(edit_grn_id) if edit_grn_id else None
             supplier_id = int(data.get("supplier_id"))
             if not invoice_no:
-                raise ValueError("Supplier invoice number is required")
+                raise ValueError("Supplier invoice number daalo")
             grn_date = date.fromisoformat(data.get("grn_date") or date.today().isoformat())
             invoice_date = date.fromisoformat(data.get("invoice_date") or date.today().isoformat())
             purchase_type = str(data.get("purchase_type", "CREDIT")).upper()
             if purchase_type not in ("CASH", "CREDIT"):
-                raise ValueError("Invalid purchase type")
+                raise ValueError("Pur. Type CASH ya CREDIT chuno")
+            tax_mode = str(data.get("tax_mode", "EXCLUSIVE")).upper()
+            if tax_mode not in ("EXCLUSIVE", "INCLUSIVE"):
+                raise ValueError("Tax Exclusive/Inclusive chuno")
             raw_items = data.get("items")
             if not isinstance(raw_items, list) or not raw_items:
-                raise ValueError("Add at least one item to the bill")
+                raise ValueError("Kam se kam ek item add karo — search karke")
             if any(not isinstance(item, dict) for item in raw_items):
                 raise ValueError("Invalid bill item")
+            # Tax Inclusive: rate mein GST shamil hai, pehle alag karo
+            calc_items = []
+            for item in raw_items:
+                it = dict(item)
+                if tax_mode == "INCLUSIVE":
+                    tax_pct = _decimal(it.get("tax_percent"), "GST",
+                                       Decimal("0"))
+                    rate = _decimal(it.get("rate"), "rate", Decimal("0"))
+                    it["rate"] = str(rate / (1 + tax_pct / Decimal("100"))) \
+                        if tax_pct else str(rate)
+                calc_items.append(it)
+            scheme_discount = _decimal(data.get("scheme_discount"),
+                                       "scheme discount", Decimal("0"))
+            cash_discount = _decimal(data.get("cash_discount"),
+                                     "cash discount", Decimal("0"))
+            rate_deductions = _decimal(data.get("rate_deductions"),
+                                       "rate deductions", Decimal("0"))
+            if min(scheme_discount, cash_discount, rate_deductions) < 0:
+                raise ValueError("Deduction/discount negative nahi hoga")
+            header_flat = (_decimal(data.get("bill_discount_amount"),
+                                    "bill discount", Decimal("0"))
+                           + scheme_discount + cash_discount)
             totals = calculate_grn_totals(
-                raw_items, data.get("discount_percent", 0), data.get("freight", 0),
-                data.get("bill_discount_amount", 0))
+                calc_items, data.get("discount_percent", 0),
+                data.get("freight", 0), header_flat)
+            # Rate deductions tax ke baad ghatega, phir round-off
+            pre_round = totals["invoice_amount"] - rate_deductions
+            if pre_round < 0:
+                raise ValueError("Rate deductions invoice amount se zyada hai")
+            rounded = pre_round.quantize(Decimal("1"),
+                                         rounding=ROUND_HALF_UP)
+            totals["round_off"] = _money(rounded - pre_round)
+            totals["invoice_amount"] = _money(rounded)
+            totals["rate_deductions"] = _money(rate_deductions)
+            totals["scheme_discount"] = _money(scheme_discount)
+            totals["cash_discount"] = _money(cash_discount)
             item_ids = [int(item["id"]) for item in totals["items"]]
             if len(set(item_ids)) != len(item_ids):
-                raise ValueError("An item can only appear once in the bill")
+                raise ValueError("Ek item bill mein ek hi baar aayega — qty badhao")
         except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
             conn.close()
             return jsonify({"ok": False, "error": friendly_error(exc)}), 400
 
-        cur.execute("""SELECT id, name, gst_no FROM suppliers
+        cur.execute("""SELECT id, name, gst_no, COALESCE(code,'') FROM suppliers
                        WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                     (supplier_id, user["company_id"]))
         supplier = cur.fetchone()
         if not supplier:
             conn.close()
-            return jsonify({"ok": False, "error": "Select a valid supplier"}), 400
-        cur.execute("""SELECT id FROM items WHERE company_id=%s AND item_type='STORE' AND is_active=TRUE
+            return jsonify({"ok": False, "error": "Distributor list se supplier chuno"}), 400
+        cur.execute("""SELECT id FROM items WHERE company_id=%s AND is_active=TRUE
                        AND id = ANY(%s)""", (user["company_id"], item_ids))
         if {row[0] for row in cur.fetchall()} != set(item_ids):
             conn.close()
-            return jsonify({"ok": False, "error": "Bill contains an invalid store item"}), 400
-        cur.execute("""SELECT 1 FROM grn WHERE company_id=%s AND supplier_id=%s AND invoice_no=%s""",
-                    (user["company_id"], supplier_id, invoice_no))
-        if cur.fetchone():
+            return jsonify({"ok": False, "error": "Bill mein galat item hai"}), 400
+        cur.execute("""SELECT 1 FROM grn WHERE company_id=%s AND supplier_id=%s
+                       AND invoice_no=%s AND COALESCE(is_temp,FALSE)=FALSE
+                       AND (%s IS NULL OR id<>%s)""",
+                    (user["company_id"], supplier_id, invoice_no,
+                     edit_grn_id, edit_grn_id))
+        if cur.fetchone() and not is_temp:
             conn.close()
-            return jsonify({"ok": False, "error": "This supplier invoice is already recorded"}), 409
+            return jsonify({"ok": False, "error": "Ye supplier invoice pehle se recorded hai"}), 409
 
         gst_number = str(data.get("gst_number", supplier[2] or "")).strip() or None
+        header = {
+            "grn_type": str(data.get("grn_type", "DIRECT")).upper()[:30],
+            "parcel_no": str(data.get("parcel_no", "")).strip() or None,
+            "tax_mode": tax_mode,
+            "formula_id": str(data.get("formula_id", "")).strip() or None,
+            "dist_code": str(data.get("dist_code", "")).strip() or supplier[3] or None,
+            "counter_name": str(data.get("counter_name", "Main Counter")).strip()[:60],
+            "narration": str(data.get("narration", "")).strip() or None,
+        }
         try:
-            cur.execute("""INSERT INTO grn
-                           (company_id, grn_date, invoice_date, supplier_id, supplier_name, invoice_no,
-                            gst_number, purchase_type, gross_amount, discount_amount, gst_amount,
-                            freight, invoice_amount, remarks, created_by)
-                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-                        (user["company_id"], grn_date, invoice_date, supplier_id, supplier[1], invoice_no,
-                         gst_number, purchase_type, totals["gross_amount"], totals["discount_amount"],
-                         totals["gst_amount"], totals["freight"], totals["invoice_amount"],
-                         str(data.get("remarks", "")).strip() or None, user["id"]))
-            grn_id = cur.fetchone()[0]
-            for item in totals["items"]:
-                qty_in = item["qty"] + item["free_qty"]
-                cur.execute("""INSERT INTO grn_items
-                               (grn_id, item_id, qty, free_qty, rate, tax_percent, discount_amount, tax_amount, line_total)
-                               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                            (grn_id, item["id"], item["qty"], item["free_qty"], item["rate"],
-                             item["tax_percent"], item["discount_amount"], item["tax_amount"], item["line_total"]))
-                cur.execute("""INSERT INTO stock (company_id, item_id, qty) VALUES (%s, %s, %s)
-                               ON CONFLICT (company_id, item_id) DO UPDATE
-                               SET qty = stock.qty + EXCLUDED.qty, updated_at = NOW()
-                               RETURNING qty""",
-                            (user["company_id"], item["id"], qty_in))
-                balance = cur.fetchone()[0]
-                # Naye GRN ke hisaab se item price auto update + weighted avg cost
-                landed = (item["qty"] * item["rate"] / qty_in) if qty_in else item["rate"]
-                cur.execute("""UPDATE items SET purchase_price=%s, last_grn_date=%s,
-                               avg_cost=CASE WHEN COALESCE(avg_cost,0)=0 THEN %s
-                                             ELSE ROUND((avg_cost*GREATEST(%s-%s,0)+%s*%s)
-                                                        / GREATEST(%s,1),2) END,
-                               gst_percent=CASE WHEN %s>0 THEN %s ELSE gst_percent END
+            old_lines, old_was_temp = {}, False
+            if edit_grn_id:
+                cur.execute("""SELECT COALESCE(is_temp,FALSE) FROM grn
+                               WHERE id=%s AND company_id=%s FOR UPDATE""",
+                            (edit_grn_id, user["company_id"]))
+                row = cur.fetchone()
+                if not row:
+                    conn.close()
+                    return jsonify({"ok": False, "error": "GRN nahi mila"}), 404
+                old_was_temp = bool(row[0])
+                cur.execute("""SELECT item_id,SUM(qty+COALESCE(free_qty,0))
+                               FROM grn_items WHERE grn_id=%s GROUP BY item_id""",
+                            (edit_grn_id,))
+                old_lines = {r[0]: Decimal(str(r[1])) for r in cur.fetchall()}
+                cur.execute("""UPDATE grn SET grn_date=%s,invoice_date=%s,
+                               supplier_id=%s,supplier_name=%s,invoice_no=%s,
+                               gst_number=%s,purchase_type=%s,gross_amount=%s,
+                               discount_amount=%s,gst_amount=%s,freight=%s,
+                               invoice_amount=%s,remarks=%s,grn_type=%s,
+                               parcel_no=%s,tax_mode=%s,formula_id=%s,
+                               dist_code=%s,rate_deductions=%s,
+                               scheme_discount=%s,cash_discount=%s,
+                               round_off=%s,counter_name=%s,narration=%s,
+                               is_temp=%s,modified_by=%s,modified_at=NOW()
                                WHERE id=%s AND company_id=%s""",
-                            (landed, grn_date, landed, balance, qty_in, landed, qty_in,
-                             balance, item["tax_percent"], item["tax_percent"],
-                             item["id"], user["company_id"]))
-                cur.execute("""INSERT INTO stock_ledger
-                               (company_id, item_id, ref_type, ref_id, qty_change, balance_after, remarks, created_by, rate, amount)
-                               VALUES (%s, %s, 'GRN', %s, %s, %s, %s, %s, %s, %s)""",
-                            (user["company_id"], item["id"], grn_id, qty_in, balance,
-                             f"Supplier {supplier[1]} invoice {invoice_no}", user["id"],
-                             landed, item["line_total"]))
+                            (grn_date, invoice_date, supplier_id, supplier[1],
+                             invoice_no, gst_number, purchase_type,
+                             totals["gross_amount"], totals["discount_amount"],
+                             totals["gst_amount"], totals["freight"],
+                             totals["invoice_amount"],
+                             str(data.get("remarks", "")).strip() or None,
+                             header["grn_type"], header["parcel_no"],
+                             header["tax_mode"], header["formula_id"],
+                             header["dist_code"], totals["rate_deductions"],
+                             totals["scheme_discount"],
+                             totals["cash_discount"], totals["round_off"],
+                             header["counter_name"], header["narration"],
+                             is_temp, user["id"], edit_grn_id,
+                             user["company_id"]))
+                grn_id = edit_grn_id
+                cur.execute("DELETE FROM grn_items WHERE grn_id=%s", (grn_id,))
+            else:
+                cur.execute("""INSERT INTO grn
+                               (company_id, grn_date, invoice_date, supplier_id,
+                                supplier_name, invoice_no, gst_number,
+                                purchase_type, gross_amount, discount_amount,
+                                gst_amount, freight, invoice_amount, remarks,
+                                created_by, grn_type, parcel_no, tax_mode,
+                                formula_id, dist_code, rate_deductions,
+                                scheme_discount, cash_discount, round_off,
+                                counter_name, narration, is_temp)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
+                                       %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                               RETURNING id""",
+                            (user["company_id"], grn_date, invoice_date,
+                             supplier_id, supplier[1], invoice_no, gst_number,
+                             purchase_type, totals["gross_amount"],
+                             totals["discount_amount"], totals["gst_amount"],
+                             totals["freight"], totals["invoice_amount"],
+                             str(data.get("remarks", "")).strip() or None,
+                             user["id"], header["grn_type"],
+                             header["parcel_no"], header["tax_mode"],
+                             header["formula_id"], header["dist_code"],
+                             totals["rate_deductions"],
+                             totals["scheme_discount"],
+                             totals["cash_discount"], totals["round_off"],
+                             header["counter_name"], header["narration"],
+                             is_temp))
+                grn_id = cur.fetchone()[0]
+
+            raw_by_id = {int(i["id"]): i for i in raw_items}
+            for item in totals["items"]:
+                raw = raw_by_id.get(int(item["id"]), {})
+                expiry = raw.get("expiry_date") or None
+                cur.execute("""INSERT INTO grn_items
+                               (grn_id, item_id, qty, free_qty, rate,
+                                tax_percent, discount_amount, tax_amount,
+                                line_total, batch_no, expiry_date, mrp,
+                                selling_price, item_code, hsn_code)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                            (grn_id, item["id"], item["qty"], item["free_qty"],
+                             item["rate"], item["tax_percent"],
+                             item["discount_amount"], item["tax_amount"],
+                             item["line_total"],
+                             str(raw.get("batch_no", "")).strip() or None,
+                             expiry,
+                             _decimal(raw.get("mrp"), "MRP", Decimal("0")),
+                             _decimal(raw.get("selling_price"), "selling",
+                                      Decimal("0")),
+                             str(raw.get("item_code", "")).strip() or None,
+                             str(raw.get("hsn_code", "")).strip() or None))
+
+            # Stock: TempSave par nahi; edit par delta; naya par poora
+            if not is_temp:
+                new_qty = {int(i["id"]): i["qty"] + i["free_qty"]
+                           for i in totals["items"]}
+                item_by_id = {int(i["id"]): i for i in totals["items"]}
+                all_ids = sorted(set(new_qty) | set(old_lines))
+                for iid in all_ids:
+                    old_q = Decimal("0") if old_was_temp else \
+                        old_lines.get(iid, Decimal("0"))
+                    delta = new_qty.get(iid, Decimal("0")) - old_q
+                    if delta == 0:
+                        continue
+                    cur.execute("""INSERT INTO stock (company_id, item_id, qty)
+                                   VALUES (%s, %s, %s)
+                                   ON CONFLICT (company_id, item_id) DO UPDATE
+                                   SET qty = stock.qty + EXCLUDED.qty,
+                                       updated_at = NOW()
+                                   RETURNING qty""",
+                                (user["company_id"], iid, delta))
+                    balance = cur.fetchone()[0]
+                    item = item_by_id.get(iid)
+                    landed = Decimal("0")
+                    if item:
+                        qty_in = item["qty"] + item["free_qty"]
+                        landed = (item["qty"] * item["rate"] / qty_in) \
+                            if qty_in else item["rate"]
+                        raw = raw_by_id.get(iid, {})
+                        if delta > 0:
+                            cur.execute("""UPDATE items SET purchase_price=%s,
+                                           last_grn_date=%s,
+                                           mrp=CASE WHEN %s>0 THEN %s ELSE mrp END,
+                                           selling_price=CASE WHEN %s>0 THEN %s
+                                                              ELSE selling_price END,
+                                           gst_percent=CASE WHEN %s>0 THEN %s
+                                                            ELSE gst_percent END
+                                           WHERE id=%s AND company_id=%s""",
+                                        (landed, grn_date,
+                                         _decimal(raw.get("mrp"), "MRP", Decimal("0")),
+                                         _decimal(raw.get("mrp"), "MRP", Decimal("0")),
+                                         _decimal(raw.get("selling_price"), "selling", Decimal("0")),
+                                         _decimal(raw.get("selling_price"), "selling", Decimal("0")),
+                                         item["tax_percent"], item["tax_percent"],
+                                         iid, user["company_id"]))
+                            if raw.get("batch_no") or raw.get("expiry_date"):
+                                cur.execute("""INSERT INTO stock_batches
+                                               (company_id,item_id,batch_no,
+                                                expiry_date,qty,rate)
+                                               VALUES (%s,%s,%s,%s,%s,%s)""",
+                                            (user["company_id"], iid,
+                                             str(raw.get("batch_no", "")).strip() or None,
+                                             raw.get("expiry_date") or None,
+                                             delta, landed))
+                    cur.execute("""INSERT INTO stock_ledger
+                                   (company_id, item_id, ref_type, ref_id,
+                                    qty_change, balance_after, remarks,
+                                    created_by, rate, amount)
+                                   VALUES (%s, %s, 'GRN', %s, %s, %s, %s, %s, %s, %s)""",
+                                (user["company_id"], iid, grn_id, delta,
+                                 balance,
+                                 f"Supplier {supplier[1]} invoice {invoice_no}"
+                                 + (" (GRN edit)" if edit_grn_id else ""),
+                                 user["id"], landed,
+                                 item["line_total"] if item else 0))
             conn.commit()
         except UniqueViolation:
             conn.rollback()
-            return jsonify({"ok": False, "error": "This supplier invoice is already recorded"}), 409
+            return jsonify({"ok": False, "error": "Ye supplier invoice pehle se recorded hai"}), 409
         except Exception as exc:
             conn.rollback()
             return jsonify({"ok": False, "error": friendly_error(exc)}), 500
         finally:
             cur.close()
             conn.close()
-        return jsonify({"ok": True, "grn_id": grn_id, "totals": {
-            key: str(totals[key]) for key in ("gross_amount", "discount_amount", "gst_amount", "freight", "invoice_amount")
-        }})
-    cur.execute("SELECT id, name, unit, category FROM items WHERE company_id=%s AND is_active=TRUE AND item_type='STORE' ORDER BY category, name",
+        return jsonify({"ok": True, "grn_id": grn_id, "is_temp": is_temp,
+                        "totals": {key: str(totals[key]) for key in
+                                   ("gross_amount", "discount_amount",
+                                    "gst_amount", "freight", "invoice_amount",
+                                    "round_off", "rate_deductions",
+                                    "scheme_discount", "cash_discount")}})
+    # Saare items load nahi karte — search se ek-ek add hota hai.
+    cur.execute("""SELECT id, COALESCE(code,''), name, COALESCE(address,''),
+                          COALESCE(phone,''), COALESCE(area,''),
+                          COALESCE(gst_no,''), COALESCE(state,''),
+                          discount_percent, purchase_type,
+                          COALESCE(location_type,'LOCAL')
+                   FROM suppliers WHERE company_id=%s AND is_active=TRUE
+                   ORDER BY name""", (user["company_id"],))
+    suppliers = [{"id": r[0], "code": r[1], "name": r[2], "address": r[3],
+                  "phone": r[4], "area": r[5], "gst_no": r[6], "state": r[7],
+                  "discount_percent": float(r[8] or 0),
+                  "purchase_type": r[9], "location_type": r[10]}
+                 for r in cur.fetchall()]
+    cur.execute("SELECT COALESCE(MAX(id),0)+1 FROM grn WHERE company_id=%s",
                 (user["company_id"],))
-    items = [{"id": r[0], "name": r[1], "unit": r[2], "category": r[3] or "Other"} for r in cur.fetchall()]
-    cur.execute("""SELECT id, code, name, gst_no, discount_percent, purchase_type
-                   FROM suppliers WHERE company_id=%s AND is_active=TRUE ORDER BY name""",
+    next_grn_no = cur.fetchone()[0]
+    try:
+        cur.execute("""SELECT name FROM counters WHERE company_id=%s
+                       AND is_active=TRUE ORDER BY name""",
+                    (user["company_id"],))
+        counters = [r[0] for r in cur.fetchall()] or ["Main Counter"]
+    except Exception:
+        counters = ["Main Counter"]
+    cur.execute("""SELECT DISTINCT category FROM items
+                   WHERE company_id=%s AND is_active=TRUE
+                     AND category IS NOT NULL ORDER BY category""",
                 (user["company_id"],))
-    suppliers = [{"id": r[0], "code": r[1], "name": r[2], "gst_no": r[3],
-                  "discount_percent": float(r[4] or 0), "purchase_type": r[5]} for r in cur.fetchall()]
+    categories = [r[0] for r in cur.fetchall()]
     cur.close()
     conn.close()
-    return render_template("grn_new.html", items=items, suppliers=suppliers, today=date.today().isoformat())
+    return render_template("grn_new.html", suppliers=suppliers,
+                           counters=counters, categories=categories,
+                           next_grn_no=next_grn_no,
+                           user_name=user.get("full_name") or user.get("user_id"),
+                           today=date.today().isoformat(),
+                           now=datetime.now().strftime("%d-%m-%Y %I:%M %p"))
+
+
+@app.route("/store/grn/history")
+def grn_purchase_history():
+    """Purchase History — item ke last 10 transactions."""
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return jsonify({"rows": []}), 401
+    item_id = request.args.get("item_id", type=int)
+    if not item_id:
+        return jsonify({"rows": []})
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT g.id,g.grn_date,COALESCE(s.name,g.supplier_name),
+                          g.invoice_no,g.invoice_date,gi.qty,gi.free_qty,
+                          gi.rate,COALESCE(gi.mrp,i.mrp,0),
+                          COALESCE(gi.selling_price,i.selling_price,0),
+                          COALESCE(gi.batch_no,''),gi.expiry_date
+                   FROM grn_items gi
+                   JOIN grn g ON g.id=gi.grn_id
+                   JOIN items i ON i.id=gi.item_id
+                   LEFT JOIN suppliers s ON s.id=g.supplier_id
+                   WHERE g.company_id=%s AND gi.item_id=%s
+                     AND COALESCE(g.is_temp,FALSE)=FALSE
+                   ORDER BY g.id DESC LIMIT 10""",
+                (user["company_id"], item_id))
+    rows = []
+    for r in cur.fetchall():
+        qty, free, rate = float(r[5] or 0), float(r[6] or 0), float(r[7] or 0)
+        landing = (qty * rate / (qty + free)) if (qty + free) else rate
+        selling = float(r[9] or 0)
+        margin = ((selling - landing) / selling * 100) if selling else 0
+        rows.append({"tran_no": r[0], "tran_date": str(r[1]),
+                     "supplier": r[2], "invoice_no": r[3],
+                     "invoice_date": str(r[4]) if r[4] else "",
+                     "qty": qty, "free": free, "pur_rate": rate,
+                     "mrp": float(r[8] or 0), "selling": selling,
+                     "batch_no": r[10],
+                     "expiry": str(r[11]) if r[11] else "",
+                     "landing": round(landing, 2),
+                     "margin_percent": round(margin, 2)})
+    cur.close(); conn.close()
+    return jsonify({"rows": rows})
+
+
+@app.route("/store/grn/list-json")
+def grn_list_json():
+    """Load Old Purchase / Load Temp / Load RN ke liye list."""
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return jsonify({"rows": []}), 401
+    kind = request.args.get("kind", "old")
+    conn = get_db(); cur = conn.cursor()
+    if kind == "rn":
+        cur.execute("""SELECT pr.id,pr.return_date,COALESCE(s.name,'-'),
+                              pr.return_type,pr.total_amount
+                       FROM purchase_returns pr
+                       LEFT JOIN suppliers s ON s.id=pr.supplier_id
+                       WHERE pr.company_id=%s ORDER BY pr.id DESC LIMIT 30""",
+                    (user["company_id"],))
+        rows = [{"id": r[0], "date": str(r[1]), "supplier": r[2],
+                 "invoice_no": r[3], "amount": float(r[4] or 0)}
+                for r in cur.fetchall()]
+    else:
+        temp_filter = "COALESCE(g.is_temp,FALSE)=TRUE" if kind == "temp" \
+            else "COALESCE(g.is_temp,FALSE)=FALSE"
+        cur.execute(f"""SELECT g.id,g.grn_date,COALESCE(s.name,g.supplier_name),
+                               g.invoice_no,g.invoice_amount
+                        FROM grn g LEFT JOIN suppliers s ON s.id=g.supplier_id
+                        WHERE g.company_id=%s AND {temp_filter}
+                        ORDER BY g.id DESC LIMIT 30""",
+                    (user["company_id"],))
+        rows = [{"id": r[0], "date": str(r[1]), "supplier": r[2],
+                 "invoice_no": r[3], "amount": float(r[4] or 0)}
+                for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return jsonify({"rows": rows})
+
+
+@app.route("/store/grn/<int:grn_id>/json")
+def grn_load_json(grn_id):
+    """Purana/temp GRN screen par load karo (Load Old Purchase / Temp / Edit)."""
+    user = current_user()
+    if not user or user["role"] not in ["admin", "store"]:
+        return jsonify({"ok": False}), 401
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("""SELECT g.id,g.grn_date,g.invoice_date,g.supplier_id,
+                          g.invoice_no,g.gst_number,g.purchase_type,
+                          g.freight,g.remarks,COALESCE(g.grn_type,'DIRECT'),
+                          COALESCE(g.parcel_no,''),COALESCE(g.tax_mode,'EXCLUSIVE'),
+                          COALESCE(g.formula_id,''),COALESCE(g.dist_code,''),
+                          COALESCE(g.rate_deductions,0),
+                          COALESCE(g.scheme_discount,0),
+                          COALESCE(g.cash_discount,0),
+                          COALESCE(g.counter_name,'Main Counter'),
+                          COALESCE(g.narration,''),COALESCE(g.is_temp,FALSE),
+                          COALESCE(g.discount_amount,0),g.invoice_amount
+                   FROM grn g WHERE g.id=%s AND g.company_id=%s""",
+                (grn_id, user["company_id"]))
+    row = cur.fetchone()
+    if not row:
+        cur.close(); conn.close()
+        return jsonify({"ok": False, "error": "GRN nahi mila"}), 404
+    keys = ["id", "grn_date", "invoice_date", "supplier_id", "invoice_no",
+            "gst_number", "purchase_type", "freight", "remarks", "grn_type",
+            "parcel_no", "tax_mode", "formula_id", "dist_code",
+            "rate_deductions", "scheme_discount", "cash_discount",
+            "counter_name", "narration", "is_temp", "discount_amount",
+            "invoice_amount"]
+    grn = dict(zip(keys, row))
+    grn["grn_date"] = str(grn["grn_date"])
+    grn["invoice_date"] = str(grn["invoice_date"]) if grn["invoice_date"] else ""
+    for k in ("freight", "rate_deductions", "scheme_discount",
+              "cash_discount", "discount_amount", "invoice_amount"):
+        grn[k] = float(grn[k] or 0)
+    cur.execute("""SELECT gi.item_id,i.name,COALESCE(gi.item_code,i.code,''),
+                          COALESCE(gi.hsn_code,i.hsn_code,''),gi.qty,
+                          COALESCE(gi.free_qty,0),gi.rate,
+                          COALESCE(gi.batch_no,''),gi.expiry_date,
+                          COALESCE(gi.mrp,i.mrp,0),
+                          COALESCE(gi.selling_price,i.selling_price,0),
+                          gi.tax_percent,COALESCE(st.qty,0),i.unit,i.category
+                   FROM grn_items gi JOIN items i ON i.id=gi.item_id
+                   LEFT JOIN stock st ON st.item_id=i.id AND st.company_id=%s
+                   WHERE gi.grn_id=%s ORDER BY gi.id""",
+                (user["company_id"], grn_id))
+    items = [{"id": r[0], "name": r[1], "code": r[2] or "", "hsn": r[3] or "",
+              "qty": float(r[4]), "free_qty": float(r[5]), "rate": float(r[6] or 0),
+              "batch_no": r[7], "expiry_date": str(r[8]) if r[8] else "",
+              "mrp": float(r[9] or 0), "selling_price": float(r[10] or 0),
+              "tax_percent": float(r[11] or 0), "stock": float(r[12] or 0),
+              "unit": r[13] or "", "category": r[14] or ""}
+             for r in cur.fetchall()]
+    cur.close(); conn.close()
+    return jsonify({"ok": True, "grn": grn, "items": items})
 
 
 @app.route("/store/grn/<int:grn_id>")

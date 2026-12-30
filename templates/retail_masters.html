@@ -9,7 +9,7 @@
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
 <div class="store-card-grid">
-<a class="store-action-card" href="/masters/items"><span class="store-action-icon">🏷️</span><b>Item Price / GST / Barcode</b><small>HSN, GST%, MRP, selling/purchase price, reorder, barcode</small></a>
+<a class="store-action-card" href="/masters-pro/items"><span class="store-action-icon">🏷️</span><b>Item Price / GST / Barcode</b><small>HSN, GST%, MRP, selling/purchase price, reorder, barcode</small></a>
 {% for kind,title in masters %}
 <a class="store-action-card" href="/masters/{{ kind }}"><span class="store-action-icon">📌</span><b>{{ title }}</b><small>Add / view / remove records</small></a>
 {% endfor %}

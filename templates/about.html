@@ -7,7 +7,7 @@
 <header class="topbar">
   <a href="{% if user %}/home{% elif is_master %}/master{% else %}/login{% endif %}" class="brand-link">← Dashboard</a>
   <nav class="app-nav">
-    {% if user %}<a href="/store/sale">🛒 Sale</a><a href="/reports">📊 Reports</a>{% endif %}
+    {% if user %}<a href="/store/transfer">🚚 Stock Transfer</a><a href="/reports">📊 Reports</a>{% endif %}
     <a href="/settings">⚙️ Settings</a>
     <a href="/help">❓ Help</a><a href="/about" class="active">ℹ️ About</a>
     <button type="button" data-theme-toggle class="nav-theme">🌙</button>
@@ -15,11 +15,11 @@
   </nav>
 </header>
 <main class="retail-wrap">
-<div class="page-hero"><h1>ℹ️ {{ app_name }}</h1><p>Restaurant Store, Sale, Purchase aur Stock ka poora system</p></div>
+<div class="page-hero"><h1>ℹ️ {{ app_name }}</h1><p>Restaurant Store, Stock Transfer, Purchase aur Stock ka poora system</p></div>
 <section class="settings-grid">
   <div class="side-card"><h2>App Jaankari</h2>
     <p><b>Naam:</b> {{ app_name }}<br><b>Version:</b> {{ app_version }}<br>
-    <b>Kaam:</b> Direct Sale, Purchase/GRN, Stock Management, Indent, Reports,
+    <b>Kaam:</b> Stock Transfer (department ko), Purchase/GRN, Stock Management, Indent, Reports,
     Multi-Company Master Control, PIN Login</p></div>
   {% if user %}
   <div class="side-card"><h2>Aapki Company</h2>

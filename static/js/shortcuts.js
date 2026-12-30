@@ -1,7 +1,7 @@
 // Keyboard shortcuts (retail expansion). Alt+G = search prompt.
 (function(){
   var routes={'s':'/billing/new','p':'/store/grn/new','l':'/store/stock/ledger','b':'/store/barcode'};
-  var shiftRoutes={'i':'/masters/items','c':'/masters/customers','d':'/store/suppliers'};
+  var shiftRoutes={'i':'/masters-pro/items','c':'/masters/customers','d':'/store/suppliers'};
   document.addEventListener('keydown',function(e){
     var tag=(e.target.tagName||'').toLowerCase();
     if(tag==='input'||tag==='textarea'||tag==='select')return;

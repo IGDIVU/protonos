@@ -5,7 +5,7 @@
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head><body>
 <header class="topbar"><a href="/home" class="brand-link">← Dashboard</a><b>🧾 New Bill</b>
-<nav class="app-nav"><a href="/store/sale">🛒 Sale</a><a href="/settings">⚙️</a><a href="/help">❓</a>
+<nav class="app-nav"><a href="/store/transfer">🚚 Stock Transfer</a><a href="/settings">⚙️</a><a href="/help">❓</a>
 <button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></nav></header>
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
@@ -17,12 +17,13 @@
 {% for c in customers %}<option value="{{ c.id }}">{{ c.name }} {{ c.phone or '' }}</option>{% endfor %}</select></label>
 <label>Customer Name (walk-in)<input name="customer_name"></label>
 
-<label>Item Search <input type="search" id="itemSearch" placeholder="Item ka naam type karo…"></label>
 <div id="lines">
 <div class="retail-line sale-line">
-<select name="item_id" required class="item-select"><option value="">Select item</option>
-{% for it in items %}<option value="{{ it.id }}" data-rate="{{ it.selling_price }}" data-tax="{{ it.gst_percent }}" data-stock="{{ it.stock }}" data-unit="{{ it.unit or '' }}" data-name="{{ it.name|lower }}">{{ it.name }} (stock {{ it.stock }} {{ it.unit }})</option>{% endfor %}
-</select>
+<div class="item-picker" data-item-picker>
+<input type="search" class="item-search-input" placeholder="🔍 Item search karo…" autocomplete="off">
+<input type="hidden" name="item_id">
+<div class="item-results" hidden></div>
+</div>
 <input name="qty" type="number" step="0.01" min="0.01" placeholder="Qty" required>
 <input name="rate" type="number" step="0.01" min="0" placeholder="Rate">
 <input name="discount_percent" type="number" step="0.01" min="0" max="100" placeholder="Disc %" value="0">
@@ -38,5 +39,6 @@
 <label>Remarks<input name="remarks"></label>
 <button class="retail-btn" name="action" value="final" type="submit">Save Bill</button>
 <button class="retail-btn secondary" name="action" value="hold" type="submit">Hold Bill</button>
-</form></main><script src="{{ url_for('static', filename='js/sale-stock.js') }}"></script>
+</form></main><script src="{{ url_for('static', filename='js/item-search.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sale-stock.js') }}"></script>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

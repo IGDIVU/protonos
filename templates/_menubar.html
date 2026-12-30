@@ -1,0 +1,80 @@
+<!-- GoFrugal-jaisa upar ka menu bar — Admin + Store dono dashboard par.
+     Rang/layout style.css ke --dash-* variables se badalta hai. -->
+<nav class="dash-menubar" aria-label="Main menu">
+  <div class="dash-menu">
+    <button type="button">👥 Customer ▾</button>
+    <div class="dash-dropdown">
+      <a href="/admin/departments">🏢 Departments (Customer)</a>
+      <a href="/masters-pro/customers">👤 Customer Master</a>
+      <a href="/masters-pro/departments">🗂️ Department Master</a>
+      <a href="/crm/loyalty">🎁 CRM + Loyalty</a>
+    </div>
+  </div>
+  <div class="dash-menu">
+    <button type="button">🚚 Sales / Transfer ▾</button>
+    <div class="dash-dropdown">
+      <a href="/store/transfer">🧾 Bill Entry / Stock Transfer</a>
+      <a href="/store/transfer/bills">👁️ View Bills / Bill Edit</a>
+      <a href="/store/transfer/bills?status=HOLD">↩️ Recall (Hold Bills)</a>
+      <a href="/billing">💳 Billing / POS</a>
+      <a href="/ops/tables">🍽️ Tables + KOT</a>
+    </div>
+  </div>
+  <div class="dash-menu">
+    <button type="button">📥 Purchase ▾</button>
+    <div class="dash-dropdown">
+      <a href="/store/grn/new">📥 Purchase Entry (GRN)</a>
+      <a href="/store/grn">🧾 Purchase Bills</a>
+      <a href="/store/purchase-return">↩️ Purchase / Expiry Return</a>
+      <a href="/ops/po">📋 Purchase Orders</a>
+      <a href="/masters-pro/suppliers">🚚 Distributor Master</a>
+    </div>
+  </div>
+  <div class="dash-menu">
+    <button type="button">📦 Inventory ▾</button>
+    <div class="dash-dropdown">
+      <a href="/store/stock">📦 Stock Management</a>
+      <a href="/store/stock/ledger">📒 Stock Ledger</a>
+      <a href="/ops/stock-audit">🔍 Stock Audit / Physical Count</a>
+      <a href="/store/stock-adjustment">⚖️ Adjustment / Wastage</a>
+      <a href="/store/reorder">🔔 Reorder List</a>
+      <a href="/ops/godowns">🏬 Godown / Transfer</a>
+      <a href="/masters-pro/items">🏷️ Item Master</a>
+      <a href="/store/barcode">🏷️ Barcode Labels</a>
+    </div>
+  </div>
+  <div class="dash-menu">
+    <button type="button">🧮 Accounts ▾</button>
+    <div class="dash-dropdown">
+      <a href="/accounts/expenses">🧮 Expenses / Accounts</a>
+      <a href="/staff">👨‍🍳 Staff + Salary</a>
+      <a href="/ops/session">💵 Cashier Shift</a>
+      <a href="/ops/approvals">✅ Approvals</a>
+    </div>
+  </div>
+  <div class="dash-menu">
+    <button type="button">📊 Reports ▾</button>
+    <div class="dash-dropdown">
+      <a href="/reports">📊 All Reports</a>
+      <a href="/reports/advanced">📈 Advanced Reports</a>
+      <a href="/store/reports">📈 Store Reports</a>
+    </div>
+  </div>
+  <div class="dash-menu">
+    <button type="button">🛠️ Tools ▾</button>
+    <div class="dash-dropdown">
+      <a href="/masters-pro">🗂️ All Masters</a>
+      <a href="/admin/users">👥 Users</a>
+      <a href="/store/indent">📝 Department Indent</a>
+      <a href="/store/unified">🔁 Indent / Issue</a>
+      <a href="/settings">⚙️ Settings</a>
+    </div>
+  </div>
+  <div class="dash-menu">
+    <button type="button">❓ Help ▾</button>
+    <div class="dash-dropdown">
+      <a href="/help">❓ Help — Kaise Use Karein</a>
+      <a href="/about">ℹ️ About</a>
+    </div>
+  </div>
+</nav>

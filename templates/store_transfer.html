@@ -1,0 +1,482 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill Entry / Stock Transfer - PortionOS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head><body>
+<header class="topbar">
+  <a href="/home" class="brand-link">← Dashboard</a>
+  <nav class="app-nav">
+    <a href="/store/transfer" class="active">🚚 Bill Entry / Transfer</a>
+    <a href="/store/transfer/bills">🧾 View Bills</a>
+    <a href="/store/grn/new">📥 Purchase</a>
+    <a href="/store/stock">📦 Stock</a>
+    <a href="/reports">📊 Reports</a>
+    <a href="/settings">⚙️ Settings</a>
+    <a href="/help">❓ Help</a>
+    <button type="button" data-theme-toggle class="nav-theme">🌙</button>
+    <a href="/logout">Logout</a>
+  </nav>
+</header>
+<main class="retail-wrap sale-layout">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash{% if 'zyada' in m or 'galat' in m %} danger{% endif %}">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+
+<section class="sale-main">
+  <div class="page-hero"><h1>{% if edit_bill %}✏️ Bill Edit — {{ edit_bill.bill_no or edit_bill.id }}{% else %}🧾 Bill Entry — Stock Transfer{% endif %}</h1>
+  <p>Department hi customer hai. Pehle customer list se department chuno,
+  phir Enter dabakar item search karo aur grid mein add karo.</p></div>
+
+  <form method="post" class="retail-form wide" id="transferForm">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem;">
+      <label>Customer (Department)
+        <select name="department_id" id="deptSelect" required>
+          <option value="">Customer list se chuno</option>
+          {% for d in departments %}
+          <option value="{{ d.id }}" {% if edit_bill and edit_bill.department_id == d.id %}selected{% endif %}>
+            {{ d.name }}{% if d.code %} ({{ d.code }}){% endif %}</option>
+          {% endfor %}
+        </select></label>
+      <label>Transfer / Bill No
+        <input value="{{ next_no }}" readonly></label>
+      <label>Date
+        <input type="date" name="bill_date" value="{{ today }}" required></label>
+      <label>Counter
+        <select name="counter_name">
+          {% for c in counters %}<option {% if edit_bill and edit_bill.counter_name == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select></label>
+      <label>SalesMan
+        <select name="header_salesman_id" id="headerSalesman">
+          <option value="">—</option>
+          {% for sm in salesmen %}<option value="{{ sm.id }}" {% if edit_bill and edit_bill.salesman_id == sm.id %}selected{% endif %}>{{ sm.name }}</option>{% endfor %}
+        </select></label>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.8rem;margin-top:.8rem;">
+      <fieldset class="side-card" style="margin:0;">
+        <legend><b>👤 Customer Details</b></legend>
+        <div id="custDetails"><small>Department chunte hi details yahan aayengi.</small></div>
+      </fieldset>
+      <fieldset class="side-card" style="margin:0;">
+        <legend><b>🚚 Shipping Details</b></legend>
+        <label style="display:block;">Stock kahan bhejna hai
+          <textarea name="shipping_details" id="shippingDetails" rows="3"
+            placeholder="Department / location">{{ edit_bill.shipping_details if edit_bill else '' }}</textarea></label>
+      </fieldset>
+    </div>
+
+    <div style="overflow-x:auto;margin-top:1rem;">
+    <table class="indent-table" id="billGrid">
+      <thead><tr>
+        <th>Code</th><th>Item (Enter = search)</th><th>MRP</th><th>Rate</th>
+        <th>Qty</th><th>Dis%</th><th>Amount</th><th>SalesMan</th><th></th>
+      </tr></thead>
+      <tbody id="lines"></tbody>
+    </table>
+    </div>
+    <button type="button" class="retail-btn secondary" onclick="addLine()">+ Item Add Karo</button>
+
+    <label class="retail-check overstock-confirm" id="overstockBox" hidden>
+      <input type="checkbox" name="confirm_overstock" value="1">
+      ⚠️ Stock se zyada ja raha hai — phir bhi transfer karo (confirm)
+    </label>
+
+    <div class="sale-total" id="billTotals">
+      Tot Qty: <b id="totQty">0</b> · Tot Items: <b id="totItems">0</b> ·
+      Stock: <b id="totStock">—</b> · Position: <b id="totPosition">—</b> ·
+      Total: <b id="saleTotal">₹0</b>
+    </div>
+
+    <label>Remarks <input name="remarks" value="{{ edit_bill.remarks if edit_bill else '' }}" placeholder="Optional"></label>
+    <input type="hidden" name="action" id="actionField" value="save">
+    <input type="hidden" name="print" id="printField" value="">
+
+    <!-- Neeche ke options — Bill Entry jaise -->
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem;">
+      <label style="display:flex;align-items:center;gap:.4rem;">Pricing
+        <select id="pricingMode">
+          <option value="selling">Selling Price</option>
+          <option value="mrp">MRP</option>
+          <option value="purchase">Purchase Price</option>
+        </select></label>
+      <button type="button" class="retail-btn secondary" id="saveCashBtn">💵 Save Cash</button>
+      <button type="button" class="retail-btn secondary" id="quickAddBtn">➕ Quick Add Customer</button>
+      <label style="display:flex;align-items:center;gap:.4rem;">Cash Discount %
+        <input type="number" name="cash_discount_percent" id="cashDisc"
+               value="{{ edit_bill.cash_discount_percent if edit_bill else 0 }}"
+               min="0" max="100" step="0.01" style="width:80px;"></label>
+      <a class="retail-btn secondary" href="/store/transfer/bills">🧾 View Bills</a>
+      <button type="button" class="retail-btn big" id="saveBtn">💾 Save</button>
+      <button type="button" class="retail-btn secondary" id="clearBtn">🧹 Clear Screen</button>
+      {% if last_bill %}
+      <a class="retail-btn secondary" href="/billing/{{ last_bill.id }}?print=1">🖨️ Reprint Bill ({{ last_bill.no }})</a>
+      {% elif not edit_bill %}
+      <button type="button" class="retail-btn secondary" onclick="alert('Abhi koi bill nahi hai reprint ke liye — pehle ek bill save karo')">🖨️ Reprint Bill</button>
+      {% elif edit_bill %}
+      <a class="retail-btn secondary" href="/billing/{{ edit_bill.id }}?print=1">🖨️ Reprint Bill</a>
+      {% endif %}
+      <a class="retail-btn secondary" href="/store/transfer/bills?status=HOLD">↩️ Recall</a>
+      <button type="button" class="retail-btn secondary" id="holdBtn">⏸️ Hold Bill</button>
+    </div>
+
+    <!-- Tender popup -->
+    <div id="tenderPopup" hidden style="position:fixed;inset:0;z-index:500;
+         background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem;">
+      <div class="side-card" style="max-width:460px;width:100%;max-height:92vh;overflow:auto;">
+        <h2>💳 Tender</h2>
+        <label style="display:block;">Payment Type
+          <select name="tender_mode" id="tenderMode">
+            <option value="CASH">Cash</option>
+            <option value="CREDIT">Credit Sale</option>
+            <option value="CARD">Credit Card</option>
+            <option value="UPI">UPI</option>
+            <option value="TRANSFER" selected>Transfer (department account)</option>
+          </select></label>
+        <label style="display:block;">RRN (card/UPI reference)
+          <input name="rrn" value="{{ edit_bill.rrn if edit_bill else '' }}"></label>
+        <label style="display:block;">Total
+          <input id="tenderTotal" readonly></label>
+        <label style="display:block;">Surcharge
+          <input type="number" name="surcharge_amount" id="surcharge"
+                 value="{{ edit_bill.surcharge if edit_bill else 0 }}" min="0" step="0.01"></label>
+        <label style="display:block;">Advance
+          <input type="number" name="advance_amount" id="advance"
+                 value="{{ edit_bill.advance if edit_bill else 0 }}" min="0" step="0.01"></label>
+        <label style="display:block;">Tender Amount
+          <input type="number" name="tender_amount" id="tenderAmount"
+                 value="{{ edit_bill.tender_amount if edit_bill else '' }}" min="0" step="0.01"></label>
+        <label style="display:block;">Change
+          <input id="tenderChange" readonly></label>
+        <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem;">
+          <button type="button" class="retail-btn secondary" id="saveNoPrintBtn">Save [No Print]</button>
+          <button type="button" class="retail-btn" id="savePrintBtn">🖨️ Save</button>
+          <button type="button" class="retail-btn danger" id="tenderCancelBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <!-- Quick Add Customer -->
+  <div id="quickAddBox" hidden class="side-card" style="margin-top:1rem;">
+    <h2>➕ Quick Add Customer (Department)</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.7rem;">
+      <label>Name <input id="qaName" required></label>
+      <label>Code <input id="qaCode" placeholder="CHINES / JUICE"></label>
+      <label>Door/Flat <input id="qaDoor"></label>
+      <label>Street <input id="qaStreet"></label>
+      <label>Landmark <input id="qaLandmark"></label>
+      <label>City <input id="qaCity"></label>
+      <label>Category <input id="qaCategory"></label>
+      <label>Credit Limit <input id="qaCredit" type="number" min="0" step="0.01" value="0"></label>
+      <label>Shipping Address <input id="qaShipping"></label>
+    </div>
+    <div style="display:flex;gap:.6rem;margin-top:.8rem;">
+      <button type="button" class="retail-btn" id="qaSaveBtn">Customer Add Karo</button>
+      <button type="button" class="retail-btn secondary" id="qaCancelBtn">Cancel</button>
+    </div>
+    <div id="qaMsg"></div>
+  </div>
+</section>
+
+<aside class="sale-side">
+  <div class="side-card">
+    <h2>📤 Issue to Kitchen / Department</h2>
+    <p class="retail-note">Pending indents yahan dikhte hain.
+    Ek click mein issue karo — department ko stock mil jayega.</p>
+    <h3>⏳ Pending Indents ({{ pendings|length }})</h3>
+    {% if pendings %}
+    {% for p in pendings %}
+    <div class="pending-indent">
+      <div><b>#{{ p.id }} · {{ p.dept }}</b> <span class="badge-ok">{{ p.status }}</span><br>
+      <small>{{ p.date }} · {{ p.by }}{% if p.total %} · ₹{{ p.total }}{% endif %}</small>
+      {% if p.items %}<br><small>{{ p.items }}</small>{% endif %}</div>
+      <form method="POST" action="/store/transfer/indent/{{ p.id }}/issue"
+            onsubmit="return confirm('Indent #{{ p.id }} issue kar dein? {{ p.dept }} ko stock mil jayega.');">
+        <button class="retail-btn small">Issue Karo</button>
+      </form>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="retail-note">Koi pending indent nahi hai. 🎉</p>
+    {% endif %}
+  </div>
+</aside>
+</main>
+
+<template id="line-tpl">
+<tr class="retail-line sale-line">
+  <td><input name="item_code" class="code-input" readonly style="width:80px;"></td>
+  <td>
+    <div class="item-picker" data-item-picker>
+      <input type="search" class="item-search-input" placeholder="🔍 Item search — Enter dabao…" autocomplete="off">
+      <input type="hidden" name="item_id">
+      <div class="item-results" hidden></div>
+    </div>
+    <div class="live-stock" aria-live="polite"></div>
+  </td>
+  <td><input name="mrp" type="number" step="0.01" min="0" readonly style="width:85px;"></td>
+  <td><input name="rate" type="number" step="0.01" min="0" placeholder="Rate" style="width:90px;"></td>
+  <td><input name="qty" type="number" step="0.01" min="0.01" placeholder="Qty" required style="width:80px;"></td>
+  <td><input name="discount_percent" type="number" step="0.01" min="0" max="100" value="0" style="width:70px;"></td>
+  <td class="line-amount" style="font-weight:700;">₹0</td>
+  <td>
+    <select name="salesman_id" class="line-salesman">
+      <option value="">—</option>
+      {% for sm in salesmen %}<option value="{{ sm.id }}">{{ sm.name }}</option>{% endfor %}
+    </select>
+    <input type="hidden" name="tax_percent" value="0">
+  </td>
+  <td><button type="button" class="retail-btn small danger"
+        onclick="this.closest('.sale-line').remove();refreshBill();">✕</button></td>
+</tr>
+</template>
+
+<script src="{{ url_for('static', filename='js/item-search.js') }}"></script>
+<script>
+const DEPARTMENTS = {{ departments|tojson }};
+const EDIT_LINES = {{ edit_lines|default([])|tojson }};
+let deptMap = {};
+DEPARTMENTS.forEach(d => deptMap[d.id] = d);
+
+function addLine(prefill) {
+  const tpl = document.getElementById('line-tpl');
+  const lines = document.getElementById('lines');
+  lines.appendChild(tpl.content.cloneNode(true));
+  const row = lines.querySelector('.sale-line:last-child');
+  window.initItemPickers(lines);
+  if (prefill) {
+    const hidden = row.querySelector('input[name=item_id]');
+    hidden.value = prefill.item_id;
+    hidden.dataset.stock = prefill.stock;
+    hidden.dataset.unit = prefill.unit;
+    hidden.dataset.rate = prefill.rate;
+    hidden.dataset.tax = prefill.tax_percent;
+    row.querySelector('.item-search-input').value = prefill.name;
+    row.querySelector('[name=item_code]').value = prefill.code || '';
+    row.querySelector('[name=mrp]').value = prefill.mrp || 0;
+    row.querySelector('[name=rate]').value = prefill.rate;
+    row.querySelector('[name=qty]').value = prefill.qty;
+    row.querySelector('[name=discount_percent]').value = prefill.discount_percent;
+    row.querySelector('[name=tax_percent]').value = prefill.tax_percent;
+    if (prefill.salesman_id) row.querySelector('.line-salesman').value = prefill.salesman_id;
+  } else {
+    const search = row.querySelector('.item-search-input');
+    if (search) search.focus();
+  }
+  refreshBill();
+  return row;
+}
+
+function billTotal() {
+  let total = 0, totQty = 0, totItems = 0, lastStock = null;
+  document.querySelectorAll('#lines .sale-line').forEach(row => {
+    const hidden = row.querySelector('input[name=item_id]');
+    const qty = parseFloat(row.querySelector('[name=qty]').value) || 0;
+    const rate = parseFloat(row.querySelector('[name=rate]').value) || 0;
+    const disc = parseFloat(row.querySelector('[name=discount_percent]').value) || 0;
+    const tax = parseFloat(row.querySelector('[name=tax_percent]').value) || 0;
+    const gross = qty * rate;
+    const amount = gross - gross * disc / 100 + (gross - gross * disc / 100) * tax / 100;
+    row.querySelector('.line-amount').textContent = '₹' + Math.round(amount);
+    if (hidden.value) {
+      totItems += 1;
+      totQty += qty;
+      total += amount;
+      if (hidden.dataset.stock !== undefined) {
+        lastStock = hidden.dataset.stock + ' ' + (hidden.dataset.unit || '');
+      }
+    }
+    if (window.saleLineRefresh) saleLineRefresh(row);
+  });
+  const cashDisc = parseFloat(document.getElementById('cashDisc').value) || 0;
+  const net = total - total * cashDisc / 100;
+  document.getElementById('totQty').textContent = totQty;
+  document.getElementById('totItems').textContent = totItems;
+  document.getElementById('totStock').textContent = lastStock || '—';
+  document.getElementById('saleTotal').textContent = '₹' + Math.round(net);
+  // Position = outstanding + ye bill, credit limit ke saamne
+  const dept = deptMap[document.getElementById('deptSelect').value];
+  document.getElementById('totPosition').textContent = dept
+    ? '₹' + Math.round((dept.outstanding || 0) + net) +
+      (dept.credit_limit ? ' / Limit ₹' + Math.round(dept.credit_limit) : '')
+    : '—';
+  // Overstock confirm box
+  let anyOver = false;
+  document.querySelectorAll('#lines .sale-line').forEach(row => {
+    const hidden = row.querySelector('input[name=item_id]');
+    const qty = parseFloat(row.querySelector('[name=qty]').value) || 0;
+    if (hidden.value && qty > parseFloat(hidden.dataset.stock || 0)) anyOver = true;
+  });
+  document.getElementById('overstockBox').hidden = !anyOver;
+  return net;
+}
+function refreshBill() { return billTotal(); }
+function refreshSale() { return billTotal(); }
+
+function showDeptDetails() {
+  const dept = deptMap[document.getElementById('deptSelect').value];
+  const box = document.getElementById('custDetails');
+  if (!dept) {
+    box.innerHTML = '<small>Department chunte hi details yahan aayengi.</small>';
+    return;
+  }
+  const rows = [
+    ['Name', dept.name + (dept.code ? ' (' + dept.code + ')' : '')],
+    ['Door/Flat', dept.door_flat], ['Street', dept.street],
+    ['Landmark', dept.landmark], ['City', dept.city],
+    ['Category', dept.category],
+    ['Credit Limit', '₹' + (dept.credit_limit || 0)],
+    ['Outstanding', '₹' + (dept.outstanding || 0)],
+  ];
+  box.innerHTML = rows.map(r =>
+    '<div><small>' + r[0] + ':</small> <b></b></div>').join('');
+  box.querySelectorAll('b').forEach((b, i) => b.textContent = rows[i][1] || '—');
+  const ship = document.getElementById('shippingDetails');
+  if (!ship.value) ship.value = dept.shipping_address || dept.location || dept.name;
+  refreshBill();
+}
+document.getElementById('deptSelect').addEventListener('change', showDeptDetails);
+
+document.addEventListener('change', e => {
+  if (e.target.name === 'item_id' && e.target.value) {
+    const row = e.target.closest('.sale-line');
+    if (row) {
+      row.querySelector('[name=item_code]').value = e.target.dataset.code || '';
+      row.querySelector('[name=mrp]').value = e.target.dataset.mrp || 0;
+      const mode = document.getElementById('pricingMode').value;
+      row.querySelector('[name=rate]').value =
+        mode === 'mrp' ? (e.target.dataset.mrp || 0)
+        : mode === 'purchase' ? (e.target.dataset.purchase || 0)
+        : (e.target.dataset.rate || 0);
+      row.querySelector('[name=tax_percent]').value = e.target.dataset.tax || 0;
+      const headerSm = document.getElementById('headerSalesman').value;
+      if (headerSm) row.querySelector('.line-salesman').value = headerSm;
+    }
+  }
+  refreshBill();
+});
+document.addEventListener('input', e => {
+  if (['qty','rate','discount_percent','cash_discount_percent'].includes(e.target.name)) refreshBill();
+});
+
+// Pricing mode badlo to saari lines ke rate badlo
+document.getElementById('pricingMode').addEventListener('change', e => {
+  document.querySelectorAll('#lines .sale-line').forEach(row => {
+    const hidden = row.querySelector('input[name=item_id]');
+    if (!hidden.value) return;
+    row.querySelector('[name=rate]').value =
+      e.target.value === 'mrp' ? (hidden.dataset.mrp || 0)
+      : e.target.value === 'purchase' ? (hidden.dataset.purchase || 0)
+      : (hidden.dataset.rate || 0);
+  });
+  refreshBill();
+});
+
+// Tender popup
+const popup = document.getElementById('tenderPopup');
+function tenderCalc() {
+  const total = billTotal();
+  const surcharge = parseFloat(document.getElementById('surcharge').value) || 0;
+  const advance = parseFloat(document.getElementById('advance').value) || 0;
+  const payable = total + surcharge;
+  document.getElementById('tenderTotal').value = '₹' + Math.round(payable);
+  const tenderEl = document.getElementById('tenderAmount');
+  if (!tenderEl.value) tenderEl.value = Math.round(payable);
+  const tender = parseFloat(tenderEl.value) || 0;
+  document.getElementById('tenderChange').value =
+    '₹' + Math.max(0, Math.round(tender + advance - payable));
+}
+['surcharge','advance','tenderAmount'].forEach(id =>
+  document.getElementById(id).addEventListener('input', tenderCalc));
+
+function validateBill() {
+  if (!document.getElementById('deptSelect').value) {
+    alert('Pehle customer (department) list se chuno');
+    document.getElementById('deptSelect').focus();
+    return false;
+  }
+  const anyItem = [...document.querySelectorAll('#lines input[name=item_id]')]
+    .some(h => h.value);
+  if (!anyItem) {
+    alert('Kam se kam ek item add karo — Enter dabakar search karo');
+    return false;
+  }
+  return true;
+}
+function submitBill(action, print) {
+  if (!validateBill()) return;
+  document.getElementById('actionField').value = action;
+  document.getElementById('printField').value = print ? '1' : '';
+  document.getElementById('transferForm').submit();
+}
+document.getElementById('saveBtn').onclick = () => {
+  if (!validateBill()) return;
+  popup.hidden = false;
+  popup.style.display = 'flex';
+  tenderCalc();
+};
+document.getElementById('tenderCancelBtn').onclick = () => {
+  popup.hidden = true; popup.style.display = 'none';
+};
+document.getElementById('saveNoPrintBtn').onclick = () => submitBill('save', false);
+document.getElementById('savePrintBtn').onclick = () => submitBill('save', true);
+document.getElementById('saveCashBtn').onclick = () => {
+  document.getElementById('tenderMode').value = 'CASH';
+  submitBill('save_cash', false);
+};
+document.getElementById('holdBtn').onclick = () => submitBill('hold', false);
+document.getElementById('clearBtn').onclick = () => {
+  if (!confirm('Screen clear kar dein? Bhara hua bill hat jayega.')) return;
+  window.location = '/store/transfer';
+};
+
+// Quick Add Customer
+document.getElementById('quickAddBtn').onclick = () => {
+  document.getElementById('quickAddBox').hidden = false;
+  document.getElementById('qaName').focus();
+};
+document.getElementById('qaCancelBtn').onclick = () => {
+  document.getElementById('quickAddBox').hidden = true;
+};
+document.getElementById('qaSaveBtn').onclick = async () => {
+  const payload = {
+    name: document.getElementById('qaName').value.trim(),
+    code: document.getElementById('qaCode').value.trim(),
+    door_flat: document.getElementById('qaDoor').value.trim(),
+    street: document.getElementById('qaStreet').value.trim(),
+    landmark: document.getElementById('qaLandmark').value.trim(),
+    city: document.getElementById('qaCity').value.trim(),
+    category: document.getElementById('qaCategory').value.trim(),
+    credit_limit: document.getElementById('qaCredit').value || 0,
+    shipping_address: document.getElementById('qaShipping').value.trim(),
+  };
+  const res = await fetch('/store/transfer/department/quick-add', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  }).then(r => r.json()).catch(() => ({ok: false, error: 'Connection error'}));
+  if (!res.ok) {
+    document.getElementById('qaMsg').textContent = '⚠️ ' + (res.error || 'Add nahi hua');
+    return;
+  }
+  const d = res.department;
+  deptMap[d.id] = d;
+  const opt = document.createElement('option');
+  opt.value = d.id;
+  opt.textContent = d.name + (d.code ? ' (' + d.code + ')' : '');
+  const select = document.getElementById('deptSelect');
+  select.appendChild(opt);
+  select.value = d.id;
+  document.getElementById('quickAddBox').hidden = true;
+  showDeptDetails();
+};
+
+// Shuru mein: edit lines ya ek khali line
+if (EDIT_LINES.length) {
+  EDIT_LINES.forEach(l => addLine(l));
+} else {
+  addLine();
+}
+showDeptDetails();
+refreshBill();
+</script>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

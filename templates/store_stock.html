@@ -1,108 +1,201 @@
 <!DOCTYPE html>
-<html>
+<html lang="hi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stock - Store</title>
+  <title>Stock Management - PortionOS</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>📦 Stock Management</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
+  <header class="topbar">
+    <a href="/home" class="brand-link">← Dashboard</a>
+    <nav class="app-nav">
+      <a href="/store/transfer">🚚 Stock Transfer</a>
+      <a href="/store/grn/new">📥 Purchase</a>
+      <a href="/store/stock" class="active">📦 Stock</a>
+      <a href="/reports">📊 Reports</a>
+      <a href="/settings">⚙️ Settings</a>
+      <a href="/help">❓ Help</a>
+      <button type="button" data-theme-toggle class="nav-theme">🌙</button>
+      <a href="/logout">Logout</a>
+    </nav>
+  </header>
 
-  <div style="margin:1.2rem; display:flex; gap:1rem; flex-wrap:wrap; align-items:center;">
-    <button id="countModeBtn" class="btn-sm" style="padding:.7rem 1.2rem;">📋 Physical Count</button>
-    <button id="issueModeBtn" class="btn-sm" style="padding:.7rem 1.2rem; background:#f59e0b;">📤 Issue to Kitchen</button>
-    <select id="departmentSelect" style="padding:.7rem 1rem;border:1px solid #ddd;border-radius:8px;display:none;">
-      <option value="">Issue to department...</option>
-      {% for dept in departments %}<option value="{{ dept.id }}">{{ dept.name }}</option>{% endfor %}
-    </select>
-  </div>
+  <main class="retail-wrap">
+    <div class="page-hero"><h1>📦 Stock Management</h1>
+    <p>Current stock dekho, physical count bharo — variance dikhega,
+    approve karne par stock theek ho jayega.
+    Department ko stock dena hai to <a href="/store/transfer">Stock Transfer</a> par jao.</p></div>
 
-  <table class="indent-table">
-    <thead><tr><th>Category</th><th>Item</th><th>Unit</th><th>Current Stock</th><th>Enter Qty</th></tr></thead>
-    <tbody>
-      {% for it in items %}
-      <tr data-item="{{ it.id }}" data-name="{{ it.name }}">
-        <td>{{ it.category }}</td>
-        <td>{{ it.name }}</td>
-        <td>{{ it.unit }}</td>
-        <td class="current-qty">{{ it.qty }}</td>
-        <td><input type="number" class="qty-input" value="0" min="0" step="0.5"
-                   style="width:90px;padding:.4rem;border:1px solid #ddd;border-radius:8px;"></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin:1rem 0;">
+      <input type="search" id="stockSearch" placeholder="🔍 Item search karo…"
+             style="flex:1;min-width:220px;padding:.8rem;border:1px solid var(--border,#ddd);border-radius:10px;">
+      <a class="retail-btn secondary" href="/store/stock/ledger">📒 Stock Ledger</a>
+      <a class="retail-btn secondary" href="/ops/stock-audit">🔍 Stock Audit</a>
+    </div>
 
-  <div style="margin:1.2rem; text-align:center;">
-    <button id="submitBtn" style="padding:.9rem 2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer;">
-      Submit
-    </button>
-  </div>
+    <div id="countMsg" class="retail-flash" hidden></div>
+
+    <div style="overflow-x:auto;">
+    <table class="indent-table" id="stockTable">
+      <thead><tr><th>Category</th><th>Item</th><th>Unit</th>
+      <th>System Stock</th><th>Physical Count</th><th>Variance</th></tr></thead>
+      <tbody>
+        {% for it in items %}
+        <tr data-item="{{ it.id }}" data-name="{{ it.name|lower }}" data-cat="{{ it.category|lower }}">
+          <td>{{ it.category }}</td>
+          <td>{{ it.name }}</td>
+          <td>{{ it.unit }}</td>
+          <td class="current-qty">{{ it.qty }}</td>
+          <td><input type="number" class="count-input" min="0" step="0.01"
+                     placeholder="{{ it.qty }}" data-system="{{ it.qty }}"
+                     style="width:110px;padding:.5rem;border:1px solid var(--border,#ddd);border-radius:8px;"></td>
+          <td class="count-variance">—</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;">Koi item nahi hai — pehle Item Master mein item add karo</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+
+    <div id="varianceBox" hidden style="margin:1.2rem 0;">
+      <h2>📋 Variance — approve karne se pehle check karo</h2>
+      <div id="varianceLines"></div>
+    </div>
+
+    <div style="margin:1.2rem 0;display:flex;gap:1rem;flex-wrap:wrap;">
+      <button id="previewBtn" class="retail-btn secondary" style="padding:.9rem 1.6rem;">
+        👁️ Variance Dekho</button>
+      <button id="approveBtn" class="retail-btn" style="padding:.9rem 1.6rem;" disabled>
+        ✅ Approve Karo — Stock Theek Karo</button>
+    </div>
+  </main>
 
   <script>
-    let mode = 'count';
     let hasChanges = false;
+    let previewed = false;
 
-    // Select all on focus
-    document.querySelectorAll('input[type="number"]').forEach(inp => {
-      inp.addEventListener('focus', () => {
-        setTimeout(() => { try { inp.select(); } catch(e) {} }, 10);
-      });
-      inp.addEventListener('input', () => hasChanges = true);
-    });
-
-    document.getElementById('countModeBtn').onclick = () => {
-      mode = 'count';
-      document.getElementById('countModeBtn').style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)';
-      document.getElementById('issueModeBtn').style.background = '#f59e0b';
-      document.getElementById('departmentSelect').style.display = 'none';
-    };
-    document.getElementById('issueModeBtn').onclick = () => {
-      mode = 'issue';
-      document.getElementById('issueModeBtn').style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)';
-      document.getElementById('countModeBtn').style.background = '#e5e7eb';
-      document.getElementById('departmentSelect').style.display = '';
-    };
-
-    document.getElementById('submitBtn').onclick = () => {
+    function countedItems() {
       const items = [];
       document.querySelectorAll('tr[data-item]').forEach(tr => {
-        const qty = parseFloat(tr.querySelector('.qty-input').value);
-        if (qty > 0) {
-          items.push({ id: tr.dataset.item, name: tr.dataset.name, qty: qty });
+        const inp = tr.querySelector('.count-input');
+        if (inp.value !== '') {
+          items.push({ id: tr.dataset.item, qty: Number(inp.value) });
         }
       });
-      if (!items.length) return alert('Enter qty for at least one item');
-      const departmentId = document.getElementById('departmentSelect').value;
-      if (mode === 'issue' && !departmentId) return alert('Select a department');
-      const url = mode === 'count' ? '/store/stock/count' : '/store/issue';
-      fetch(url, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({items, department_id: departmentId})
-      })
-      .then(r => r.json())
-      .then(res => {
-        if (res.ok) { hasChanges = false; alert('Success!'); location.reload(); }
-        else alert(res.error || 'Error');
-      })
-      .catch(() => alert('Stock update could not be saved. Check your connection and try again.'));
-    };
+      return items;
+    }
 
-    // Unsaved changes warning
-    window.addEventListener('beforeunload', (e) => {
-      if (hasChanges) { e.preventDefault(); e.returnValue = ''; }
-    });
-    const topBackLink = document.querySelector('.topbar a');
-    if (topBackLink) {
-      topBackLink.addEventListener('click', (e) => {
-        if (hasChanges) {
-          if (!confirm('You have unsaved changes. Leave anyway?')) e.preventDefault();
+    function refreshVariance() {
+      document.querySelectorAll('tr[data-item]').forEach(tr => {
+        const inp = tr.querySelector('.count-input');
+        const cell = tr.querySelector('.count-variance');
+        if (inp.value === '') {
+          cell.textContent = '—';
+          cell.className = 'count-variance';
+          tr.classList.remove('count-changed');
+          return;
         }
+        const variance = Number(inp.value) - Number(inp.dataset.system);
+        cell.textContent = (variance > 0 ? '+' : '') + variance;
+        cell.className = 'count-variance ' + (variance < 0 ? 'neg' : variance > 0 ? 'pos' : '');
+        tr.classList.toggle('count-changed', variance !== 0);
       });
     }
+
+    document.querySelectorAll('.count-input').forEach(inp => {
+      inp.addEventListener('focus', () => setTimeout(() => inp.select(), 10));
+      inp.addEventListener('input', () => {
+        hasChanges = true;
+        previewed = false;
+        document.getElementById('approveBtn').disabled = true;
+        refreshVariance();
+      });
+    });
+
+    document.getElementById('stockSearch').addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('tr[data-item]').forEach(tr => {
+        tr.style.display = (!q || tr.dataset.name.includes(q) || tr.dataset.cat.includes(q)) ? '' : 'none';
+      });
+    });
+
+    function showMsg(text, danger) {
+      const box = document.getElementById('countMsg');
+      box.textContent = text;
+      box.className = 'retail-flash' + (danger ? ' danger' : '');
+      box.hidden = false;
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    async function sendCount(action) {
+      const items = countedItems();
+      if (!items.length) {
+        showMsg('Pehle kam se kam ek item ka physical count bharo (0 bhi chalega)', true);
+        return null;
+      }
+      try {
+        const response = await fetch('/store/stock/count', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items, action })
+        });
+        const res = await response.json();
+        if (!res.ok) {
+          showMsg(res.error || 'Count save nahi hua', true);
+          return null;
+        }
+        return res;
+      } catch (e) {
+        showMsg('Count save nahi hua — connection check karke dobara try karo', true);
+        return null;
+      }
+    }
+
+    document.getElementById('previewBtn').onclick = async () => {
+      const res = await sendCount('preview');
+      if (!res) return;
+      const box = document.getElementById('varianceBox');
+      const lines = document.getElementById('varianceLines');
+      const changed = res.lines.filter(l => l.variance !== 0);
+      if (!changed.length) {
+        lines.innerHTML = '<p>✅ Koi variance nahi — physical count system stock se match karta hai.</p>';
+      } else {
+        lines.innerHTML = '<div style="overflow-x:auto;"><table class="indent-table">' +
+          '<thead><tr><th>Item</th><th>System</th><th>Counted</th><th>Variance</th><th>Value ₹</th></tr></thead><tbody>' +
+          changed.map(l =>
+            `<tr><td>${l.name}</td><td>${l.system_qty} ${l.unit}</td>` +
+            `<td>${l.counted_qty} ${l.unit}</td>` +
+            `<td class="count-variance ${l.variance < 0 ? 'neg' : 'pos'}">${l.variance > 0 ? '+' : ''}${l.variance}</td>` +
+            `<td>₹${l.variance_value.toFixed(2)}</td></tr>`).join('') +
+          '</tbody></table></div>' +
+          `<p><b>${res.changed} item</b> mein farak hai, kul variance value <b>₹${res.variance_value.toFixed(2)}</b>. ` +
+          'Sahi hai to Approve dabao — stock counted qty ke barabar ho jayega.</p>';
+      }
+      box.hidden = false;
+      previewed = true;
+      document.getElementById('approveBtn').disabled = false;
+      box.scrollIntoView({ behavior: 'smooth' });
+    };
+
+    document.getElementById('approveBtn').onclick = async () => {
+      if (!previewed) {
+        showMsg('Pehle Variance Dekho dabao, phir approve karo', true);
+        return;
+      }
+      if (!confirm('Physical count approve kar dein? Stock counted qty ke barabar ho jayega.')) return;
+      const res = await sendCount('approve');
+      if (!res) return;
+      hasChanges = false;
+      showMsg(`✅ Physical count approve ho gaya — ${res.changed} item ka stock theek kar diya.`);
+      setTimeout(() => location.reload(), 1200);
+    };
+
+    window.addEventListener('beforeunload', e => {
+      if (hasChanges) { e.preventDefault(); e.returnValue = ''; }
+    });
   </script>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>

@@ -7,7 +7,7 @@
 <header class="topbar">
   <a href="{% if is_master and not user %}/master{% else %}/home{% endif %}" class="brand-link">← Dashboard</a>
   <nav class="app-nav">
-    {% if user %}<a href="/store/sale">🛒 Sale</a><a href="/store/grn/new">📥 Purchase</a>
+    {% if user %}<a href="/store/transfer">🚚 Stock Transfer</a><a href="/store/grn/new">📥 Purchase</a>
     <a href="/store/stock">📦 Stock</a><a href="/reports">📊 Reports</a>{% endif %}
     <a href="/settings">⚙️ Settings</a>
     <a href="/help" class="active">❓ Help</a><a href="/about">ℹ️ About</a>
@@ -18,24 +18,26 @@
 <main class="retail-wrap">
 <div class="page-hero"><h1>❓ Help — Kaise Use Karein</h1><p>Short guides, step by step</p></div>
 <section class="settings-grid">
-  <div class="side-card"><h2>🛒 Sale kaise karein</h2>
+  <div class="side-card"><h2>🚚 Stock Transfer kaise karein</h2>
     <ol class="help-steps">
-      <li>Dashboard se <b>Sale</b> kholo (sabse upar wala bada button).</li>
-      <li>Item chuno — saath mein <b>live stock</b> dikhega.</li>
-      <li>Qty daalo — sale ke baad kitna stock bachega woh bhi dikhega.</li>
-      <li>Stock se zyada qty ho to <b>laal warning</b> aayegi; phir bhi bechna hai to confirm tick karo.</li>
-      <li>Payment chuno aur <b>Sale Karo</b> dabao — stock khud ghat jayega.</li>
+      <li>Dashboard se <b>Bill Entry / Stock Transfer</b> kholo. Department hi customer hai — pehle customer (department) list se chuno, Customer Details aur Shipping Details khud bhar jayenge.</li>
+      <li>Bill/Transfer No khud aata hai, date chuno.</li>
+      <li>Item search mein type karo — results mein <b>live stock</b> dikhega. Select karte hi grid mein Code, MRP, Rate, Qty, Dis%, Amount, SalesMan aa jayega.</li>
+      <li>Stock se zyada qty ho to <b>warning</b> aayegi aur confirm maanga jayega.</li>
+      <li><b>Save</b> dabao — Tender popup mein Cash/Credit Sale/Credit Card chuno. <b>Save Cash</b> seedha cash bill banata hai, <b>Hold Bill</b> baad ke liye rokta hai, <b>Recall</b> se hold bill wapas khulta hai.</li>
+      <li><b>View Bills</b> se purane bill dekho aur <b>Bill Edit</b> mein items badlo — stock khud adjust ho jata hai.</li>
     </ol></div>
   <div class="side-card"><h2>📥 Purchase / GRN kaise karein</h2>
     <ol class="help-steps">
-      <li><b>Purchase</b> kholo, supplier chuno (na ho to pehle Suppliers mein banao).</li>
-      <li>Bill number, date aur items qty/rate ke saath daalo.</li>
-      <li>Save karte hi stock badh jayega aur item ki price auto-update ho jayegi.</li>
+      <li><b>Purchase Entry</b> kholo, Distributor List se supplier chuno — address, GST, phone khud bhar jayenge.</li>
+      <li>Invoice No/Date daalo. Item <b>search karke ek-ek add</b> karo — saare items ek saath load nahi hote.</li>
+      <li>Qty, Free, Pur.Rate, Batch, Exp Date, MRP, Selling, Tax daalo — neeche Purchase History aur footer totals khud bante hain.</li>
+      <li><b>Save</b> karte hi stock badh jayega. <b>TempSave</b> aadha bill rokta hai, <b>Load Temp</b> se wapas khulta hai.</li>
     </ol></div>
   <div class="side-card"><h2>📝 Indent kaise kaam karta hai</h2>
     <ol class="help-steps">
       <li>Indent sirf <b>kitchen / department</b> ke liye hai — department login se punch hota hai.</li>
-      <li>Store ki <b>Sale screen ke side</b> mein pending indent dikhta hai.</li>
+      <li>Store ki <b>Stock Transfer screen ke side</b> mein pending indent dikhta hai — wahi Issue to Kitchen/Department hai.</li>
       <li><b>Issue Karo</b> dabate hi stock ghat jata hai aur record ban jata hai.</li>
     </ol></div>
   <div class="side-card"><h2>🔐 PIN Login</h2>

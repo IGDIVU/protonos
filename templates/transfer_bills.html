@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>View Bills / Bill Edit - PortionOS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head><body>
+<header class="topbar">
+  <a href="/store/transfer" class="brand-link">← Bill Entry</a>
+  <nav class="app-nav">
+    <a href="/store/transfer">🚚 Bill Entry / Transfer</a>
+    <a href="/store/transfer/bills" class="active">🧾 View Bills</a>
+    <a href="/store/grn/new">📥 Purchase</a>
+    <a href="/store/stock">📦 Stock</a>
+    <a href="/reports">📊 Reports</a>
+    <button type="button" data-theme-toggle class="nav-theme">🌙</button>
+    <a href="/logout">Logout</a>
+  </nav>
+</header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+<div class="page-hero"><h1>🧾 View Bills / Bill Edit</h1>
+<p>Purana bill dhundho — Date, Customer, Counter, Prefix ya Bill No se.
+Bill kholkar edit kar sakte ho, stock khud adjust ho jayega.</p></div>
+
+<form method="get" class="retail-form wide">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.8rem;">
+    <label>Date From <input type="date" name="date_from" value="{{ filters.date_from }}"></label>
+    <label>Date To <input type="date" name="date_to" value="{{ filters.date_to }}"></label>
+    <label>Customer Name <input name="customer" value="{{ filters.customer }}" placeholder="Department naam"></label>
+    <label>Counter
+      <select name="counter"><option value="">Sab Counter</option>
+      {% for c in counters %}<option {% if filters.counter == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select></label>
+    <label>Bill Prefix <input name="prefix" value="{{ filters.prefix }}" placeholder="TRF / SAL"></label>
+    <label>Bill No <input name="bill_no" value="{{ filters.bill_no }}" placeholder="TRF-00001"></label>
+    <label>Status
+      <select name="status">
+        <option value="">Sab</option>
+        <option value="FINAL" {% if filters.status == 'FINAL' %}selected{% endif %}>Final</option>
+        <option value="HOLD" {% if filters.status == 'HOLD' %}selected{% endif %}>Hold (Recall)</option>
+      </select></label>
+  </div>
+  <div style="display:flex;gap:.6rem;margin-top:.8rem;">
+    <button class="retail-btn" type="submit">🔍 Bill Dhundho</button>
+    <a class="retail-btn secondary" href="/store/transfer/bills">Clear</a>
+    <a class="retail-btn secondary" href="/store/transfer">➕ Naya Bill</a>
+  </div>
+</form>
+
+<div style="overflow-x:auto;margin-top:1rem;">
+<table class="indent-table">
+  <thead><tr><th>Bill No</th><th>Date</th><th>Customer (Department)</th>
+  <th>Type</th><th>Status</th><th>Counter</th><th>Total</th><th>Tender</th>
+  <th>By</th><th>Action</th></tr></thead>
+  <tbody>
+  {% for b in bills %}
+  <tr>
+    <td><b>{{ b.no }}</b></td><td>{{ b.date }}</td><td>{{ b.customer }}</td>
+    <td>{{ b.type }}</td>
+    <td>{% if b.status == 'HOLD' %}<span class="badge-ok">⏸️ HOLD</span>{% else %}{{ b.status }}{% endif %}</td>
+    <td>{{ b.counter }}</td><td>₹{{ '%.2f'|format(b.total) }}</td>
+    <td>{{ b.tender }}</td><td>{{ b.by or '' }}</td>
+    <td style="white-space:nowrap;">
+      <a class="retail-btn small" href="/billing/{{ b.id }}">👁️ View</a>
+      <a class="retail-btn small secondary" href="/store/transfer/bills/{{ b.id }}/edit">✏️ Edit</a>
+      <a class="retail-btn small secondary" href="/billing/{{ b.id }}?print=1">🖨️ Print</a>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="10" style="text-align:center;">Koi bill nahi mila — filter badal kar dekho</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+</body></html>

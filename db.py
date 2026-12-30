@@ -534,4 +534,240 @@ def _run_migrations(conn):
                        ON CONFLICT DO NOTHING""")
         cur.execute("INSERT INTO app_schema_migrations (version) VALUES (6) ON CONFLICT DO NOTHING")
         conn.commit()
+
+    # ---- v7: GoFrugal-style deep tabbed masters (additive only) ----
+    # Boss: "customer or department create karenge tab sab chahiye" — har
+    # master ke saare tabs/fields. Sirf naye columns/tables, data safe.
+    cur.execute("SELECT to_regclass('companies')")
+    if cur.fetchone()[0]:
+        v7_columns = {
+            "items": (
+                "code VARCHAR(40)", "product_type VARCHAR(20) DEFAULT 'STANDARD'",
+                "batch_expiry_details VARCHAR(20) DEFAULT 'NOT_REQUIRED'",
+                "expiry_date_format VARCHAR(20) DEFAULT 'NONE'",
+                "batch_expiry_optional VARCHAR(20) DEFAULT 'NOT_APPLICABLE'",
+                "company_scope VARCHAR(20) DEFAULT 'ALL'",
+                "division_scope VARCHAR(20) DEFAULT 'ALL'",
+                "min_sale_qty NUMERIC(12,2) DEFAULT 0",
+                "allow_rate_edit VARCHAR(5) DEFAULT 'YES'",
+                "decimals_required VARCHAR(10) DEFAULT 'QTY'",
+                "max_discount_percent NUMERIC(5,2) DEFAULT 0",
+                "purchase_gst_on VARCHAR(20) DEFAULT 'PURCHASE_RATE'",
+                "purchase_abatement NUMERIC(5,2) DEFAULT 0",
+                "sales_gst_on VARCHAR(20) DEFAULT 'SELLING_RATE'",
+                "sales_abatement NUMERIC(5,2) DEFAULT 0",
+                "rate_inclusive_tax VARCHAR(5) DEFAULT 'YES'",
+                "extra_cess NUMERIC(12,2) DEFAULT 0",
+                "gst_uom VARCHAR(20) DEFAULT 'UNITS'",
+                "price_maintain_by VARCHAR(20) DEFAULT 'MULTIPLE'",
+                "rack_no VARCHAR(40)", "shelf_life_days INT DEFAULT 0",
+                "remarks TEXT",
+                "barcode_print_profile VARCHAR(80) DEFAULT 'Default Profile'",
+                "barcode_manual_matrix VARCHAR(5) DEFAULT 'NO'",
+                "barcode_gen_profile VARCHAR(80) DEFAULT 'Default Profile'",
+                "barcode_label_required VARCHAR(5) DEFAULT 'YES'",
+                "barcode_print_qty INT DEFAULT 1",
+                "is_weighable VARCHAR(5) DEFAULT 'NO'",
+                "sell_by VARCHAR(10) DEFAULT 'NONE'",
+                "pack_size NUMERIC(12,2) DEFAULT 0",
+                "image_data TEXT",
+                "preparation_status VARCHAR(20) DEFAULT 'TRADE_AS_IS'",
+                "parent_item_id INT", "repack_conversion VARCHAR(20) DEFAULT 'GRAMS'",
+                "repack_qty NUMERIC(12,3) DEFAULT 0",
+                "reorder_type VARCHAR(20) DEFAULT 'MANUAL'",
+                "reorder_formula VARCHAR(20) DEFAULT 'NONE'",
+                "avg_sales_days INT DEFAULT 0", "main_supplier_id INT",
+                "attr_brand VARCHAR(100)", "attr_product VARCHAR(100)",
+                "attr_product_type VARCHAR(100)", "attr_size VARCHAR(60)",
+                "attr_colour VARCHAR(60)", "attr_flavour VARCHAR(60)",
+                "activity_status VARCHAR(20) DEFAULT 'REGULAR'",
+                "allow_purchase VARCHAR(5) DEFAULT 'YES'",
+                "allow_sales VARCHAR(5) DEFAULT 'YES'",
+                "allow_sales_return VARCHAR(5) DEFAULT 'YES'",
+                "change_selling_allowed VARCHAR(5) DEFAULT 'YES'",
+                "allow_matrix_price VARCHAR(5) DEFAULT 'YES'",
+                "active_from DATE", "active_to DATE",
+            ),
+            "suppliers": (
+                "address2 TEXT", "address3 TEXT", "contact_person VARCHAR(100)",
+                "mobile VARCHAR(30)", "alt_phone VARCHAR(30)",
+                "website VARCHAR(150)", "bank_name VARCHAR(100)",
+                "bank_account VARCHAR(40)", "bank_ifsc VARCHAR(20)",
+                "upi_id VARCHAR(80)", "remarks TEXT",
+                "activity_status VARCHAR(20) DEFAULT 'ACTIVE'",
+                "distributor_category_id INT",
+                "gst_reg_type VARCHAR(20) DEFAULT 'REGULAR'",
+                "aadhar_no VARCHAR(20)", "location_type VARCHAR(20) DEFAULT 'LOCAL'",
+                "tds_tcs_rate NUMERIC(5,2) DEFAULT 0",
+                "tds_from_first_bill VARCHAR(5) DEFAULT 'NO'",
+                "tds_not_applicable VARCHAR(5) DEFAULT 'NO'",
+                "tds_na_reason VARCHAR(255)",
+                "credit_limit NUMERIC(12,2) DEFAULT 0",
+            ),
+            "customers": (
+                "address2 TEXT", "address3 TEXT", "pincode VARCHAR(12)",
+                "landmark VARCHAR(150)", "customer_category_id INT",
+                "activity_status VARCHAR(20) DEFAULT 'ACTIVE'",
+                "alt_phone VARCHAR(30)", "contact_person VARCHAR(100)",
+                "remarks TEXT", "pan_no VARCHAR(20)", "state VARCHAR(100)",
+                "gst_reg_type VARCHAR(20) DEFAULT 'REGULAR'",
+                "aadhar_no VARCHAR(20)", "location_type VARCHAR(20) DEFAULT 'LOCAL'",
+                "tds_tcs_rate NUMERIC(5,2) DEFAULT 0",
+                "tds_from_first_bill VARCHAR(5) DEFAULT 'NO'",
+                "tds_not_applicable VARCHAR(5) DEFAULT 'NO'",
+                "tds_na_reason VARCHAR(255)",
+                "credit_days INT DEFAULT 0",
+                "discount_percent NUMERIC(5,2) DEFAULT 0",
+                "price_level VARCHAR(20) DEFAULT 'RETAIL'",
+            ),
+            "departments": (
+                "code VARCHAR(30)", "dept_type VARCHAR(20) DEFAULT 'KITCHEN'",
+                "incharge_name VARCHAR(100)", "incharge_phone VARCHAR(30)",
+                "location VARCHAR(150)", "godown_id INT",
+                "indent_allowed VARCHAR(5) DEFAULT 'YES'",
+                "indent_approval_required VARCHAR(5) DEFAULT 'NO'",
+                "daily_indent_limit NUMERIC(12,2) DEFAULT 0", "remarks TEXT",
+            ),
+            "item_categories": (
+                "code VARCHAR(30)", "parent_name VARCHAR(100)",
+                "gst_percent NUMERIC(5,2) DEFAULT 0",
+                "margin_percent NUMERIC(5,2) DEFAULT 0", "remarks TEXT",
+            ),
+            "manufacturers": (
+                "code VARCHAR(30)", "address TEXT", "city VARCHAR(100)",
+                "state VARCHAR(100)", "pincode VARCHAR(12)",
+                "contact_person VARCHAR(100)", "mobile VARCHAR(30)",
+                "email VARCHAR(150)", "website VARCHAR(150)",
+                "gst_no VARCHAR(30)", "pan_no VARCHAR(20)",
+            ),
+            "areas": (
+                "code VARCHAR(30)", "state VARCHAR(100)", "pincode VARCHAR(12)",
+                "delivery_charge NUMERIC(12,2) DEFAULT 0",
+                "min_order NUMERIC(12,2) DEFAULT 0", "remarks TEXT",
+            ),
+            "tender_modes": (
+                "code VARCHAR(30)", "tender_type VARCHAR(20) DEFAULT 'CASH'",
+                "surcharge_percent NUMERIC(5,2) DEFAULT 0",
+            ),
+            "godowns": (
+                "code VARCHAR(30)", "city VARCHAR(100)", "state VARCHAR(100)",
+                "pincode VARCHAR(12)", "incharge_name VARCHAR(100)",
+                "incharge_phone VARCHAR(30)",
+            ),
+            "dining_tables": ("code VARCHAR(30)", "floor VARCHAR(40)"),
+            "staff": (
+                "code VARCHAR(30)", "email VARCHAR(150)", "address TEXT",
+                "pan_no VARCHAR(20)", "aadhar_no VARCHAR(20)",
+            ),
+            "gst_masters": ("cess_percent NUMERIC(5,2) DEFAULT 0",),
+        }
+        for table, cols in v7_columns.items():
+            if _table_exists(cur, table):
+                for col in cols:
+                    cur.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col}")
+        v7_tables = [
+            """CREATE TABLE IF NOT EXISTS customer_categories (
+                id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+                code VARCHAR(30), name VARCHAR(100) NOT NULL,
+                discount_percent NUMERIC(5,2) DEFAULT 0,
+                credit_limit NUMERIC(12,2) DEFAULT 0, credit_days INT DEFAULT 0,
+                remarks TEXT, is_active BOOLEAN DEFAULT TRUE,
+                created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, name))""",
+            """CREATE TABLE IF NOT EXISTS distributor_categories (
+                id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+                code VARCHAR(30), name VARCHAR(100) NOT NULL,
+                markup_percent NUMERIC(5,2) DEFAULT 0,
+                discount_percent NUMERIC(5,2) DEFAULT 0, credit_days INT DEFAULT 0,
+                remarks TEXT, is_active BOOLEAN DEFAULT TRUE,
+                created_at TIMESTAMP DEFAULT NOW(), UNIQUE(company_id, name))""",
+            """CREATE TABLE IF NOT EXISTS unit_conversions (
+                id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+                from_unit VARCHAR(20) NOT NULL, to_unit VARCHAR(20) NOT NULL,
+                factor NUMERIC(14,4) NOT NULL, remarks TEXT,
+                is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(),
+                UNIQUE(company_id, from_unit, to_unit))""",
+            """CREATE TABLE IF NOT EXISTS salesmen (
+                id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+                code VARCHAR(30), name VARCHAR(150) NOT NULL, phone VARCHAR(30),
+                email VARCHAR(150), area_id INT REFERENCES areas(id),
+                commission_percent NUMERIC(5,2) DEFAULT 0,
+                target_amount NUMERIC(12,2) DEFAULT 0,
+                is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW())""",
+            """CREATE TABLE IF NOT EXISTS counters (
+                id SERIAL PRIMARY KEY, company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+                code VARCHAR(30), name VARCHAR(100) NOT NULL,
+                counter_type VARCHAR(20) DEFAULT 'BILLING', location VARCHAR(150),
+                is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMP DEFAULT NOW(),
+                UNIQUE(company_id, name))""",
+        ]
+        for ddl in v7_tables:
+            cur.execute(ddl)
+        cur.execute("INSERT INTO app_schema_migrations (version) VALUES (7) ON CONFLICT DO NOTHING")
+        conn.commit()
+
+    # ---- v8: Stock Transfer — departments hi customer hain (additive) ----
+    # Boss: "sale ko stock transfer me convert kardo, departments hi customer
+    # hai unko hi sale karna hai". Transfer sales_bills mein bill_type=
+    # 'TRANSFER' + department_id ke saath save hoga, purani SALE entries
+    # waise hi rahengi. Item search tez karne ke liye name par index.
+    cur.execute("SELECT to_regclass('companies')")
+    if cur.fetchone()[0]:
+        if _table_exists(cur, "sales_bills"):
+            # Bill Entry flow (Boss ke screenshot): tender popup, counter,
+            # cash discount, salesman — sab additive.
+            for col in ("department_id INT REFERENCES departments(id)",
+                        "counter_name VARCHAR(60) DEFAULT 'Main Counter'",
+                        "salesman_id INT",
+                        "rrn VARCHAR(40)",
+                        "surcharge_amount NUMERIC(12,2) DEFAULT 0",
+                        "advance_amount NUMERIC(12,2) DEFAULT 0",
+                        "cash_discount_percent NUMERIC(5,2) DEFAULT 0",
+                        "cash_discount_amount NUMERIC(12,2) DEFAULT 0",
+                        "shipping_details TEXT"):
+                cur.execute(f"ALTER TABLE sales_bills ADD COLUMN IF NOT EXISTS {col}")
+        if _table_exists(cur, "sales_bill_items"):
+            for col in ("salesman_id INT", "mrp NUMERIC(12,2) DEFAULT 0",
+                        "item_code VARCHAR(40)"):
+                cur.execute(f"ALTER TABLE sales_bill_items ADD COLUMN IF NOT EXISTS {col}")
+        if _table_exists(cur, "departments"):
+            # Customer Details panel: department hi customer hai
+            for col in ("door_flat VARCHAR(100)", "street VARCHAR(150)",
+                        "landmark VARCHAR(150)", "city VARCHAR(100)",
+                        "category VARCHAR(60)",
+                        "credit_limit NUMERIC(12,2) DEFAULT 0",
+                        "outstanding NUMERIC(12,2) DEFAULT 0",
+                        "shipping_address TEXT"):
+                cur.execute(f"ALTER TABLE departments ADD COLUMN IF NOT EXISTS {col}")
+        if _table_exists(cur, "items"):
+            cur.execute("CREATE INDEX IF NOT EXISTS items_company_name_idx "
+                        "ON items (company_id, lower(name))")
+        # Purchase Entry (Boss ke screenshot) — GRN header ke saare fields
+        if _table_exists(cur, "grn"):
+            for col in ("grn_type VARCHAR(30) DEFAULT 'DIRECT'",
+                        "parcel_no VARCHAR(60)",
+                        "tax_mode VARCHAR(20) DEFAULT 'EXCLUSIVE'",
+                        "formula_id VARCHAR(40)",
+                        "dist_code VARCHAR(30)",
+                        "rate_deductions NUMERIC(12,2) DEFAULT 0",
+                        "scheme_discount NUMERIC(12,2) DEFAULT 0",
+                        "cash_discount NUMERIC(12,2) DEFAULT 0",
+                        "round_off NUMERIC(12,2) DEFAULT 0",
+                        "counter_name VARCHAR(60) DEFAULT 'Main Counter'",
+                        "modified_by INT", "modified_at TIMESTAMP",
+                        "narration TEXT", "is_temp BOOLEAN DEFAULT FALSE"):
+                cur.execute(f"ALTER TABLE grn ADD COLUMN IF NOT EXISTS {col}")
+        if _table_exists(cur, "grn_items"):
+            for col in ("batch_no VARCHAR(60)", "expiry_date DATE",
+                        "mrp NUMERIC(12,2) DEFAULT 0",
+                        "selling_price NUMERIC(12,2) DEFAULT 0",
+                        "item_code VARCHAR(40)", "hsn_code VARCHAR(20)"):
+                cur.execute(f"ALTER TABLE grn_items ADD COLUMN IF NOT EXISTS {col}")
+        if _table_exists(cur, "suppliers"):
+            cur.execute("ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS "
+                        "area VARCHAR(100)")
+        if _table_exists(cur, "items"):
+            cur.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS "
+                        "alias_name VARCHAR(150)")
+        cur.execute("INSERT INTO app_schema_migrations (version) VALUES (8) ON CONFLICT DO NOTHING")
+        conn.commit()
     cur.close()

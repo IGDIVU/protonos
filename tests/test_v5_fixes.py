@@ -148,7 +148,7 @@ class RouteSmokeTests(unittest.TestCase):
              patch("app.finalize_due_veg_orders"):
             resp = app.test_client().get("/home")
         self.assertEqual(resp.status_code, 200)
-        for marker in (b"top-tools", b"/store/sale", b"/store/grn/new",
+        for marker in (b"top-tools", b"/store/transfer", b"/store/grn/new",
                        b"/reports", b"/store/stock", b"/settings",
                        b"/help", b"bottom-nav"):
             self.assertIn(marker, resp.data)
@@ -171,6 +171,9 @@ class RouteSmokeTests(unittest.TestCase):
             def fetchall(self):
                 return []
 
+            def fetchone(self):
+                return (1, 'TRF-00001')
+
             def close(self):
                 pass
 
@@ -185,17 +188,19 @@ class RouteSmokeTests(unittest.TestCase):
              patch("retail.get_db", return_value=Conn()), \
              patch("retail.store_items", return_value=items), \
              patch("retail.pending_indents", return_value=pendings):
-            resp = app.test_client().get("/store/sale")
+            resp = app.test_client().get("/store/transfer")
         self.assertEqual(resp.status_code, 200)
-        self.assertIn(b"data-stock", resp.data)
+        self.assertIn(b"data-item-picker", resp.data)
         self.assertIn(b"live-stock", resp.data)
         self.assertIn("Pending Indents".encode(), resp.data)
-        self.assertIn(b"/store/sale/indent/45/issue", resp.data)
+        self.assertIn(b"/store/transfer/indent/45/issue", resp.data)
         self.assertIn("Main Kitchen".encode(), resp.data)
 
     def test_all_templates_have_theme(self):
         import glob
         for fn in glob.glob("templates/*.html"):
+            if "/_" in fn:
+                continue  # partial (menubar) — theme parent page se aata hai
             body = open(fn).read()
             # Jo template base extend karta hai, theme base se aata hai
             ok = "theme.js" in body or "extends" in body

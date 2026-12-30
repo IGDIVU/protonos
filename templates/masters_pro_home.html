@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masters - PortionOS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head><body>
+<header class="topbar"><a href="/home">← Dashboard</a><b>🗂️ Masters (GoFrugal style)</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+<p><small>Har master mein saare tabs/fields — create karte time sab milega. F3 New · F4 Edit · F6 Save · F7 Clear · F10 Delete · F12 Close</small></p>
+<div class="store-card-grid">
+{% for kind,title,icon in masters %}
+<a class="store-action-card" href="/masters-pro/{{ kind }}"><span class="store-action-icon">{{ icon }}</span><b>{{ title }}</b><small>List · New (F3) · Edit (F4) · View (F5)</small></a>
+{% endfor %}
+</div></main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/master-keys.js') }}"></script>
+</body></html>

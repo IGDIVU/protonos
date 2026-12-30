@@ -38,6 +38,11 @@
     <span>Freight: <b>{{ '%.2f'|format(grn.freight) }}</b></span>
     <span>Invoice Total: <b>{{ '%.2f'|format(grn.amount) }}</b></span>
   </section>
+<div style="margin:1rem;display:flex;gap:.6rem;">
+    <button class="retail-btn" onclick="window.print()">🖨️ Print</button>
+    <a class="retail-btn secondary" href="/store/grn/new">📥 Nayi Purchase Entry</a>
+  </div>
+{% if request.args.get("print") %}<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),400));</script>{% endif %}
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

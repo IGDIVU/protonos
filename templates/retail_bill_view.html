@@ -18,4 +18,8 @@ Round-off ₹{{ bill.round_off }}</p>
 <h3>Total: ₹{{ bill.total }}</h3>
 <p>{{ bill.tender }}: ₹{{ bill.tender_amount }} · Change: ₹{{ bill.change }}</p></div>
 <button class="retail-btn" onclick="window.print()">🖨️ Print / Reprint</button>
-<a class="retail-btn secondary" href="/billing">Back to Bills</a></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>
+<a class="retail-btn secondary" href="/store/transfer/bills">🧾 View Bills</a>
+<a class="retail-btn secondary" href="/store/transfer/bills/{{ bill.id }}/edit">✏️ Bill Edit</a>
+<a class="retail-btn secondary" href="/store/transfer">🚚 Naya Transfer</a></main>
+{% if request.args.get("print") %}<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),400));</script>{% endif %}
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

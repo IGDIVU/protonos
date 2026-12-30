@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ meta.title }} - View - PortionOS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head><body>
+<header class="topbar"><a href="/masters-pro/{{ kind }}">← {{ meta.title }}</a><b>{{ meta.icon }} {{ meta.title }} — View</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></header>
+<main class="retail-wrap">
+{% for tab, fields in meta.tabs %}
+<fieldset class="master-tab-panel"><legend>{{ tab }}</legend>
+{% for f in fields %}
+<label>{{ f.label }}
+{% if f.type == 'image' and record.get(f.name) %}
+<img src="{{ record.get(f.name) }}" alt="Item image" width="100" height="100" style="object-fit:cover;border-radius:8px">
+{% else %}
+<input value="{{ record.get(f.name) if record.get(f.name) is not none else '' }}" readonly>
+{% endif %}
+</label>
+{% endfor %}
+</fieldset>
+{% endfor %}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+<a class="retail-btn" href="/masters-pro/{{ kind }}/{{ rid }}/edit">Edit (F4)</a>
+<a class="retail-btn" href="/masters-pro/{{ kind }}/new">New (F3)</a>
+<a class="retail-btn" href="/masters-pro/{{ kind }}">Close (F12)</a>
+</div>
+<div class="fkey-bar">F3 New · F4 Edit · F12 Close</div>
+</main>
+<script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/master-keys.js') }}"></script>
+</body></html>
