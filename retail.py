@@ -95,7 +95,12 @@ def move_stock(cur, user, item_id, qty_change, ref_type, ref_id, remarks):
     new_qty = current + qty_change
     warning = None
     if new_qty < 0:
-        warning = f"Negative stock warning: item #{item_id} balance {new_qty}"
+        cur.execute("SELECT name FROM items WHERE id=%s AND company_id=%s",
+                    (item_id, user["company_id"]))
+        row = cur.fetchone()
+        item_name = row[0] if row else f"Item {item_id}"
+        warning = (f"⚠️ Stock kam hai: {item_name} ka stock {new_qty} ho gaya hai "
+                   f"(negative). GRN/Opening stock check kar lo.")
     cur.execute("UPDATE stock SET qty=%s, updated_at=NOW() WHERE company_id=%s AND item_id=%s",
                 (new_qty, user["company_id"], item_id))
     cur.execute("""INSERT INTO stock_ledger
@@ -982,14 +987,12 @@ def global_search():
     return jsonify({"ok": True, "items": items, "customers": customers, "suppliers": suppliers})
 
 
-# ---------------- Unified Indent / Sale / Transfer ----------------
-# Boss ka rule: indent punch -> issue, direct sale, department transfer —
-# teeno ek hi kaam hai. Ek screen, type chuno, stock+ledger+record ek saath.
-DOC_TYPES = {
-    "INDENT": ("Indent (punch karo, baad mein issue)", "PENDING"),
-    "SALE": ("Direct Sale (turant stock ghate)", "ISSUED"),
-    "TRANSFER": ("Stock Transfer to Department (turant)", "ISSUED"),
-}
+# ---------------- Indent / Issue (ek hi flow) ----------------
+# Boss ka rule: teeno ek hi kaam hai, isliye page par EK hi option hai —
+# indent punch karo, Issue dabao to stock ghatta hai (wahi department ko
+# sale/transfer hai). "Turant Issue" tick karne se punch+issue ek saath.
+# Purani entries ke doc_type (INDENT/SALE/TRANSFER) reports mein dikhte rahenge,
+# nayi entries hamesha INDENT type se jati hain.
 
 
 def unified_doc_totals(lines):
@@ -1009,13 +1012,12 @@ def unified_doc():
     user = require(perm="indent_punch")
     if not user:
         return redirect(url_for("home"))
-    track_recent("Indent / Sale / Transfer", "/store/unified")
+    track_recent("Indent / Issue", "/store/unified")
     conn = get_db(); cur = conn.cursor()
     if request.method == "POST":
         try:
-            doc_type = request.form.get("doc_type", "INDENT").upper()
-            if doc_type not in DOC_TYPES:
-                raise ValueError("Type chuno: Indent, Sale ya Transfer")
+            doc_type = "INDENT"  # ek hi flow, type selector nahi hai
+            turant = bool(request.form.get("turant_issue"))
             department_id = int(request.form["department_id"])
             cur.execute("""SELECT name FROM departments WHERE id=%s AND company_id=%s
                            AND is_active=TRUE""", (department_id, user["company_id"]))
@@ -1028,14 +1030,14 @@ def unified_doc():
             lines, total = unified_doc_totals(lines)
             validate_company_refs(cur, user, [l["item_id"] for l in lines])
             doc_date = request.form.get("doc_date") or date.today().isoformat()
-            status = DOC_TYPES[doc_type][1]
+            status = "ISSUED" if turant else "PENDING"
             cur.execute("""INSERT INTO indents
                            (company_id,department_id,indent_type,doc_type,indent_date,status,
                             customer_name,total_amount,tender_mode,remarks,created_by)
                            VALUES (%s,%s,'STORE',%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
                         (user["company_id"], department_id, doc_type, doc_date, status,
                          request.form.get("customer_name", "").strip() or None, total,
-                         request.form.get("tender_mode", "").strip() or None,
+                         None,
                          request.form.get("remarks", "").strip() or None, user["id"]))
             doc_id = cur.fetchone()[0]
             warnings = []
@@ -1047,10 +1049,9 @@ def unified_doc():
                             (doc_id, line["item_id"], line["qty"], line["qty"],
                              issued, line["rate"], line["amount"]))
                 if status == "ISSUED":
-                    ref = "SALE" if doc_type == "SALE" else "TRANSFER"
                     _, warn = move_stock(
-                        cur, user, line["item_id"], -line["qty"], ref, doc_id,
-                        f"{doc_type} #{doc_id} to {dept[0]}")
+                        cur, user, line["item_id"], -line["qty"], "ISSUE", doc_id,
+                        f"Indent #{doc_id} issued to {dept[0]}")
                     cur.execute("""UPDATE stock_ledger SET department_id=%s,rate=%s,amount=%s
                                    WHERE id=(SELECT MAX(id) FROM stock_ledger
                                              WHERE company_id=%s AND ref_id=%s AND item_id=%s)""",
@@ -1058,9 +1059,15 @@ def unified_doc():
                                  user["company_id"], doc_id, line["item_id"]))
                     if warn:
                         warnings.append(warn)
-            audit(cur, user, "CREATE", "indents", doc_id, f"{doc_type} total {total}")
+            audit(cur, user, "CREATE", "indents", doc_id,
+                  f"Indent total {total} status {status}")
             conn.commit()
-            flash(f"{doc_type} #{doc_id} save ho gaya (₹{total}). " + " ".join(warnings))
+            if status == "ISSUED":
+                flash(f"Indent #{doc_id} punch + issue ho gaya (₹{total}). "
+                      + " ".join(warnings))
+            else:
+                flash(f"Indent #{doc_id} punch ho gaya (₹{total}). "
+                      f"Neeche list se Issue Karo dabao. " + " ".join(warnings))
         except (ValueError, TypeError, KeyError) as exc:
             conn.rollback(); flash(f"Error: {exc}")
         cur.close(); conn.close()
@@ -1079,7 +1086,7 @@ def unified_doc():
             for r in cur.fetchall()]
     cur.close(); conn.close()
     return render_template("retail_unified.html", items=items, departments=departments,
-                           docs=docs, doc_types=DOC_TYPES, today=date.today().isoformat())
+                           docs=docs, today=date.today().isoformat())
 
 
 @bp.route("/store/unified/<int:doc_id>/issue", methods=["POST"])
@@ -1195,7 +1202,7 @@ REPORTS.update({
            WHERE sl.company_id=%s AND sl.created_at::date BETWEEN %s AND %s
            ORDER BY sl.id DESC LIMIT 1000""",
         ["Date", "Item", "Ref", "Qty Change", "Amount", "Balance", "Remarks"]),
-    "indent-status": ("Indent / Sale / Transfer Status",
+    "indent-status": ("Indent / Issue Status",
         """SELECT i.id,COALESCE(i.doc_type,'INDENT'),i.indent_date,d.name,i.status,
                   COALESCE(i.total_amount,0),COALESCE(u.full_name,u.user_id)
            FROM indents i JOIN departments d ON d.id=i.department_id

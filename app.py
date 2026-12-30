@@ -9,7 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from dotenv import load_dotenv
 from db import get_db
 from retail import bp as retail_bp
-from platform_admin import bp as platform_bp, company_access_error
+from platform_admin import bp as platform_bp, company_access_error, ensure_master_from_env
 
 load_dotenv()
 
@@ -17,6 +17,12 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 app.register_blueprint(retail_bp)
 app.register_blueprint(platform_bp)
+try:
+    # Render free plan par Shell nahi milta: env vars set hon aur master na
+    # bana ho to pehla master account app start par khud ban jata hai.
+    ensure_master_from_env()
+except Exception:
+    pass  # DB ready na ho to app phir bhi chale; agle start par try hoga
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 

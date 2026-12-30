@@ -72,3 +72,71 @@ class RouteProtectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MasterAutoCreateTests(unittest.TestCase):
+    """Render free plan: env vars se pehla master khud bane, duplicate na bane."""
+
+    def _fake_db(self, existing_count):
+        calls = []
+
+        class Cursor:
+            rowcount = 1
+            def execute(self, query, params=None):
+                calls.append((query, params))
+            def fetchone(self):
+                return (existing_count,)
+            def close(self):
+                pass
+
+        class Conn:
+            def cursor(self):
+                return Cursor()
+            def commit(self):
+                pass
+            def close(self):
+                pass
+        return (lambda: Conn()), calls
+
+    def test_creates_master_when_none_exists(self):
+        import os
+        from platform_admin import ensure_master_from_env
+        get_db_fn, calls = self._fake_db(0)
+        with patch.dict(os.environ, {"MASTER_ADMIN_USER": "boss",
+                                     "MASTER_ADMIN_PASSWORD": "strong-pass-123"}):
+            self.assertTrue(ensure_master_from_env(get_db_fn))
+        insert = [c for c in calls if "INSERT INTO master_admins" in c[0]]
+        self.assertEqual(len(insert), 1)
+        # password hash hokar gaya, plain kabhi nahi
+        self.assertNotIn("strong-pass-123", str(insert[0][1]))
+
+    def test_no_duplicate_when_master_exists(self):
+        import os
+        from platform_admin import ensure_master_from_env
+        get_db_fn, calls = self._fake_db(1)
+        with patch.dict(os.environ, {"MASTER_ADMIN_USER": "boss",
+                                     "MASTER_ADMIN_PASSWORD": "strong-pass-123"}):
+            self.assertFalse(ensure_master_from_env(get_db_fn))
+        self.assertFalse([c for c in calls if "INSERT" in c[0]])
+
+    def test_no_env_no_create(self):
+        import os
+        from platform_admin import ensure_master_from_env
+        get_db_fn, calls = self._fake_db(0)
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(ensure_master_from_env(get_db_fn))
+        self.assertEqual(calls, [])
+
+
+class SingleFlowPageTests(unittest.TestCase):
+    def test_unified_template_has_no_type_selector(self):
+        html = open("templates/retail_unified.html").read()
+        self.assertNotIn("doc_type", html)
+        self.assertNotIn("Direct Sale", html)
+        self.assertNotIn("Stock Transfer", html)
+        self.assertIn("turant_issue", html)
+        self.assertIn("Indent / Issue", html)
+
+    def test_login_page_has_master_link(self):
+        html = open("templates/login.html").read()
+        self.assertIn("/master/login", html)

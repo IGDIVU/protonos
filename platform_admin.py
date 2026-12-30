@@ -1,10 +1,12 @@
 """Multi-company platform: Master (Super Admin) login + company management.
 
-Master admin is separate from company users. First master is created with
-create_master.py (env MASTER_ADMIN_USER / MASTER_ADMIN_PASSWORD) — no
-password is hardcoded anywhere. Companies carry membership, block flag,
+Master admin is separate from company users. First master is created either
+with create_master.py, or automatically at app start when env vars
+MASTER_ADMIN_USER / MASTER_ADMIN_PASSWORD are set (Render free plan par Shell
+nahi milta, isliye ye raasta) — no password is hardcoded anywhere. Companies carry membership, block flag,
 branding, announcement and per-company hidden-feature switches.
 """
+import os
 import re
 from datetime import date
 
@@ -15,6 +17,38 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from db import get_db
 
 bp = Blueprint("platform", __name__)
+
+
+def ensure_master_from_env(get_db_fn=None):
+    """Render-friendly first-master creation.
+
+    Agar MASTER_ADMIN_USER + MASTER_ADMIN_PASSWORD env set hain aur abhi tak
+    koi master admin bana nahi hai, to ek master account khud ban jata hai.
+    Dobara start par duplicate nahi banta, maujooda master ka password kabhi
+    overwrite nahi hota, aur password kabhi log/print nahi hota.
+    Returns True agar naya master bana, warna False.
+    """
+    user_id = (os.getenv("MASTER_ADMIN_USER") or "").strip()
+    password = os.getenv("MASTER_ADMIN_PASSWORD") or ""
+    if not user_id or len(password) < 8:
+        return False
+    conn = (get_db_fn or get_db)()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM master_admins")
+        if cur.fetchone()[0]:
+            cur.close()
+            return False
+        cur.execute(
+            """INSERT INTO master_admins (user_id,password_hash,full_name)
+               VALUES (%s,%s,%s) ON CONFLICT (user_id) DO NOTHING""",
+            (user_id, generate_password_hash(password),
+             os.getenv("MASTER_ADMIN_NAME", "Master Admin")))
+        created = cur.rowcount == 1
+        conn.commit(); cur.close()
+        return created
+    finally:
+        conn.close()
 
 # Hidden features: code ready, OFF by default, master switch per company.
 HIDDEN_FEATURES = {

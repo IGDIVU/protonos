@@ -1,33 +1,30 @@
 <!DOCTYPE html><html><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Indent / Sale / Transfer</title>
+<title>Indent / Issue</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head><body>
-<header class="topbar"><a href="/home">← Dashboard</a><b>🔁 Indent / Sale / Transfer</b><a href="/logout">Logout</a></header>
+<header class="topbar"><a href="/home">← Dashboard</a><b>🔁 Indent / Issue</b><a href="/logout">Logout</a></header>
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
-<p>Teeno ek hi kaam hai — type chuno: <b>Indent</b> punch karo (baad mein issue), <b>Direct Sale</b> turant, ya <b>Transfer</b> department ko turant. Stock aur ledger apne aap update hoga.</p>
+<p>Ek hi kaam hai: <b>department chuno, items daalo, Save karo</b> — indent punch ho jayega. Phir neeche list se <b>Issue Karo</b> dabate hi stock ghat jayega aur department ke naam record ban jayega. Agar punch aur issue ek saath karna hai to <b>Turant Issue</b> tick kar do.</p>
 <form method="POST" class="retail-form wide">
-  <label>Type
-    <select name="doc_type" required>
-      {% for key,(label,status) in doc_types.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
-    </select></label>
   <label>Department
     <select name="department_id" required>
       {% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
     </select></label>
   <label>Date <input type="date" name="doc_date" value="{{ today }}"></label>
-  <label>Customer / Naam (sale ho to) <input type="text" name="customer_name"></label>
-  <label>Tender <select name="tender_mode"><option value="">-</option><option>CASH</option><option>UPI</option><option>CARD</option><option>CREDIT</option></select></label>
+  <label>Naam (optional) <input type="text" name="customer_name"></label>
   <label>Remarks <input type="text" name="remarks"></label>
+  <label class="retail-check"><input type="checkbox" name="turant_issue" value="1">
+    Turant Issue Karo (punch + issue ek saath, stock abhi ghat jayega)</label>
   <div id="lines"></div>
   <button type="button" class="retail-btn" onclick="addLine()">+ Item Add</button>
   <button type="submit" class="retail-btn">Save Karo</button>
 </form>
-<h2>Recent Documents</h2>
+<h2>Recent Indents</h2>
 <div class="retail-table-wrap"><table class="retail-table">
-<tr><th>Doc</th><th>Type</th><th>Date</th><th>Department</th><th>Status</th><th>Amount</th><th>Customer</th><th>Action</th></tr>
-{% for d in docs %}<tr><td>#{{ d.id }}</td><td>{{ d.type }}</td><td>{{ d.date }}</td><td>{{ d.dept }}</td>
+<tr><th>Indent</th><th>Date</th><th>Department</th><th>Status</th><th>Amount</th><th>Naam</th><th>Action</th></tr>
+{% for d in docs %}<tr><td>#{{ d.id }}</td><td>{{ d.date }}</td><td>{{ d.dept }}</td>
 <td>{{ d.status }}</td><td>₹{{ d.total }}</td><td>{{ d.customer }}</td>
 <td>{% if d.status=='PENDING' %}<form method="POST" action="/store/unified/{{ d.id }}/issue"><button class="retail-btn">Issue Karo</button></form>{% endif %}</td></tr>{% endfor %}
 </table></div></main>
