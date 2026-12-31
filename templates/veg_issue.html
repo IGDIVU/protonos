@@ -41,7 +41,7 @@
       {% for i in indents %}
       <li onclick="location.href='/veg/issue/{{ i.id }}'">
         <div>
-          <b>Indent #{{ i.id }}</b>
+          <b>Veg Order #{{ i.id }}</b>
           <small>{{ i.date }} — {{ i.dept }} — by {{ i.by }}</small>
         </div>
         <span class="status {{ i.status.lower() }}">{{ i.status }}</span>

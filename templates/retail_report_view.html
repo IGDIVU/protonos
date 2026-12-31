@@ -14,7 +14,11 @@
 <button class="retail-btn">Show</button>
 <a class="retail-btn secondary" href="/reports/{{ key }}?from={{ date_from }}&to={{ date_to }}&format=csv">⬇ CSV Export</a>
 <button type="button" class="retail-btn secondary" onclick="window.print()">🖨️ Print</button></form>
-<div class="retail-table-wrap"><table class="indent-table"><thead><tr>
+<div class="print-slip"><h1>{{ title }}</h1>
+<div class="print-meta"><span><b>From:</b> {{ date_from }}</span>
+<span><b>To:</b> {{ date_to }}</span>
+<span><b>Rows:</b> {{ rows|length }}</span></div></div>
+<div class="retail-table-wrap print-area"><table class="indent-table"><thead><tr>
 {% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>
 {% for row in rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>
 {% else %}<tr><td colspan="{{ headers|length }}">Is period mein data nahi hai</td></tr>{% endfor %}

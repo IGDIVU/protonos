@@ -1,6 +1,6 @@
 <!DOCTYPE html><html><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bill {{ bill.no }} - Amar ERP</title>
+<title>{{ bill.type_label }} {{ bill.no }} - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head><body>
@@ -8,18 +8,29 @@
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
-<div class="bill-print"><h2>{{ bill.type }} Bill {{ bill.no }}</h2>
-<p>{{ bill.date }} · {{ bill.customer }} · {{ bill.status }}</p>
-<table class="indent-table"><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Disc%</th><th>GST%</th><th>Total</th></tr></thead>
+<div class="bill-print print-area">
+<div class="print-slip">
+  <h1>{{ bill.company }}</h1>
+  <h2>{{ bill.type_label }} — Slip</h2>
+  <div class="print-meta">
+    <span><b>Bill No:</b> {{ bill.no }}</span>
+    <span><b>Date:</b> {{ bill.date }}</span>
+    <span><b>Department (Customer):</b> {{ bill.customer }}</span>
+    <span><b>Status:</b> {{ bill.status }}</span>
+  </div>
+</div>
+<h2 class="no-print">{{ bill.type_label }} — Bill {{ bill.no }}</h2>
+<p class="no-print">{{ bill.date }} · Department (Customer): {{ bill.customer }} · {{ bill.status }}</p>
+<div class="table-scroll"><table class="indent-table"><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Disc%</th><th>GST%</th><th>Total</th></tr></thead>
 <tbody>{% for l in lines %}<tr><td>{{ l.item }}</td><td>{{ l.qty }}</td><td>₹{{ l.rate }}</td>
-<td>{{ l.disc }}</td><td>{{ l.tax }}</td><td>₹{{ l.total }}</td></tr>{% endfor %}</tbody></table>
+<td>{{ l.disc }}</td><td>{{ l.tax }}</td><td>₹{{ l.total }}</td></tr>{% endfor %}</tbody></table></div>
 <p>Gross ₹{{ bill.gross }} · Discount ₹{{ bill.discount }} · GST ₹{{ bill.gst }} ·
 Round-off ₹{{ bill.round_off }}</p>
 <h3>Total: ₹{{ bill.total }}</h3>
 <p>{{ bill.tender }}: ₹{{ bill.tender_amount }} · Change: ₹{{ bill.change }}</p></div>
 <button class="retail-btn" onclick="window.print()">🖨️ Print / Reprint</button>
-<a class="retail-btn secondary" href="/store/transfer/bills">🧾 View Bills</a>
+<a class="retail-btn secondary" href="/store/transfer/bills">🧾 Stock Transfer (Issue) List</a>
 <a class="retail-btn secondary" href="/store/transfer/bills/{{ bill.id }}/edit">✏️ Bill Edit</a>
-<a class="retail-btn secondary" href="/store/transfer">🚚 Naya Transfer</a></main>
+<a class="retail-btn secondary" href="/store/transfer">🚚 Naya Stock Transfer (Issue)</a></main>
 {% if request.args.get("print") %}<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),400));</script>{% endif %}
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

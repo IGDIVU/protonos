@@ -9,7 +9,20 @@
 </head>
 <body>
   <header class="topbar"><a href="/store/grn">← GRN List</a><b>Purchase Bill / GRN #{{ grn.id }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
-  <section class="add-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+  <main class="print-area">
+  <div class="print-slip">
+    <h1>{{ grn.company or 'PortionOS' }}</h1>
+    <h2>Purchase / GRN — Slip</h2>
+    <div class="print-meta">
+      <span><b>GRN No:</b> {{ grn.id }}</span>
+      <span><b>Supplier:</b> {{ grn.supplier }}</span>
+      <span><b>Invoice:</b> {{ grn.invoice }}</span>
+      <span><b>Invoice Date:</b> {{ grn.invoice_date }}</span>
+      <span><b>Received:</b> {{ grn.date }}</span>
+      <span><b>GSTIN:</b> {{ grn.gst_number or '-' }}</span>
+    </div>
+  </div>
+  <section class="add-form form-grid no-print">
     <p><b>Supplier:</b> {{ grn.supplier }}</p>
     <p><b>Supplier Invoice:</b> {{ grn.invoice }}</p>
     <p><b>Invoice Date:</b> {{ grn.invoice_date }}</p>
@@ -18,7 +31,7 @@
     <p><b>Purchase Type:</b> {{ grn.purchase_type }}</p>
     {% if grn.remarks %}<p style="grid-column:1/-1;"><b>Remarks:</b> {{ grn.remarks }}</p>{% endif %}
   </section>
-  <table class="indent-table">
+  <div class="table-scroll"><table class="indent-table">
     <thead><tr><th>Item</th><th>Quantity</th><th>Free Qty</th><th>Rate</th><th>Discount</th><th>GST %</th><th>GST</th><th>Line Total</th></tr></thead>
     <tbody>
       {% for line in lines %}
@@ -30,7 +43,7 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <section class="add-form" style="display:flex;justify-content:flex-end;gap:1.5rem;flex-wrap:wrap;">
     <span>Gross: <b>{{ '%.2f'|format(grn.gross) }}</b></span>
     <span>Discount: <b>{{ '%.2f'|format(grn.discount) }}</b></span>
@@ -38,7 +51,8 @@
     <span>Freight: <b>{{ '%.2f'|format(grn.freight) }}</b></span>
     <span>Invoice Total: <b>{{ '%.2f'|format(grn.amount) }}</b></span>
   </section>
-<div style="margin:1rem;display:flex;gap:.6rem;">
+</main>
+<div class="no-print" style="margin:1rem;display:flex;gap:.6rem;flex-wrap:wrap;">
     <button class="retail-btn" onclick="window.print()">🖨️ Print</button>
     <a class="retail-btn secondary" href="/store/grn/new">📥 Nayi Purchase Entry</a>
   </div>

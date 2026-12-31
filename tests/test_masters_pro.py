@@ -38,8 +38,12 @@ class MastersProConfigTests(unittest.TestCase):
             self.assertIn(expected, gst)
 
     def test_customer_gst_tab_same_fields(self):
-        tabs = dict(MASTERS_PRO["customers"]["tabs"])
-        self.assertEqual(list(tabs), ["Details", "Contact", "GST", "Credit"])
+        # Customer alag master nahi — Department (Customer) ek hi master,
+        # GST/Credit fields usi par
+        self.assertNotIn("customers", MASTERS_PRO)
+        tabs = dict(MASTERS_PRO["departments"]["tabs"])
+        self.assertIn("GST", tabs)
+        self.assertIn("Credit", tabs)
         gst = {f["name"] for f in tabs["GST"]}
         self.assertIn("tds_tcs_rate", gst)
         self.assertIn("aadhar_no", gst)
@@ -47,7 +51,8 @@ class MastersProConfigTests(unittest.TestCase):
     def test_department_master_fields(self):
         names = {f["name"] for f in all_fields("departments")}
         for expected in ("code", "name", "dept_type", "incharge_name",
-                         "location", "indent_allowed"):
+                         "location", "indent_allowed", "phone", "gst_no",
+                         "credit_limit", "outstanding"):
             self.assertIn(expected, names)
 
     def test_all_masters_have_fields(self):

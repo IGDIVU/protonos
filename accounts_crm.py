@@ -31,13 +31,14 @@ from xml.sax.saxutils import escape as xml_escape
 from flask import (Blueprint, Response, flash, jsonify, redirect,
                    render_template, request, url_for)
 
-from db import get_db
+from db import get_db, resolve_master_code
 from pro_common import audit, dec, login_redirect, money, require, rows_to_dicts
 from ui_helpers import friendly_error
 
 bp = Blueprint("accounts", __name__)
 
-ADMIN_STORE = ("admin", "store")
+ADMIN_ONLY = ("admin",)
+ADMIN_STORE = ("admin", "store")  # sirf coupon validate (billing)
 PAYMENT_MODES = ("CASH", "UPI", "CARD", "BANK", "NEFT", "RTGS", "CHEQUE")
 CASH_MODES = ("CASH",)
 BANK_MODES = ("UPI", "CARD", "BANK", "NEFT", "RTGS", "CHEQUE")
@@ -305,7 +306,7 @@ def upcoming_occasions(customers, today=None, days=7):
 # ---------------------------------------------------------------- helpers
 def _guard(module):
     """(user, None) ya (None, login redirect). Module OFF par require flash karta hai."""
-    user = require(roles=ADMIN_STORE, perm=module, module=module)
+    user = require(roles=ADMIN_ONLY, perm=module, module=module)
     if not user:
         return None, login_redirect()
     return user, None
@@ -382,10 +383,12 @@ def expenses():
                 name = str(request.form.get("category_name") or "").strip()
                 if not name:
                     raise ValueError("Category ka naam daalo.")
-                cur.execute("""INSERT INTO expense_categories (company_id,name)
-                               VALUES (%s,%s) ON CONFLICT (company_id,name)
+                code = resolve_master_code(cur, "expense_categories", cid,
+                                           request.form.get("code", ""))
+                cur.execute("""INSERT INTO expense_categories (company_id,code,name)
+                               VALUES (%s,%s,%s) ON CONFLICT (company_id,name)
                                DO UPDATE SET is_active=TRUE RETURNING id""",
-                            (cid, name[:100]))
+                            (cid, code, name[:100]))
                 cat_id = cur.fetchone()[0]
                 audit(cur, user, "CREATE", "expense_categories", cat_id, name)
                 flash(f"Category '{name}' ready hai.")
@@ -405,10 +408,14 @@ def expenses():
                         raise ValueError("Ye category is company ki nahi hai.")
                     category_id, category_name = row
                 elif category_name:
-                    cur.execute("""INSERT INTO expense_categories (company_id,name)
-                                   VALUES (%s,%s) ON CONFLICT (company_id,name)
+                    code = resolve_master_code(cur, "expense_categories",
+                                               cid, "")
+                    cur.execute("""INSERT INTO expense_categories
+                                   (company_id,code,name)
+                                   VALUES (%s,%s,%s)
+                                   ON CONFLICT (company_id,name)
                                    DO UPDATE SET is_active=TRUE RETURNING id""",
-                                (cid, category_name[:100]))
+                                (cid, code, category_name[:100]))
                     category_id = cur.fetchone()[0]
                 else:
                     category_name = "Miscellaneous" if entry_type == "EXPENSE" else "Other Income"
@@ -496,7 +503,7 @@ def _book_union(modes, opening=False):
                    COALESCE(b.customer_name, 'Walk-in') AS ref,
                    b.total_amount AS amount_in, 0::numeric AS amount_out
             FROM sales_bills b
-            WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type='SALE'
+            WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type IN ('SALE','TRANSFER')
               AND {date_cond('b.bill_date')}
               AND UPPER(COALESCE(b.tender_mode,'CASH')) IN ({ph})
               AND NOT EXISTS (SELECT 1 FROM bill_payments bp WHERE bp.bill_id=b.id)""",
@@ -624,7 +631,7 @@ def profit_loss():
                                                 THEN gross_amount-COALESCE(discount_amount,0)
                                                 ELSE total_amount-COALESCE(gst_amount,0) END),0)
                        FROM sales_bills WHERE company_id=%s AND status='FINAL'
-                         AND bill_type='SALE' AND bill_date BETWEEN %s AND %s
+                         AND bill_type IN ('SALE','TRANSFER') AND bill_date BETWEEN %s AND %s
                        GROUP BY 1""", (cid, date_from, date_to))
         for month, bills, sale in cur.fetchall():
             b = bucket(month); b["bills"] = bills; b["sale"] = money(sale)
@@ -635,7 +642,7 @@ def profit_loss():
                        FROM sales_bill_items sbi
                        JOIN sales_bills b ON b.id=sbi.bill_id
                        JOIN items i ON i.id=sbi.item_id
-                       WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type='SALE'
+                       WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type IN ('SALE','TRANSFER')
                          AND b.bill_date BETWEEN %s AND %s GROUP BY 1""",
                     (cid, date_from, date_to))
         for month, cogs in cur.fetchall():
@@ -728,15 +735,15 @@ def gst_summary():
                               COALESCE(SUM(sbi.line_total),0) AS total_amount
                        FROM sales_bill_items sbi
                        JOIN sales_bills b ON b.id=sbi.bill_id
-                       LEFT JOIN customers c ON c.id=b.customer_id
-                       WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type='SALE'
+                       LEFT JOIN departments c ON c.id=b.department_id
+                       WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type IN ('SALE','TRANSFER')
                          AND b.bill_date BETWEEN %s AND %s
                        GROUP BY 1,2 ORDER BY 1,2""", (cid, date_from, date_to))
         slab_rows = summarise_gst_slabs(rows_to_dicts(cur))
         cur.execute("""SELECT COALESCE(SUM(total_amount-COALESCE(gst_amount,0)),0),
                               COALESCE(SUM(gst_amount),0), COUNT(*)
                        FROM sales_bills WHERE company_id=%s AND status='FINAL'
-                         AND bill_type='SALE' AND bill_date BETWEEN %s AND %s""",
+                         AND bill_type IN ('SALE','TRANSFER') AND bill_date BETWEEN %s AND %s""",
                     (cid, date_from, date_to))
         sale_taxable, output_gst, bill_count = cur.fetchone()
         cur.execute("""SELECT COALESCE(SUM(COALESCE(invoice_amount,0)
@@ -798,7 +805,7 @@ def tally_export():
         cur.execute("""SELECT bill_date,bill_no,customer_name,tender_mode,
                               gst_amount,total_amount
                        FROM sales_bills WHERE company_id=%s AND status='FINAL'
-                         AND bill_type='SALE' AND bill_date BETWEEN %s AND %s
+                         AND bill_type IN ('SALE','TRANSFER') AND bill_date BETWEEN %s AND %s
                        ORDER BY bill_date,id""", (cid, date_from, date_to))
         for bill_date, bill_no, customer, tender, gst, total in cur.fetchall():
             total, gst = money(total), money(gst)
@@ -1064,15 +1071,15 @@ def customer_ledger():
     show_all = request.args.get("all") == "1"
     conn = get_db(); cur = conn.cursor()
     try:
-        cur.execute(f"""SELECT c.id,c.code,c.name,c.phone,c.credit_limit,
+        cur.execute(f"""SELECT c.id,c.code,c.name,COALESCE(c.phone,c.incharge_phone) AS phone,c.credit_limit,
                                COALESCE(c.outstanding,0) AS outstanding,
                                COALESCE(c.wallet_balance,0) AS wallet_balance,
                                COALESCE(c.loyalty_points,0) AS loyalty_points,
                                (SELECT MAX(cl.entry_date) FROM customer_ledger cl
-                                WHERE cl.customer_id=c.id AND cl.company_id=c.company_id)
+                                WHERE cl.department_id=c.id AND cl.company_id=c.company_id)
                                    AS last_entry
-                        FROM customers c
-                        WHERE c.company_id=%s AND c.is_active=TRUE
+                        FROM departments c
+                        WHERE c.company_id=%s AND LOWER(c.name)<>'store' AND c.is_active=TRUE
                         {'' if show_all else 'AND COALESCE(c.outstanding,0)<>0'}
                         ORDER BY outstanding DESC,c.name""",
                     (user["company_id"],))
@@ -1105,12 +1112,12 @@ def customer_detail(customer_id):
     if request.method == "POST":
         conn = get_db(); cur = conn.cursor()
         try:
-            cur.execute("""SELECT id,name,COALESCE(outstanding,0) FROM customers
+            cur.execute("""SELECT id,name,COALESCE(outstanding,0) FROM departments
                            WHERE id=%s AND company_id=%s FOR UPDATE""",
                         (customer_id, cid))
             row = cur.fetchone()
             if not row:
-                raise ValueError("Customer nahi mila.")
+                raise ValueError("Department (Customer) nahi mila.")
             amount = _positive_amount(request.form.get("amount"))
             entry_kind = str(request.form.get("entry_kind") or "PAYMENT").upper()
             if entry_kind not in ("PAYMENT", "DUE"):
@@ -1127,7 +1134,7 @@ def customer_detail(customer_id):
                 new_outstanding = money(outstanding + amount)
                 note = "Due / opening balance" + (f" · {remarks}" if remarks else "")
             cur.execute("""INSERT INTO customer_ledger
-                (company_id,customer_id,entry_date,entry_type,debit,credit,
+                (company_id,department_id,entry_date,entry_type,debit,credit,
                  balance_after,ref_type,remarks,created_by)
                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
                         (cid, customer_id,
@@ -1135,7 +1142,7 @@ def customer_detail(customer_id):
                          debit, credit, new_outstanding, entry_kind,
                          note[:255], user["id"]))
             ledger_id = cur.fetchone()[0]
-            cur.execute("""UPDATE customers SET outstanding=%s
+            cur.execute("""UPDATE departments SET outstanding=%s
                            WHERE id=%s AND company_id=%s""",
                         (new_outstanding, customer_id, cid))
             audit(cur, user, "CREATE", "customer_ledger", ledger_id,
@@ -1150,28 +1157,28 @@ def customer_detail(customer_id):
 
     conn = get_db(); cur = conn.cursor()
     try:
-        cur.execute("""SELECT id,code,name,phone,email,address,city,gst_no,
+        cur.execute("""SELECT id,code,name,COALESCE(phone,incharge_phone) AS phone,email,address,city,gst_no,
                               credit_limit,COALESCE(outstanding,0) AS outstanding,
                               COALESCE(wallet_balance,0) AS wallet_balance,
                               COALESCE(loyalty_points,0) AS loyalty_points,
                               birthday,anniversary
-                       FROM customers WHERE id=%s AND company_id=%s""",
+                       FROM departments WHERE id=%s AND company_id=%s""",
                     (customer_id, cid))
         rows = rows_to_dicts(cur)
         if not rows:
-            flash("Customer nahi mila.")
+            flash("Department (Customer) nahi mila.")
             return redirect(url_for("accounts.customer_ledger"))
         customer = rows[0]
         cur.execute("""SELECT id,entry_date,entry_type,debit,credit,
                               balance_after,ref_type,remarks
                        FROM customer_ledger
-                       WHERE company_id=%s AND customer_id=%s
+                       WHERE company_id=%s AND department_id=%s
                        ORDER BY entry_date DESC,id DESC LIMIT 200""",
                     (cid, customer_id))
         ledger = rows_to_dicts(cur)
         cur.execute("""SELECT id,bill_date,bill_no,total_amount,tender_mode,status
                        FROM sales_bills
-                       WHERE company_id=%s AND customer_id=%s
+                       WHERE company_id=%s AND department_id=%s
                        ORDER BY bill_date DESC,id DESC LIMIT 50""",
                     (cid, customer_id))
         bills = rows_to_dicts(cur)
@@ -1313,12 +1320,13 @@ def loyalty():
     search = str(request.args.get("q") or "").strip()
     conn = get_db(); cur = conn.cursor()
     try:
-        cur.execute("""SELECT id,code,name,phone,
+        cur.execute("""SELECT id,code,name,COALESCE(phone,incharge_phone) AS phone,
                               COALESCE(loyalty_points,0) AS loyalty_points,
                               COALESCE(wallet_balance,0) AS wallet_balance,
                               COALESCE(outstanding,0) AS outstanding
-                       FROM customers
+                       FROM departments
                        WHERE company_id=%s AND is_active=TRUE
+                         AND LOWER(name)<>'store'
                          AND (%s='' OR name ILIKE '%%' || %s || '%%'
                               OR COALESCE(phone,'') ILIKE '%%' || %s || '%%')
                        ORDER BY loyalty_points DESC,wallet_balance DESC,name
@@ -1327,7 +1335,7 @@ def loyalty():
         cur.execute("""SELECT lt.id,lt.created_at,c.name AS customer_name,
                               lt.points_change,lt.balance_after,lt.remarks
                        FROM loyalty_transactions lt
-                       JOIN customers c ON c.id=lt.customer_id
+                       JOIN departments c ON c.id=lt.department_id
                        WHERE lt.company_id=%s
                        ORDER BY lt.id DESC LIMIT 50""", (cid,))
         transactions = rows_to_dicts(cur)
@@ -1360,11 +1368,11 @@ def loyalty_adjust():
         remarks = (request.form.get("remarks") or "").strip()[:200]
         cur.execute("""SELECT id,name,COALESCE(loyalty_points,0),
                               COALESCE(wallet_balance,0)
-                       FROM customers WHERE id=%s AND company_id=%s FOR UPDATE""",
+                       FROM departments WHERE id=%s AND company_id=%s FOR UPDATE""",
                     (customer_id, cid))
         row = cur.fetchone()
         if not row:
-            raise ValueError("Customer nahi mila — ye is company ka nahi hai.")
+            raise ValueError("Department (Customer) nahi mila — ye is company ka nahi hai.")
         _, name, points, wallet = row[0], row[1], int(row[2]), money(row[3])
         sign = 1 if direction == "add" else -1
         if kind == "points":
@@ -1374,7 +1382,7 @@ def loyalty_adjust():
             new_points = points + change
             if new_points < 0:
                 raise ValueError(f"{name} ke paas sirf {points} points hain, itne redeem nahi honge.")
-            cur.execute("""UPDATE customers SET loyalty_points=%s
+            cur.execute("""UPDATE departments SET loyalty_points=%s
                            WHERE id=%s AND company_id=%s""",
                         (new_points, customer_id, cid))
             note = (f"Points {'add' if sign > 0 else 'redeem'} {abs(change)}"
@@ -1386,7 +1394,7 @@ def loyalty_adjust():
             new_wallet = money(wallet + amount * sign)
             if new_wallet < 0:
                 raise ValueError(f"{name} ke wallet mein sirf ₹{wallet:.2f} hai.")
-            cur.execute("""UPDATE customers SET wallet_balance=%s
+            cur.execute("""UPDATE departments SET wallet_balance=%s
                            WHERE id=%s AND company_id=%s""",
                         (new_wallet, customer_id, cid))
             note = (f"Wallet {'add' if sign > 0 else 'redeem'} ₹{amount:.2f} "
@@ -1394,7 +1402,7 @@ def loyalty_adjust():
                     + (f" · {remarks}" if remarks else ""))
             flash(f"{name}: wallet balance ab ₹{new_wallet:.2f}. 👛")
         cur.execute("""INSERT INTO loyalty_transactions
-            (company_id,customer_id,points_change,balance_after,remarks)
+            (company_id,department_id,points_change,balance_after,remarks)
             VALUES (%s,%s,%s,%s,%s) RETURNING id""",
                     (cid, customer_id, change, new_points, note[:255]))
         txn_id = cur.fetchone()[0]
@@ -1422,12 +1430,12 @@ def birthdays():
             occasion = str(request.form.get("occasion") or "Birthday")
             if occasion not in ("Birthday", "Anniversary"):
                 occasion = "Birthday"
-            cur.execute("""SELECT id,name,phone FROM customers
+            cur.execute("""SELECT id,name,COALESCE(phone,incharge_phone) FROM departments
                            WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                         (customer_id, cid))
             row = cur.fetchone()
             if not row:
-                raise ValueError("Customer nahi mila.")
+                raise ValueError("Department (Customer) nahi mila.")
             if not (row[2] or "").strip():
                 raise ValueError(f"{row[1]} ka phone number master mein nahi hai.")
             if occasion == "Birthday":
@@ -1455,9 +1463,9 @@ def birthdays():
 
     conn = get_db(); cur = conn.cursor()
     try:
-        cur.execute("""SELECT id,name,phone,birthday,anniversary,
+        cur.execute("""SELECT id,name,COALESCE(phone,incharge_phone) AS phone,birthday,anniversary,
                               COALESCE(loyalty_points,0) AS loyalty_points
-                       FROM customers WHERE company_id=%s AND is_active=TRUE
+                       FROM departments WHERE company_id=%s AND is_active=TRUE
                          AND (birthday IS NOT NULL OR anniversary IS NOT NULL)
                        ORDER BY name""", (cid,))
         customers = rows_to_dicts(cur)
@@ -1485,7 +1493,7 @@ ADVANCED_REPORTS = {
                   COALESCE(SUM(total_amount),0),
                   ROUND(COALESCE(AVG(total_amount),0),2)
            FROM sales_bills WHERE company_id=%s AND status='FINAL'
-             AND bill_type='SALE' AND bill_date BETWEEN %s AND %s
+             AND bill_type IN ('SALE','TRANSFER') AND bill_date BETWEEN %s AND %s
            GROUP BY 1 ORDER BY 1""", "range"),
     "category-sale": (
         "Category-wise Sale", "Kaunsi category kitna bechti hai.",
@@ -1497,7 +1505,7 @@ ADVANCED_REPORTS = {
            JOIN items i ON i.id=sbi.item_id
            LEFT JOIN item_categories ic ON ic.id=i.category_id
                 AND ic.company_id=i.company_id
-           WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type='SALE'
+           WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type IN ('SALE','TRANSFER')
              AND b.bill_date BETWEEN %s AND %s
            GROUP BY 1 ORDER BY 3 DESC""", "range"),
     "top-items": (
@@ -1508,7 +1516,7 @@ ADVANCED_REPORTS = {
            FROM sales_bill_items sbi
            JOIN sales_bills b ON b.id=sbi.bill_id
            JOIN items i ON i.id=sbi.item_id
-           WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type='SALE'
+           WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type IN ('SALE','TRANSFER')
              AND b.bill_date BETWEEN %s AND %s
            GROUP BY i.id,i.name,i.category ORDER BY 5 DESC LIMIT 50""", "range"),
     "slow-movers": (
@@ -1526,7 +1534,7 @@ ADVANCED_REPORTS = {
            LEFT JOIN sales_bill_items sbi ON sbi.item_id=i.id
            LEFT JOIN sales_bills b ON b.id=sbi.bill_id
                 AND b.company_id=i.company_id AND b.status='FINAL'
-                AND b.bill_type='SALE'
+                AND b.bill_type IN ('SALE','TRANSFER')
            WHERE i.company_id=%s AND i.is_active=TRUE
            GROUP BY i.id,i.name,i.category,s.qty,i.avg_cost,i.purchase_price
            HAVING MAX(b.bill_date) IS NULL
@@ -1553,7 +1561,7 @@ ADVANCED_REPORTS = {
              SELECT 'Overall (period)'::text AS type, 'Purchase / Sale'::text AS name,
                     (SELECT COALESCE(SUM(total_amount-COALESCE(gst_amount,0)),0)
                      FROM sales_bills WHERE company_id=%s AND status='FINAL'
-                       AND bill_type='SALE' AND bill_date BETWEEN %s AND %s)::numeric
+                       AND bill_type IN ('SALE','TRANSFER') AND bill_date BETWEEN %s AND %s)::numeric
                         AS sale_amt,
                     (SELECT COALESCE(SUM(COALESCE(invoice_amount,0)
                                          -COALESCE(gst_amount,0)),0)
@@ -1611,12 +1619,12 @@ ADVANCED_REPORTS = {
         + " ORDER BY outstanding DESC, s.name",
         "supplier_due"),
     "customer-due": (
-        "Customer Due", "Kis customer se kitna lena bacha hai.",
-        ["Code", "Customer", "Phone", "Credit Limit (₹)", "Outstanding (₹)",
+        "Department (Customer) Due", "Kis department (customer) se kitna lena bacha hai.",
+        ["Code", "Department (Customer)", "Phone", "Credit Limit (₹)", "Outstanding (₹)",
          "Wallet (₹)", "Points"],
-        """SELECT code,name,phone,credit_limit,COALESCE(outstanding,0),
+        """SELECT code,name,COALESCE(phone,incharge_phone),credit_limit,COALESCE(outstanding,0),
                   COALESCE(wallet_balance,0),COALESCE(loyalty_points,0)
-           FROM customers WHERE company_id=%s AND is_active=TRUE
+           FROM departments WHERE company_id=%s AND is_active=TRUE
              AND COALESCE(outstanding,0)<>0
            ORDER BY outstanding DESC""", "company"),
     "staff-cost": (
@@ -1644,11 +1652,11 @@ ADVANCED_REPORTS = {
              SELECT UPPER(COALESCE(bp.tender_mode,'CASH')) AS mode, bp.amount
              FROM bill_payments bp JOIN sales_bills b ON b.id=bp.bill_id
              WHERE bp.company_id=%s AND b.company_id=%s AND b.status='FINAL'
-               AND b.bill_type='SALE' AND b.bill_date BETWEEN %s AND %s
+               AND b.bill_type IN ('SALE','TRANSFER') AND b.bill_date BETWEEN %s AND %s
              UNION ALL
              SELECT UPPER(COALESCE(b.tender_mode,'CASH')), b.total_amount
              FROM sales_bills b
-             WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type='SALE'
+             WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type IN ('SALE','TRANSFER')
                AND b.bill_date BETWEEN %s AND %s
                AND NOT EXISTS (SELECT 1 FROM bill_payments bp WHERE bp.bill_id=b.id)
            ) modes GROUP BY mode ORDER BY amount DESC""", "payment_mode"),
@@ -1663,7 +1671,7 @@ ADVANCED_REPORTS = {
            FROM sales_bills b
            LEFT JOIN dining_tables dt ON dt.id=b.table_id
                 AND dt.company_id=b.company_id
-           WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type='SALE'
+           WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type IN ('SALE','TRANSFER')
              AND b.bill_date BETWEEN %s AND %s
            GROUP BY 1 ORDER BY 3 DESC""", "range"),
     "kot-status": (
@@ -1687,7 +1695,7 @@ ADVANCED_REPORTS = {
                                    +COALESCE(coupon_discount,0))*100/gross_amount,2)
                        ELSE 0 END
            FROM sales_bills WHERE company_id=%s AND status='FINAL'
-             AND bill_type='SALE' AND bill_date BETWEEN %s AND %s
+             AND bill_type IN ('SALE','TRANSFER') AND bill_date BETWEEN %s AND %s
              AND (COALESCE(discount_amount,0)>0
                   OR COALESCE(coupon_discount,0)>0)
            ORDER BY bill_date DESC,id DESC LIMIT 500""", "range"),

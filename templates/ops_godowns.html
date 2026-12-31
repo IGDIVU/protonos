@@ -48,17 +48,18 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <div class="ops-hero"><h1>🏬 Godowns</h1><p>Multi-godown master — main store + baaki godown</p></div>
 
 <nav class="ops-nav">
-<a href="/ops/tables">🪑 Tables</a><a href="/ops/kot">🍽️ KOT</a>
+{% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
 <a href="/ops/billing">🧾 Billing</a><a href="/ops/session">💵 Shift</a>
 <a href="/ops/po">📋 Purchase Order</a><a href="/ops/po/suggest">🔔 Reorder</a>
-<a href="/ops/godowns">🏬 Godowns</a><a href="/ops/godown-stock">🚚 Transfer</a>
-<a href="/ops/stock-audit">📦 Stock Audit</a><a href="/ops/approvals">✅ Approvals</a>
+{% if user and user.role == "admin" %}<a href="/ops/godowns">🏬 Godowns</a>{% endif %}<a href="/ops/godown-stock">🚚 Transfer</a>
+<a href="/ops/stock-audit">📦 Stock Audit</a>{% if user and user.role == "admin" %}<a href="/ops/approvals">✅ Approvals</a>{% endif %}
 </nav>
 
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
 <form class="ops-form inline" method="post">
 <input type="hidden" name="action" value="add">
+<label>Code (auto 1,2,3…)<input name="code" value="{{ next_code or '' }}" placeholder="Khali = auto"></label>
 <label>Godown naam<input name="name" required placeholder="Cold Store / Branch 2"></label>
 <label>Address<input name="address"></label>
 <label><input type="checkbox" name="is_main" value="1"> Main godown</label>

@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#6366f1">
   <link rel="manifest" href="/manifest.json">
-  <title>Indent #{{ indent.id }}</title>
+  <title>Stock Transfer (Issue) #{{ indent.id }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/home">← Back</a><b>Indent #{{ indent.id }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
+  <header class="topbar"><a href="/home">← Back</a><b>Stock Transfer (Issue) #{{ indent.id }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   <div class="indent-header">
     <p><b>Department:</b> {{ indent.dept_name }}</p>
-    <p><b>Type:</b> {% if indent.indent_type == 'VEG' %}Veg Order{% else %}Store Indent{% endif %}</p>
+    <p><b>Type:</b> {% if indent.indent_type == 'VEG' %}Veg Order{% else %}Store Mang{% endif %}</p>
     <p><b>Date:</b> {{ indent.indent_date }}</p>
     <p><b>Status:</b> <span class="status {{ indent.status.lower() }}">{{ indent.status }}</span></p>
     <p><b>Created by:</b> {{ indent.created_by_name }}</p>
@@ -49,7 +49,7 @@
     {% if edit_allowed %}
       <a href="/indent/{{ indent.id }}/edit" class="btn-sm"
          style="padding:.9rem 1.8rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); text-decoration:none; display:inline-block;">
-        ✏️ Edit Indent
+        ✏️ Edit Mang
       </a>
     {% endif %}
     {% if delete_allowed %}
@@ -105,7 +105,7 @@
         fetch(`/indent/${INDENT_ID}/delete`, { method: 'POST' })
           .then(r => r.json())
           .then(res => {
-            if (res.ok) { alert('Indent deleted'); location.href = '/home'; }
+            if (res.ok) { alert('Mang delete ho gayi'); location.href = '/home'; }
             else alert(res.error || 'Error');
           });
       };

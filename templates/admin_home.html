@@ -12,15 +12,7 @@
 <body>
   <header class="topbar">
     <div class="profile">👑 {{ user_name }} <small>Admin</small></div>
-    <nav class="app-nav">
-      <a href="/reports">📊 Reports</a>
-      <a href="/admin/users">👥 Users</a>
-      <a href="/admin/departments">🏢 Departments</a>
-      <a href="/settings">⚙️ Settings</a>
-      <a href="/help">❓ Help</a>
-      <button type="button" data-theme-toggle class="nav-theme">🌙</button>
-      <a href="/logout">Logout</a>
-    </nav>
+    <nav class="app-nav"><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></nav>
   </header>
 
   <main class="store-dashboard">
@@ -28,58 +20,48 @@
       <div>
         <p class="dash-eyebrow">Admin Dashboard</p>
         <h1>Namaste, {{ user_name }} 👋</h1>
-        <p>Poori company ek nazar mein — menu bar upar, aaj ke numbers,
+        <p>Poori company ek nazar mein — menu bar upar (har option ek baar), aaj ke numbers,
         charts aur alerts neeche.</p>
       </div>
     </div>
 
     {% include "_menubar.html" %}
 
-    <section class="quick-actions" aria-label="Quick actions">
-      <a href="/store/transfer">🧾 Bill Entry</a>
-      <a href="/store/grn/new">📥 Purchase Entry</a>
-      <a href="/store/stock">📦 Stock / Physical Count</a>
-      <a class="secondary" href="/store/transfer/bills">🧾 View Bills</a>
-      <a class="secondary" href="/masters-pro/items">🏷️ Item Master</a>
-      <a class="secondary" href="/reports">📊 Reports</a>
-    </section>
-
     <div class="menu-prefs" id="menuPrefs">
       <section><h3>⭐ Favourites</h3><div id="favList"><small>Loading…</small></div>
-        <p><button class="retail-btn small" data-fav="Bill Entry / Transfer" data-url="/store/transfer">☆ Bill Entry favourite karo</button>
-        <button class="retail-btn small" data-fav="Purchase Entry" data-url="/store/grn/new">☆ Purchase favourite karo</button></p></section>
+        </section>
       <section><h3>🕘 Recently Viewed</h3><div id="recentList"><small>Loading…</small></div></section>
     </div>
 
     <section class="summary-grid" aria-label="Aaj ka summary">
-      <div class="summary-card"><small>🚚 Aaj ka Transfer / Sale</small><b>₹{{ "%.0f"|format(summary.today_sale or 0) }}</b></div>
+      <div class="summary-card"><small>🚚 Aaj ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(summary.today_sale or 0) }}</b></div>
       <div class="summary-card"><small>📥 Aaj ki Purchase</small><b>₹{{ "%.0f"|format(summary.today_purchase or 0) }}</b></div>
       <div class="summary-card"><small>📦 Stock Value</small><b>₹{{ "%.0f"|format(summary.stock_value or 0) }}</b></div>
       <div class="summary-card warn"><small>🔔 Low Stock Items</small><b>{{ summary.low_stock or 0 }}</b></div>
-      <div class="summary-card"><small>⏳ Pending Indents</small><b>{{ summary.pending_indents or 0 }}</b></div>
+      <div class="summary-card"><small>⏳ Pending Mang (Issue baki)</small><b>{{ summary.pending_indents or 0 }}</b></div>
       <div class="summary-card"><small>👥 Users · 🏢 Departments</small><b>{{ summary.users or 0 }} · {{ summary.departments or 0 }}</b></div>
     </section>
 
 
     <section class="summary-grid" aria-label="Comparison">
-      <div class="summary-card"><small>📅 Is Hafte ka Transfer / Sale</small><b>₹{{ "%.0f"|format(analytics.week_sale) }}</b>
+      <div class="summary-card"><small>📅 Is Hafte ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(analytics.week_sale) }}</b>
         {% if analytics.week_change is not none %}<small style="color:{{ '#16a34a' if analytics.week_change>=0 else '#dc2626' }}">{{ '▲' if analytics.week_change>=0 else '▼' }} {{ analytics.week_change }}% pichhle hafte se</small>{% endif %}</div>
-      <div class="summary-card"><small>🗓️ Is Mahine ka Transfer / Sale</small><b>₹{{ "%.0f"|format(analytics.month_sale) }}</b>
+      <div class="summary-card"><small>🗓️ Is Mahine ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(analytics.month_sale) }}</b>
         {% if analytics.month_change is not none %}<small style="color:{{ '#16a34a' if analytics.month_change>=0 else '#dc2626' }}">{{ '▲' if analytics.month_change>=0 else '▼' }} {{ analytics.month_change }}% pichhle mahine se</small>{% endif %}</div>
       <div class="summary-card"><small>🧾 Aaj ke Bills · Avg Bill</small><b>{{ analytics.today_bills }} · ₹{{ "%.0f"|format(analytics.avg_bill) }}</b></div>
       <div class="summary-card"><small>👨‍🍳 Staff Present Aaj</small><b>{{ analytics.staff_present }} / {{ analytics.staff_total }}</b></div>
-      <div class="summary-card"><small>💸 Customer Due · Supplier Due</small><b>₹{{ "%.0f"|format(analytics.customer_due) }} · ₹{{ "%.0f"|format(analytics.supplier_due) }}</b></div>
+      <div class="summary-card"><small>💸 Department (Customer) Due · Supplier Due</small><b>₹{{ "%.0f"|format(analytics.customer_due) }} · ₹{{ "%.0f"|format(analytics.supplier_due) }}</b></div>
       <div class="summary-card"><small>🧮 Is Mahine ka Kharcha</small><b>₹{{ "%.0f"|format(analytics.expense_month) }}</b></div>
     </section>
 
     <section class="chart-grid">
       <div class="chart-card">
-        <h3>📈 Transfer/Sale vs Purchase — pichhle 14 din</h3>
+        <h3>📈 Stock Transfer (Issue) vs Purchase — pichhle 14 din</h3>
         <canvas id="trendChart" height="180"></canvas>
-        <p class="chart-legend"><span class="dot dot-sale"></span> Transfer/Sale &nbsp; <span class="dot dot-pur"></span> Purchase</p>
+        <p class="chart-legend"><span class="dot dot-sale"></span> Stock Transfer (Issue) &nbsp; <span class="dot dot-pur"></span> Purchase</p>
       </div>
       <div class="chart-card">
-        <h3>🥧 Category Transfer/Sale (30 din)</h3>
+        <h3>🥧 Category Stock Transfer (Issue) (30 din)</h3>
         <canvas id="catChart" height="180"></canvas>
         <div id="catLegend" class="chart-legend"></div>
       </div>
@@ -87,7 +69,7 @@
         <h3>🏆 Top Items (30 din)</h3>
         {% if analytics.top_items %}<ol class="mini-list">
           {% for t in analytics.top_items %}<li><span>{{ t.name }}</span><b>₹{{ "%.0f"|format(t.amount) }}</b><small>{{ t.qty }} qty</small></li>{% endfor %}
-        </ol>{% else %}<p class="muted">Abhi transfer/sale data nahi hai.</p>{% endif %}
+        </ol>{% else %}<p class="muted">Abhi Stock Transfer (Issue) data nahi hai.</p>{% endif %}
       </div>
     </section>
 
@@ -96,7 +78,7 @@
         <h3>🔔 Low Stock Alert</h3>
         {% if analytics.low_stock_list %}<ul class="mini-list">
           {% for i in analytics.low_stock_list %}<li><span>{{ i.name }}</span><b style="color:#dc2626">{{ i.qty }}</b><small>min {{ i.min }}</small></li>{% endfor %}
-        </ul><a href="/ops/po/suggest">➕ Purchase Order suggestion dekho</a>
+        </ul>
         {% else %}<p class="muted">Sab stock theek hai ✅</p>{% endif %}
       </div>
       <div class="chart-card">
@@ -109,7 +91,7 @@
         <h3>✅ Pending Approvals ({{ analytics.pending_approvals }})</h3>
         {% if analytics.approvals %}<ul class="mini-list">
           {% for a in analytics.approvals %}<li><span>{{ a.title or a.type }}</span><b>₹{{ "%.0f"|format(a.amount) }}</b></li>{% endfor %}
-        </ul><a href="/ops/approvals">Approvals kholo →</a>
+        </ul>
         {% else %}<p class="muted">Koi approval pending nahi hai ✅</p>{% endif %}
         <h3 style="margin-top:1rem">🕘 Recent Activity</h3>
         {% if analytics.activity %}<ul class="mini-list">
@@ -118,85 +100,9 @@
       </div>
     </section>
 
-    <h2 class="dash-section">Pro Modules</h2>
-    <section class="store-card-grid">
-      <a class="store-action-card" href="/staff"><span class="store-action-icon">👨‍🍳</span><b>Staff + Salary</b><small>Attendance, advance, salary slip</small></a>
-      <a class="store-action-card" href="/ops/tables"><span class="store-action-icon">🍽️</span><b>Tables + KOT</b><small>Table billing, kitchen tickets</small></a>
-      <a class="store-action-card" href="/ops/po"><span class="store-action-icon">📋</span><b>Purchase Orders</b><small>PO → GRN → payment flow</small></a>
-      <a class="store-action-card" href="/ops/godowns"><span class="store-action-icon">🏬</span><b>Godown / Transfer</b><small>Multi-godown stock</small></a>
-      <a class="store-action-card" href="/ops/stock-audit"><span class="store-action-icon">🔍</span><b>Stock Audit</b><small>Physical count, variance</small></a>
-      <a class="store-action-card" href="/accounts/expenses"><span class="store-action-icon">🧮</span><b>Accounts</b><small>Kharcha, cash/bank, P&amp;L, GST, Tally</small></a>
-      <a class="store-action-card" href="/crm/loyalty"><span class="store-action-icon">🎁</span><b>CRM + Loyalty</b><small>Points, wallet, coupons</small></a>
-      <a class="store-action-card" href="/reports/advanced"><span class="store-action-icon">📈</span><b>Advanced Reports</b><small>Hourly, food cost, top/slow items</small></a>
-      <a class="store-action-card" href="/ops/session"><span class="store-action-icon">💵</span><b>Cashier Shift</b><small>Shift open/close, cash milan</small></a>
-      <a class="store-action-card" href="/ops/approvals"><span class="store-action-icon">✅</span><b>Approvals</b><small>Discount/wastage/price approval</small></a>
-    </section>
+    </main>
 
-    <h2 class="dash-section">Management</h2>
-    <section class="store-card-grid">
-      <a class="store-action-card" href="/admin/users">
-        <span class="store-action-icon">👥</span><b>Users</b>
-        <small>User banao, role aur PIN set karo</small></a>
-      <a class="store-action-card" href="/admin/departments">
-        <span class="store-action-icon">🏢</span><b>Departments</b>
-        <small>Kitchen, store aur baaki departments</small></a>
-      <a class="store-action-card" href="/masters-pro/items">
-        <span class="store-action-icon">🏷️</span><b>Item Master</b>
-        <small>Veg + store items add/edit</small></a>
-      <a class="store-action-card" href="/masters-pro">
-        <span class="store-action-icon">🗂️</span><b>All Masters</b>
-        <small>Category, GST/HSN, customer, tender, area</small></a>
-      <a class="store-action-card" href="/store/suppliers">
-        <span class="store-action-icon">🏭</span><b>Suppliers</b>
-        <small>Supplier records aur price history</small></a>
-      <a class="store-action-card" href="/reports">
-        <span class="store-action-icon">📊</span><b>Reports</b>
-        <small>Transfer, purchase, stock, margin — CSV export</small></a>
-    </section>
-
-    <h2 class="dash-section">Store Tools</h2>
-    <section class="top-tools" aria-label="Store tools">
-      <a class="top-tool tool-sale" href="/store/transfer">
-        <span class="top-tool-icon">🚚</span>
-        <b>Stock Transfer</b><small>Department ko stock do, live stock ke saath</small>
-      </a>
-      <a class="top-tool tool-purchase" href="/store/grn/new">
-        <span class="top-tool-icon">📥</span>
-        <b>Purchase</b><small>Supplier bill / GRN, stock badhao</small>
-      </a>
-      <a class="top-tool tool-stock" href="/store/stock">
-        <span class="top-tool-icon">📦</span>
-        <b>Stock Management</b><small>Current stock, count, ledger</small>
-      </a>
-      <a class="top-tool tool-reports" href="/billing">
-        <span class="top-tool-icon">🧾</span>
-        <b>Billing / POS</b><small>Bill, hold/recall, day-end</small>
-      </a>
-    </section>
-
-    <h2 class="dash-section">System</h2>
-    <section class="store-card-grid">
-      <a class="store-action-card" href="/settings">
-        <span class="store-action-icon">⚙️</span><b>Settings</b>
-        <small>Theme, PIN, company settings</small></a>
-      <a class="store-action-card" href="/help">
-        <span class="store-action-icon">❓</span><b>Help</b>
-        <small>Transfer, GRN, PIN — kaise use karein</small></a>
-      <a class="store-action-card" href="/about">
-        <span class="store-action-icon">ℹ️</span><b>About</b>
-        <small>App aur company jaankari</small></a>
-    </section>
-  </main>
-
-  <nav class="bottom-nav" aria-label="Mobile navigation">
-    <a href="/home">🏠<span>Home</span></a>
-    <a href="/reports">📊<span>Reports</span></a>
-    <a href="/admin/users">👥<span>Users</span></a>
-    <a href="/store/stock">📦<span>Stock</span></a>
-    <a href="/settings">⚙️<span>Settings</span></a>
-  </nav>
-
-<script type="application/json" id="dashData">{{ {"trend_labels": analytics.trend_labels, "trend_sale": analytics.trend_sale, "trend_purchase": analytics.trend_purchase, "categories": analytics.categories}|tojson }}</script>
+  <script type="application/json" id="dashData">{{ {"trend_labels": analytics.trend_labels, "trend_sale": analytics.trend_sale, "trend_purchase": analytics.trend_purchase, "categories": analytics.categories}|tojson }}</script>
 <script src="{{ url_for('static', filename='js/dashboard-charts.js') }}"></script>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>

@@ -8,20 +8,20 @@
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 <form method="get" class="retail-form" style="display:flex;gap:8px;flex-wrap:wrap">
-<input name="q" value="{{ q }}" placeholder="Search name..." style="flex:1;min-width:180px">
+<input name="q" value="{{ q }}" placeholder="Search name..." style="flex:1;min-width:min(180px,100%)">
 <button class="retail-btn" type="submit">Search</button>
 <a class="retail-btn" href="/masters-pro/{{ kind }}/new" data-fkey="new">＋ New (F3)</a>
 </form>
 <div class="retail-table-wrap"><table class="indent-table"><thead><tr>
-{% for c in meta.list_cols %}<th>{{ labels.get(c, c) }}</th>{% endfor %}<th>Status</th><th>Action</th></tr></thead>
+{% for c in meta.list_cols %}<th>{{ labels.get(c, c) }}</th>{% endfor %}<th>Status</th><th class="no-print">Action</th></tr></thead>
 <tbody>{% for row in rows %}<tr>
 {% for c in meta.list_cols %}<td>{{ row[c] if row[c] is not none else '' }}</td>{% endfor %}
 <td>{{ 'Active' if row.is_active else 'Inactive' }}</td>
-<td style="white-space:nowrap">
+<td style="white-space:nowrap" class="no-print">
 <a class="retail-btn small" href="/masters-pro/{{ kind }}/{{ row.id }}">View (F5)</a>
 <a class="retail-btn small" href="/masters-pro/{{ kind }}/{{ row.id }}/edit">Edit (F4)</a>
-<form method="post" action="/masters-pro/{{ kind }}/{{ row.id }}/delete" style="display:inline" onsubmit="return confirm('Record band (inactive) kar dein?')">
-<button class="retail-btn small danger">Delete (F10)</button></form>
+{% if is_admin %}<form method="post" action="/masters-pro/{{ kind }}/{{ row.id }}/delete" style="display:inline" onsubmit="return confirm('Record band (inactive) kar dein?')">
+<button class="retail-btn small danger">Delete (F10)</button></form>{% endif %}
 </td></tr>{% else %}<tr><td colspan="12">Koi record nahi — F3 dabakar naya banao</td></tr>{% endfor %}
 </tbody></table></div>
 <div class="fkey-bar">F3 New · F4 Edit · F5 View · F12 Close · Alt+G Search</div>

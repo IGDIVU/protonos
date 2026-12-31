@@ -7,7 +7,7 @@
 <header class="topbar"><a href="/home">← Dashboard</a><b>🗂️ Masters (GoFrugal style)</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></header>
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
-<p><small>Har master mein saare tabs/fields — create karte time sab milega. F3 New · F4 Edit · F6 Save · F7 Clear · F10 Delete · F12 Close</small></p>
+<p><small>{% if is_admin %}Har master mein saare tabs/fields — create karte time sab milega.{% else %}Roz ke kaam ke masters: Item, Department (Customer), Distributor. Gehri setting sirf Admin/Owner ke paas hai.{% endif %} Code naya record par khud 1,2,3 series mein bhar jata hai. F3 New · F4 Edit · F6 Save · F7 Clear · F10 Delete · F12 Close</small></p>
 <div class="store-card-grid">
 {% for kind,title,icon in masters %}
 <a class="store-action-card" href="/masters-pro/{{ kind }}"><span class="store-action-icon">{{ icon }}</span><b>{{ title }}</b><small>List · New (F3) · Edit (F4) · View (F5)</small></a>

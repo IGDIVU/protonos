@@ -11,7 +11,9 @@
 <form method="post" class="retail-form">
 {% for name,label,ftype,required in fields %}
 <label>{{ label }}{% if required %} *{% endif %}
-<input name="{{ name }}" type="{{ ftype }}" {% if ftype=='number' %}step="0.01" min="0"{% endif %} {% if required %}required{% endif %}></label>
+<input name="{{ name }}" type="{{ ftype }}" {% if ftype=='number' %}step="0.01" min="0"{% endif %}
+{% if name in ('code','hsn_code') %}value="{{ next_code or '' }}" placeholder="Auto 1,2,3… khali = khud bhar jayega"{% endif %}
+{% if required %}required{% endif %}></label>
 {% endfor %}
 <button class="retail-btn" type="submit">Add</button></form>
 <div class="retail-table-wrap"><table class="indent-table"><thead><tr>

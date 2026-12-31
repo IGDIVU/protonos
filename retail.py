@@ -14,7 +14,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from flask import (Blueprint, Response, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 
-from db import get_db
+from db import get_db, next_master_code, resolve_master_code
 from ui_helpers import friendly_error
 
 bp = Blueprint("retail", __name__)
@@ -54,11 +54,16 @@ def current_user():
 
 
 def user_perms(user_pk):
-    conn = get_db(); cur = conn.cursor()
-    cur.execute("SELECT permission FROM user_permissions WHERE user_id=%s", (user_pk,))
-    perms = [r[0] for r in cur.fetchall()]
-    cur.close(); conn.close()
-    return perms
+    try:
+        conn = get_db(); cur = conn.cursor()
+        cur.execute("SELECT permission FROM user_permissions WHERE user_id=%s",
+                    (user_pk,))
+        perms = [r[0] for r in cur.fetchall()]
+        cur.close(); conn.close()
+        return perms
+    except Exception:
+        # Permission check fail ho to access band (fail-safe), 500 nahi
+        return []
 
 
 def require(roles=("admin", "store"), perm=None):
@@ -70,6 +75,26 @@ def require(roles=("admin", "store"), perm=None):
     if perm and perm in user_perms(user["id"]):
         return user
     return None
+
+
+# Boss ka ek naam: Sale / Issue / Indent / Transfer = ek hi cheez.
+TRANSFER_LABEL = "Stock Transfer (Issue)"
+# Department aur Customer ek hi master hai.
+DEPT_LABEL = "Department (Customer)"
+
+
+def require_admin(perm=None):
+    """Sirf admin/owner. Store/kitchen/veg ko route par bhi rok —
+    link se bhi gehri setting nahi khulegi. Explicit permission di ho
+    (user_permissions) to wo user bhi chalega."""
+    return require(roles=("admin",), perm=perm)
+
+
+def forbidden():
+    """Friendly 403 — chhupana hi nahi, route par rok."""
+    flash("Ye option sirf Admin/Owner ke liye hai. "
+          "Roz ka kaam dashboard se karo, setting admin se karwao.")
+    return redirect(url_for("home"))
 
 
 def audit(cur, user, action, entity, entity_id=None, details=""):
@@ -125,10 +150,12 @@ def validate_company_refs(cur, user, item_ids=(), supplier_id=None, customer_id=
         if not cur.fetchone():
             raise ValueError("Supplier is company ka nahi hai")
     if customer_id:
-        cur.execute("SELECT 1 FROM customers WHERE id=%s AND company_id=%s",
+        # Customer = Department ek hi master (purane customer_id wale
+        # records migration mein department se map ho chuke hain).
+        cur.execute("SELECT 1 FROM departments WHERE id=%s AND company_id=%s",
                     (customer_id, user["company_id"]))
         if not cur.fetchone():
-            raise ValueError("Customer is company ka nahi hai")
+            raise ValueError("Department (Customer) is company ka nahi hai")
 
 
 def calculate_bill_totals(items):
@@ -259,33 +286,39 @@ def api_items_search():
 
 
 # ---------------- Masters (generic CRUD) ----------------
+# Purana simple master page — code har master mein auto 1,2,3 series se
+# bhara aata hai (khali bheja to server bhi auto deta hai).
+# Customer alag master nahi hai: Department (Customer) ek hi hai.
 MASTERS = {
     "categories": ("item_categories", "Category Master",
-                   [("name", "Name", "text", True)]),
+                   [("code", "Code", "text", False),
+                    ("name", "Name", "text", True)]),
     "gst": ("gst_masters", "GST / HSN Master",
-            [("hsn_code", "HSN Code", "text", True),
+            [("hsn_code", "HSN Code", "text", False),
              ("description", "Description", "text", False),
              ("gst_percent", "GST %", "number", False)]),
     "manufacturers": ("manufacturers", "Manufacturer Master",
-                      [("name", "Name", "text", True), ("phone", "Phone", "text", False)]),
+                      [("code", "Code", "text", False),
+                       ("name", "Name", "text", True),
+                       ("phone", "Phone", "text", False)]),
     "areas": ("areas", "Area Master",
-              [("name", "Area", "text", True), ("city", "City", "text", False)]),
+              [("code", "Code", "text", False),
+               ("name", "Area", "text", True), ("city", "City", "text", False)]),
     "tenders": ("tender_modes", "Tender / Payment Modes",
-                [("name", "Mode", "text", True)]),
-    "customers": ("customers", "Customer Master",
-                  [("code", "Code", "text", False), ("name", "Name", "text", True),
-                   ("phone", "Phone", "text", False), ("email", "Email", "text", False),
-                   ("address", "Address", "text", False), ("city", "City", "text", False),
-                   ("gst_no", "GST No", "text", False),
-                   ("credit_limit", "Credit Limit", "number", False)]),
+                [("code", "Code", "text", False),
+                 ("name", "Mode", "text", True)]),
 }
+# Gehri setting wale masters sirf admin/owner ke (store ko route par rok).
+ADMIN_ONLY_MASTERS = set(MASTERS)
 
 
 @bp.route("/masters")
 def masters_home():
-    user = require()
+    # Masters ki gehri setting admin/owner ki hai; store ko roz ke
+    # item/department/supplier masters dashboard cards se milte hain.
+    user = require_admin(perm="master_manage")
     if not user:
-        return redirect(url_for("home"))
+        return forbidden() if current_user() else redirect(url_for("home"))
     track_recent("Masters", "/masters")
     return render_template("retail_masters.html",
                            masters=[(k, v[1]) for k, v in MASTERS.items()])
@@ -293,11 +326,14 @@ def masters_home():
 
 @bp.route("/masters/<kind>", methods=["GET", "POST"])
 def master_list(kind):
+    if kind == "customers":
+        # Customer = Department: purana link ek hi master par jayega.
+        return redirect("/masters-pro/departments")
     if kind not in MASTERS:
         return "Unknown master", 404
-    user = require(perm="master_manage")
+    user = require_admin(perm="master_manage")
     if not user:
-        return redirect(url_for("home"))
+        return forbidden() if current_user() else redirect(url_for("home"))
     table, title, fields = MASTERS[kind]
     track_recent(title, f"/masters/{kind}")
     conn = get_db(); cur = conn.cursor()
@@ -314,6 +350,12 @@ def master_list(kind):
                     raise ValueError("Phone number sahi daalo")
                 cols.append(name)
                 values.append(dec(raw, label) if ftype == "number" and raw else (raw or None))
+            # Code khali = auto agla number; duplicate = friendly error
+            for idx, (name, _label, _ft, _req) in enumerate(fields):
+                if name in ("code", "hsn_code"):
+                    values[idx] = resolve_master_code(
+                        cur, table, user["company_id"], values[idx],
+                        column=name)
             cur.execute(f"""INSERT INTO {table} (company_id,{','.join(cols)})
                             VALUES (%s,{','.join(['%s'] * len(cols))}) RETURNING id""",
                         [user["company_id"]] + values)
@@ -328,18 +370,23 @@ def master_list(kind):
     cur.execute(f"SELECT {','.join(cols)} FROM {table} WHERE company_id=%s AND is_active=TRUE ORDER BY id DESC",
                 (user["company_id"],))
     rows = [dict(zip(cols, [str(v) if v is not None else "" for v in r])) for r in cur.fetchall()]
+    code_col = next((f[0] for f in fields if f[0] in ("code", "hsn_code")), None)
+    next_code = (next_master_code(cur, table, user["company_id"], code_col)
+                 if code_col else "")
     cur.close(); conn.close()
     return render_template("retail_master_list.html", title=title, kind=kind,
-                           fields=fields, rows=rows)
+                           fields=fields, rows=rows, next_code=next_code)
 
 
 @bp.route("/masters/<kind>/<int:rid>/delete", methods=["POST"])
 def master_delete(kind, rid):
+    if kind == "customers":
+        return redirect("/masters-pro/departments")
     if kind not in MASTERS:
         return "Unknown master", 404
-    user = require(perm="master_manage")
+    user = require_admin(perm="master_manage")
     if not user:
-        return redirect(url_for("home"))
+        return forbidden() if current_user() else redirect(url_for("home"))
     table = MASTERS[kind][0]
     conn = get_db(); cur = conn.cursor()
     cur.execute(f"UPDATE {table} SET is_active=FALSE WHERE id=%s AND company_id=%s",
@@ -639,7 +686,8 @@ def billing_home():
               "tender": r[7]} for r in cur.fetchall()]
     cur.execute("""SELECT COALESCE(SUM(total_amount),0),COUNT(*) FROM sales_bills
                    WHERE company_id=%s AND bill_date=CURRENT_DATE AND status='FINAL'
-                     AND bill_type='SALE'""", (user["company_id"],))
+                     AND bill_type IN ('SALE','TRANSFER')""",
+                (user["company_id"],))
     today_total, today_count = cur.fetchone()
     cur.close(); conn.close()
     return render_template("retail_billing.html", bills=bills,
@@ -669,9 +717,16 @@ def billing_new():
             tender_amount = dec(request.form.get("tender_amount"), "tender",
                                 str(totals["total_amount"]))
             change = money(tender_amount - totals["total_amount"]) if status == "FINAL" else Decimal("0")
-            customer_id = request.form.get("customer_id") or None
+            # Customer = Department ek hi list se chuna jata hai.
+            customer_id = (request.form.get("department_id")
+                           or request.form.get("customer_id") or None)
             validate_company_refs(cur, user, [l["item_id"] for l in lines],
                                   customer_id=int(customer_id) if customer_id else None)
+            dept_name = None
+            if customer_id:
+                cur.execute("SELECT name FROM departments WHERE id=%s AND company_id=%s",
+                            (int(customer_id), user["company_id"]))
+                dept_name = (cur.fetchone() or [None])[0]
             if status == "FINAL" and bill_type == "SALE" and not request.form.get("confirm_overstock"):
                 _items = store_items(cur, user["company_id"])
                 shortages = stock_shortages(
@@ -685,12 +740,13 @@ def billing_new():
                         "Stock se zyada sale ho rahi hai — " + detail +
                         ". Phir bhi sale karni hai to confirm tick karo.")
             cur.execute("""INSERT INTO sales_bills
-                           (company_id,bill_type,customer_id,customer_name,status,gross_amount,
+                           (company_id,bill_type,department_id,customer_name,status,gross_amount,
                             discount_amount,gst_amount,round_off,total_amount,tender_mode,
                             tender_amount,change_amount,remarks,created_by)
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-                        (user["company_id"], bill_type, customer_id,
-                         request.form.get("customer_name", "").strip() or None, status,
+                        (user["company_id"], bill_type,
+                         int(customer_id) if customer_id else None,
+                         dept_name or request.form.get("customer_name", "").strip() or None, status,
                          totals["gross_amount"], totals["discount_amount"], totals["gst_amount"],
                          totals["round_off"], totals["total_amount"], tender_mode,
                          tender_amount, change,
@@ -715,9 +771,9 @@ def billing_new():
                     if warn:
                         warnings.append(warn)
             if status == "FINAL" and bill_type == "SALE" and tender_mode == "CREDIT" and customer_id:
-                cur.execute("""UPDATE customers SET outstanding=COALESCE(outstanding,0)+%s
+                cur.execute("""UPDATE departments SET outstanding=COALESCE(outstanding,0)+%s
                                WHERE id=%s AND company_id=%s""",
-                            (totals["total_amount"], customer_id, user["company_id"]))
+                            (totals["total_amount"], int(customer_id), user["company_id"]))
             audit(cur, user, "CREATE", "sales_bills", bill_id, f"{bill_type}/{status}")
             conn.commit()
             flash(f"Bill #{bill_id} {status.lower()} saved. " + " ".join(warnings))
@@ -727,8 +783,9 @@ def billing_new():
             conn.rollback(); flash(friendly_error(exc))
             cur.close(); conn.close()
             return redirect(url_for("retail.billing_new"))
-    cur.execute("SELECT id,name,phone FROM customers WHERE company_id=%s AND is_active=TRUE ORDER BY name",
-                (user["company_id"],))
+    cur.execute("""SELECT id,name,COALESCE(phone,incharge_phone,'') FROM departments
+                   WHERE company_id=%s AND is_active=TRUE AND LOWER(name)<>'store'
+                   ORDER BY name""", (user["company_id"],))
     customers = [{"id": r[0], "name": r[1], "phone": r[2]} for r in cur.fetchall()]
     cur.execute("SELECT name FROM tender_modes WHERE company_id=%s AND is_active=TRUE ORDER BY name",
                 (user["company_id"],))
@@ -755,6 +812,11 @@ def billing_view(bill_id):
     keys = ["id", "no", "type", "date", "customer", "status", "gross", "discount",
             "gst", "round_off", "total", "tender", "tender_amount", "change"]
     bill = dict(zip(keys, row)); bill["date"] = str(bill["date"])
+    bill["type_label"] = (TRANSFER_LABEL if bill["type"] in ("SALE", "TRANSFER")
+                          else bill["type"])
+    cur.execute("SELECT COALESCE(brand_name,name) FROM companies WHERE id=%s",
+                (user["company_id"],))
+    bill["company"] = (cur.fetchone() or ["PortionOS"])[0]
     cur.execute("""SELECT i.name,sbi.qty,sbi.rate,sbi.discount_percent,sbi.tax_percent,sbi.line_total
                    FROM sales_bill_items sbi JOIN items i ON i.id=sbi.item_id
                    WHERE sbi.bill_id=%s ORDER BY sbi.id""", (bill_id,))
@@ -824,7 +886,8 @@ def cash_handover():
              "to": r[4] or "", "remarks": r[5] or ""} for r in cur.fetchall()]
     cur.execute("""SELECT tender_mode,COUNT(*),COALESCE(SUM(total_amount),0) FROM sales_bills
                    WHERE company_id=%s AND bill_date=CURRENT_DATE AND status='FINAL'
-                     AND bill_type='SALE' GROUP BY tender_mode ORDER BY tender_mode""",
+                     AND bill_type IN ('SALE','TRANSFER')
+                   GROUP BY tender_mode ORDER BY tender_mode""",
                 (user["company_id"],))
     day_end = [{"tender": r[0], "count": r[1], "total": float(r[2])} for r in cur.fetchall()]
     cur.close(); conn.close()
@@ -903,9 +966,10 @@ def _issue_pending_indent(cur, user, doc_id):
             warnings.append(warn)
     cur.execute("""UPDATE indent_items SET issued_qty=COALESCE(approved_qty,qty)
                    WHERE indent_id=%s""", (doc_id,))
-    cur.execute("UPDATE indents SET status='ISSUED' WHERE id=%s AND company_id=%s",
+    cur.execute("""UPDATE indents SET status='ISSUED', issued_at=NOW()
+                   WHERE id=%s AND company_id=%s""",
                 (doc_id, user["company_id"]))
-    audit(cur, user, "ISSUE", "indents", doc_id)
+    audit(cur, user, "ISSUE", "indents", doc_id, TRANSFER_LABEL)
     return warnings
 
 
@@ -1165,7 +1229,7 @@ def stock_transfer():
     user = require(perm="billing")
     if not user:
         return redirect(url_for("home"))
-    track_recent("Stock Transfer / Bill Entry", "/store/transfer")
+    track_recent(TRANSFER_LABEL, "/store/transfer")
     conn = get_db(); cur = conn.cursor()
     if request.method == "POST":
         try:
@@ -1177,7 +1241,7 @@ def stock_transfer():
                       "Recall se wapas khol sakte ho.")
                 cur.close(); conn.close()
                 return redirect(url_for("retail.stock_transfer"))
-            flash(f"Stock transfer ho gaya — {dept_name} ko ₹{payable} ka "
+            flash(f"{TRANSFER_LABEL} ho gaya — {dept_name} ko ₹{payable} ka "
                   f"stock diya (TRF-{bill_id:05d}). " + " ".join(warnings))
             cur.close(); conn.close()
             if request.form.get("print"):
@@ -1230,12 +1294,13 @@ def transfer_quick_add_department():
         if cur.fetchone():
             return jsonify({"ok": False,
                             "error": "Ye department pehle se hai"}), 409
+        auto_code = resolve_master_code(
+            cur, "departments", user["company_id"], data.get("code", ""))
         cur.execute("""INSERT INTO departments
                        (company_id,code,name,door_flat,street,landmark,city,
                         category,credit_limit,shipping_address)
                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-                    (user["company_id"],
-                     str(data.get("code", "")).strip().upper() or None, name,
+                    (user["company_id"], auto_code, name,
                      str(data.get("door_flat", "")).strip() or None,
                      str(data.get("street", "")).strip() or None,
                      str(data.get("landmark", "")).strip() or None,
@@ -1252,8 +1317,7 @@ def transfer_quick_add_department():
     finally:
         cur.close(); conn.close()
     return jsonify({"ok": True, "department": {
-        "id": dept_id, "name": name,
-        "code": str(data.get("code", "")).strip().upper(),
+        "id": dept_id, "name": name, "code": auto_code,
         "door_flat": data.get("door_flat", ""), "street": data.get("street", ""),
         "landmark": data.get("landmark", ""), "city": data.get("city", ""),
         "category": data.get("category", ""),
@@ -1263,12 +1327,13 @@ def transfer_quick_add_department():
 
 @bp.route("/store/transfer/bills")
 def transfer_bills():
-    """View Bills / Bill Edit list — Date From/To, Customer, Counter,
-    Bill Prefix, Bill No se purane bill dhundho."""
+    """Ek hi list: purani Sale + Transfer bills AUR purane Indent/Issue
+    entries sab yahin (Boss: sab ek hi cheez, naam Stock Transfer
+    (Issue)). Date/Customer/Counter/Prefix/Bill No filter sab par."""
     user = require(perm="billing")
     if not user:
         return redirect(url_for("home"))
-    track_recent("View Bills", "/store/transfer/bills")
+    track_recent(TRANSFER_LABEL + " List", "/store/transfer/bills")
     date_from = request.args.get("date_from") or ""
     date_to = request.args.get("date_to") or ""
     customer = (request.args.get("customer") or "").strip()
@@ -1276,6 +1341,8 @@ def transfer_bills():
     prefix = (request.args.get("prefix") or "").strip().upper()
     bill_no = (request.args.get("bill_no") or "").strip()
     status = (request.args.get("status") or "").strip().upper()
+    conn = get_db(); cur = conn.cursor()
+    # --- Bills (SALE + TRANSFER) ---
     where = ["b.company_id=%s", "b.bill_type IN ('TRANSFER','SALE')"]
     params = [user["company_id"]]
     if date_from:
@@ -1296,8 +1363,7 @@ def transfer_bills():
         params.extend([f"%{bill_no}%", bill_no])
     if status in ("FINAL", "HOLD"):
         where.append("b.status=%s"); params.append(status)
-    conn = get_db(); cur = conn.cursor()
-    cur.execute(f"""SELECT b.id,b.bill_no,b.bill_type,b.bill_date,
+    cur.execute(f"""SELECT b.id,b.bill_no,b.bill_date,
                            COALESCE(b.customer_name,'-'),b.status,
                            b.total_amount,b.tender_mode,
                            COALESCE(b.counter_name,'Main Counter'),
@@ -1305,11 +1371,51 @@ def transfer_bills():
                     FROM sales_bills b
                     LEFT JOIN users u ON u.id=b.created_by
                     WHERE {' AND '.join(where)}
-                    ORDER BY b.id DESC LIMIT 100""", params)
-    bills = [{"id": r[0], "no": r[1] or f"#{r[0]}", "type": r[2],
-              "date": str(r[3]), "customer": r[4], "status": r[5],
-              "total": float(r[6] or 0), "tender": r[7], "counter": r[8],
-              "by": r[9]} for r in cur.fetchall()]
+                    ORDER BY b.bill_date DESC, b.id DESC LIMIT 200""", params)
+    bills = [{"id": r[0], "no": r[1] or f"#{r[0]}", "type": TRANSFER_LABEL,
+              "date": str(r[2]), "customer": r[3], "status": r[4],
+              "total": float(r[5] or 0), "tender": r[6], "counter": r[7],
+              "by": r[8], "source": "bill"} for r in cur.fetchall()]
+    # --- Purane Indent/Issue entries (wahi ek list) ---
+    # HOLD filter sirf bills ka hai; indent entries tab nahi dikhengi.
+    if status != "HOLD" and not counter and not prefix:
+        iwhere = ["i.company_id=%s"]
+        iparams = [user["company_id"]]
+        # Issue ki asal date: issued_at, warna indent_date — aaj ka
+        # issue aaj ke filter mein dikhega chahe mang kal ki ho.
+        eff_date = "COALESCE(i.issued_at::date, i.indent_date)"
+        if date_from:
+            iwhere.append(f"{eff_date}>=%s"); iparams.append(date_from)
+        if date_to:
+            iwhere.append(f"{eff_date}<=%s"); iparams.append(date_to)
+        if customer:
+            iwhere.append("d.name ILIKE %s"); iparams.append(f"%{customer}%")
+        if bill_no:
+            iwhere.append("i.id::text=%s"); iparams.append(bill_no)
+        if status == "FINAL":
+            iwhere.append("i.status='ISSUED'")
+        cur.execute(f"""SELECT i.id,{eff_date},d.name,i.status,
+                               COALESCE(NULLIF(i.total_amount,0),
+                                 (SELECT COALESCE(SUM(COALESCE(ii.amount,
+                                     ii.qty*COALESCE(ii.rate,0))),0)
+                                  FROM indent_items ii
+                                  WHERE ii.indent_id=i.id)),
+                               COALESCE(u.full_name,u.user_id)
+                        FROM indents i
+                        JOIN departments d ON d.id=i.department_id
+                        LEFT JOIN users u ON u.id=i.created_by
+                        WHERE {' AND '.join(iwhere)}
+                        ORDER BY {eff_date} DESC, i.id DESC LIMIT 200""",
+                    iparams)
+        for r in cur.fetchall():
+            bills.append({
+                "id": r[0], "no": f"ISS-{r[0]:05d}", "type": TRANSFER_LABEL,
+                "date": str(r[1]), "customer": r[2],
+"status": r[3],
+                "total": float(r[4] or 0), "tender": "TRANSFER",
+                "counter": "-", "by": r[5], "source": "indent"})
+    bills.sort(key=lambda b: (b["date"], b["id"]), reverse=True)
+    bills = bills[:200]
     counters = _counters_list(cur, user["company_id"])
     cur.close(); conn.close()
     return render_template("transfer_bills.html", bills=bills,
@@ -1399,7 +1505,7 @@ def sale_issue_indent(doc_id):
     try:
         warnings = _issue_pending_indent(cur, user, doc_id)
         conn.commit()
-        flash(f"Indent #{doc_id} issue ho gaya — department ko stock mil gaya. "
+        flash(f"{TRANSFER_LABEL} #{doc_id} ho gaya — department ko stock mil gaya. "
               + " ".join(warnings))
     except (ValueError, TypeError) as exc:
         conn.rollback(); flash(friendly_error(exc))
@@ -1426,18 +1532,79 @@ REPORTS = {
            JOIN items i ON i.id=pri.item_id LEFT JOIN suppliers s ON s.id=pr.supplier_id
            WHERE pr.company_id=%s AND pr.return_date BETWEEN %s AND %s ORDER BY pr.return_date""",
         ["Date", "Type", "Supplier", "Item", "Qty", "Rate", "Total"]),
-    "sales-register": ("Sales / Stock Transfer Register",
-        """SELECT bill_date,bill_no,bill_type,COALESCE(customer_name,'Walk-in'),status,
-                  gross_amount,discount_amount,gst_amount,total_amount,tender_mode
-           FROM sales_bills WHERE company_id=%s AND bill_date BETWEEN %s AND %s
-           ORDER BY bill_date,id""",
-        ["Date", "Bill", "Type", "Department / Customer", "Status", "Gross", "Discount", "GST", "Total", "Tender"]),
-    "sales-detail": ("Sales Detail - Itemwise",
-        """SELECT b.bill_date,b.bill_no,i.name,sbi.qty,sbi.rate,sbi.discount_percent,
-                  sbi.tax_percent,sbi.line_total
-           FROM sales_bill_items sbi JOIN sales_bills b ON b.id=sbi.bill_id
-           JOIN items i ON i.id=sbi.item_id
-           WHERE b.company_id=%s AND b.bill_date BETWEEN %s AND %s ORDER BY b.bill_date,i.name""",
+    # Boss: Sale/Issue/Indent/Transfer ek hi cheez — register mein purani
+    # SALE/TRANSFER bills AUR purane Indent/Issue entries sab ek saath.
+    # Issue ki date issued_at se (aaj ka issue aaj dikhega).
+    "sales-register": ("Stock Transfer (Issue) Register",
+        """SELECT * FROM (
+             SELECT bill_date AS d,COALESCE(bill_no,'#'||id) AS no,
+                    'Stock Transfer (Issue)' AS typ,
+                    COALESCE(customer_name,'Walk-in') AS dept,status,
+                    gross_amount,discount_amount,gst_amount,total_amount,
+                    tender_mode
+             FROM sales_bills
+             WHERE company_id=%s AND bill_type IN ('SALE','TRANSFER')
+               AND bill_date BETWEEN %s AND %s
+             UNION ALL
+             SELECT COALESCE(i.issued_at::date,i.indent_date),
+                    'ISS-'||LPAD(i.id::text,5,'0'),
+                    'Stock Transfer (Issue)',d.name,
+i.status,
+                    COALESCE(NULLIF(i.total_amount,0),
+                      (SELECT COALESCE(SUM(COALESCE(ii.amount,
+                          ii.qty*COALESCE(ii.rate,0))),0)
+                       FROM indent_items ii WHERE ii.indent_id=i.id)),
+                    0,0,
+                    COALESCE(NULLIF(i.total_amount,0),
+                      (SELECT COALESCE(SUM(COALESCE(ii.amount,
+                          ii.qty*COALESCE(ii.rate,0))),0)
+                       FROM indent_items ii WHERE ii.indent_id=i.id)),
+                    'TRANSFER'
+             FROM indents i JOIN departments d ON d.id=i.department_id
+             WHERE i.company_id=%s
+               AND COALESCE(i.issued_at::date,i.indent_date)
+                   BETWEEN %s AND %s
+             UNION ALL
+             SELECT st.transfer_date,'TRF-G'||LPAD(st.id::text,5,'0'),
+                    'Stock Transfer (Issue)',
+                    COALESCE(d.name,g.name,'-'),st.status,0,0,0,0,'TRANSFER'
+             FROM stock_transfers st
+             LEFT JOIN departments d ON d.id=st.to_department_id
+             LEFT JOIN godowns g ON g.id=st.to_godown_id
+             WHERE st.company_id=%s
+               AND st.transfer_date BETWEEN %s AND %s
+           ) merged ORDER BY d DESC, no DESC""",
+        ["Date", "Bill", "Type", "Department (Customer)", "Status", "Gross", "Discount", "GST", "Total", "Tender"]),
+    "sales-detail": ("Stock Transfer (Issue) Detail - Itemwise",
+        """SELECT * FROM (
+             SELECT b.bill_date AS d,COALESCE(b.bill_no,'#'||b.id) AS no,
+                    i.name,sbi.qty,sbi.rate,sbi.discount_percent,
+                    sbi.tax_percent,sbi.line_total
+             FROM sales_bill_items sbi JOIN sales_bills b ON b.id=sbi.bill_id
+             JOIN items i ON i.id=sbi.item_id
+             WHERE b.company_id=%s AND b.bill_type IN ('SALE','TRANSFER')
+               AND b.bill_date BETWEEN %s AND %s
+             UNION ALL
+             SELECT COALESCE(ind.issued_at::date,ind.indent_date),
+                    'ISS-'||LPAD(ind.id::text,5,'0'),i.name,
+                    COALESCE(ii.issued_qty,ii.approved_qty,ii.qty),
+                    COALESCE(ii.rate,0),0,0,
+                    COALESCE(ii.amount,ii.qty*COALESCE(ii.rate,0))
+             FROM indent_items ii JOIN indents ind ON ind.id=ii.indent_id
+             JOIN items i ON i.id=ii.item_id
+             WHERE ind.company_id=%s
+               AND COALESCE(ind.issued_at::date,ind.indent_date)
+                   BETWEEN %s AND %s
+             UNION ALL
+             SELECT st.transfer_date,'TRF-G'||LPAD(st.id::text,5,'0'),
+                    i.name,sti.qty,COALESCE(i.selling_price,0),0,0,
+                    sti.qty*COALESCE(i.selling_price,0)
+             FROM stock_transfer_items sti
+             JOIN stock_transfers st ON st.id=sti.transfer_id
+             JOIN items i ON i.id=sti.item_id
+             WHERE st.company_id=%s
+               AND st.transfer_date BETWEEN %s AND %s
+           ) merged ORDER BY d DESC, name""",
         ["Date", "Bill", "Item", "Qty", "Rate", "Disc%", "GST%", "Total"]),
     "current-stock": ("Current Stock Detail",
         """SELECT i.name,i.category,i.unit,COALESCE(s.qty,0),COALESCE(i.purchase_price,0),
@@ -1473,21 +1640,24 @@ REPORTS = {
                        ELSE 0 END
            FROM items i WHERE i.company_id=%s AND i.is_active=TRUE ORDER BY i.name""",
         ["Item", "Purchase", "Selling", "Margin %"]),
-    "gst-summary": ("GST Summary (Purchase + Sales)",
+    "gst-summary": ("GST Summary (Purchase + Stock Transfer (Issue))",
         """SELECT 'Purchase' AS side,COALESCE(SUM(gst_amount),0),COALESCE(SUM(invoice_amount),0)
            FROM grn WHERE company_id=%s AND grn_date BETWEEN %s AND %s
            UNION ALL
-           SELECT 'Sales',COALESCE(SUM(gst_amount),0),COALESCE(SUM(total_amount),0)
+           SELECT 'Stock Transfer (Issue)',COALESCE(SUM(gst_amount),0),
+                  COALESCE(SUM(total_amount),0)
            FROM sales_bills WHERE company_id=%s AND bill_date BETWEEN %s AND %s
-             AND status='FINAL' AND bill_type='SALE'""",
+             AND status='FINAL' AND bill_type IN ('SALE','TRANSFER')""",
         ["Side", "GST Amount", "Total Amount"]),
     "item-list": ("Item List",
         """SELECT name,category,unit,hsn_code,gst_percent,mrp,selling_price,purchase_price,barcode
            FROM items WHERE company_id=%s AND is_active=TRUE ORDER BY name""",
         ["Item", "Category", "Unit", "HSN", "GST%", "MRP", "Selling", "Purchase", "Barcode"]),
-    "customer-list": ("Customer List",
-        """SELECT code,name,phone,city,gst_no,credit_limit,outstanding
-           FROM customers WHERE company_id=%s AND is_active=TRUE ORDER BY name""",
+    "customer-list": ("Department (Customer) List",
+        """SELECT code,name,COALESCE(phone,incharge_phone),city,gst_no,
+                  credit_limit,outstanding
+           FROM departments WHERE company_id=%s AND is_active=TRUE
+             AND LOWER(name)<>'store' ORDER BY name""",
         ["Code", "Name", "Phone", "City", "GST", "Credit Limit", "Outstanding"]),
     "supplier-list": ("Supplier / Distributor List",
         """SELECT code,name,phone,gst_no,state,discount_percent,credit_days
@@ -1516,6 +1686,10 @@ REPORTS = {
 
 
 def _report_params(key, company_id, date_from, date_to):
+    if key in ("sales-register", "sales-detail"):
+        return (company_id, date_from, date_to,
+                company_id, date_from, date_to,
+                company_id, date_from, date_to)
     if key in ("current-stock",):
         return (company_id, company_id)
     if key in ("item-list", "customer-list", "supplier-list", "margin"):
@@ -1607,8 +1781,9 @@ def global_search():
                    AND (name ILIKE %s OR COALESCE(barcode,'') ILIKE %s) ORDER BY name LIMIT 20""",
                 (user["company_id"], q, q))
     items = [{"id": r[0], "name": r[1], "barcode": r[2]} for r in cur.fetchall()]
-    cur.execute("""SELECT id,name FROM customers WHERE company_id=%s AND is_active=TRUE
-                   AND name ILIKE %s ORDER BY name LIMIT 10""", (user["company_id"], q))
+    cur.execute("""SELECT id,name FROM departments WHERE company_id=%s AND is_active=TRUE
+                   AND LOWER(name)<>'store' AND name ILIKE %s
+                   ORDER BY name LIMIT 10""", (user["company_id"], q))
     customers = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
     cur.execute("""SELECT id,name FROM suppliers WHERE company_id=%s AND is_active=TRUE
                    AND name ILIKE %s ORDER BY name LIMIT 10""", (user["company_id"], q))
@@ -1642,7 +1817,11 @@ def unified_doc():
     user = require(perm="indent_punch")
     if not user:
         return redirect(url_for("home"))
-    track_recent("Indent / Issue", "/store/unified")
+    if request.method == "GET":
+        # Duplicate entry point merge: ek hi Stock Transfer (Issue)
+        # screen hai, pending mang wahi side mein dikhti hai.
+        return redirect(url_for("retail.stock_transfer"))
+    track_recent(TRANSFER_LABEL, "/store/transfer")
     conn = get_db(); cur = conn.cursor()
     if request.method == "POST":
         try:
@@ -1663,12 +1842,16 @@ def unified_doc():
             status = "ISSUED" if turant else "PENDING"
             cur.execute("""INSERT INTO indents
                            (company_id,department_id,indent_type,doc_type,indent_date,status,
-                            customer_name,total_amount,tender_mode,remarks,created_by)
-                           VALUES (%s,%s,'STORE',%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                            customer_name,total_amount,tender_mode,remarks,created_by,
+                            issued_at)
+                           VALUES (%s,%s,'STORE',%s,%s,%s,%s,%s,%s,%s,%s,
+                                   CASE WHEN %s='ISSUED' THEN NOW() END)
+                           RETURNING id""",
                         (user["company_id"], department_id, doc_type, doc_date, status,
                          request.form.get("customer_name", "").strip() or None, total,
                          None,
-                         request.form.get("remarks", "").strip() or None, user["id"]))
+                         request.form.get("remarks", "").strip() or None, user["id"],
+                         status))
             doc_id = cur.fetchone()[0]
             warnings = []
             for line in lines:
@@ -1693,10 +1876,10 @@ def unified_doc():
                   f"Indent total {total} status {status}")
             conn.commit()
             if status == "ISSUED":
-                flash(f"Indent #{doc_id} punch + issue ho gaya (₹{total}). "
+                flash(f"{TRANSFER_LABEL} #{doc_id} ho gaya (₹{total}). "
                       + " ".join(warnings))
             else:
-                flash(f"Indent #{doc_id} punch ho gaya (₹{total}). "
+                flash(f"Mang #{doc_id} save ho gayi (₹{total}). "
                       f"Neeche list se Issue Karo dabao. " + " ".join(warnings))
         except (ValueError, TypeError, KeyError) as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -1728,7 +1911,7 @@ def unified_issue(doc_id):
     try:
         warnings = _issue_pending_indent(cur, user, doc_id)
         conn.commit()
-        flash(f"Indent #{doc_id} issue ho gaya. " + " ".join(warnings))
+        flash(f"{TRANSFER_LABEL} #{doc_id} ho gaya. " + " ".join(warnings))
     except (ValueError, TypeError) as exc:
         conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
@@ -1757,20 +1940,21 @@ REPORTS.update({
            WHERE i.company_id=%s AND i.is_active=TRUE ORDER BY i.item_type,i.name""",
         ["Item", "Type", "Category", "Unit", "HSN", "GST%", "MRP", "Selling",
          "Purchase", "Avg Cost", "Barcode", "Stock", "Reorder Min", "Last GRN"]),
-    "item-sale-dept": ("Item Sale - Date / Department-wise",
-        """SELECT sl.created_at::date,COALESCE(d.name,'-'),i.name,sl.ref_type,
+    "item-sale-dept": ("Stock Transfer (Issue) - Date / Department-wise",
+        """SELECT sl.created_at::date,COALESCE(d.name,'-'),i.name,
+                  'Stock Transfer (Issue)', 
                   SUM(-sl.qty_change),SUM(COALESCE(sl.amount,0))
            FROM stock_ledger sl JOIN items i ON i.id=sl.item_id
            LEFT JOIN departments d ON d.id=sl.department_id
-           WHERE sl.company_id=%s AND sl.ref_type IN ('ISSUE','SALE','TRANSFER')
+           WHERE sl.company_id=%s AND sl.ref_type IN ('ISSUE','SALE','TRANSFER','TRANSFER_EDIT')
              AND sl.created_at::date BETWEEN %s AND %s
-           GROUP BY sl.created_at::date,d.name,i.name,sl.ref_type
+           GROUP BY sl.created_at::date,d.name,i.name
            ORDER BY sl.created_at::date DESC,i.name""",
         ["Date", "Department", "Item", "Type", "Qty", "Amount"]),
-    "item-sale-overall": ("Item Sale - Overall",
+    "item-sale-overall": ("Stock Transfer (Issue) - Overall",
         """SELECT i.name,i.unit,SUM(-sl.qty_change),SUM(COALESCE(sl.amount,0)),
                   COUNT(*) FROM stock_ledger sl JOIN items i ON i.id=sl.item_id
-           WHERE sl.company_id=%s AND sl.ref_type IN ('ISSUE','SALE','TRANSFER')
+           WHERE sl.company_id=%s AND sl.ref_type IN ('ISSUE','SALE','TRANSFER','TRANSFER_EDIT')
              AND sl.created_at::date BETWEEN %s AND %s
            GROUP BY i.name,i.unit ORDER BY SUM(-sl.qty_change) DESC""",
         ["Item", "Unit", "Total Qty Sold/Issued", "Total Amount", "Entries"]),
@@ -1782,11 +1966,11 @@ REPORTS.update({
            WHERE g.company_id=%s AND COALESCE(g.invoice_date,g.grn_date) BETWEEN %s AND %s
            ORDER BY COALESCE(g.invoice_date,g.grn_date) DESC,i.name""",
         ["Date", "Supplier", "Item", "Qty", "Free", "Rate", "Total"]),
-    "department-issue-summary": ("Department Issue Summary",
+    "department-issue-summary": ("Department (Customer) Stock Transfer (Issue) Summary",
         """SELECT COALESCE(d.name,'-'),COUNT(DISTINCT sl.ref_id),SUM(-sl.qty_change),
                   SUM(COALESCE(sl.amount,0))
            FROM stock_ledger sl LEFT JOIN departments d ON d.id=sl.department_id
-           WHERE sl.company_id=%s AND sl.ref_type IN ('ISSUE','SALE','TRANSFER')
+           WHERE sl.company_id=%s AND sl.ref_type IN ('ISSUE','SALE','TRANSFER','TRANSFER_EDIT')
              AND sl.created_at::date BETWEEN %s AND %s
            GROUP BY d.name ORDER BY d.name""",
         ["Department", "Documents", "Qty", "Amount"]),
@@ -1797,11 +1981,13 @@ REPORTS.update({
            WHERE g.company_id=%s AND COALESCE(g.invoice_date,g.grn_date) BETWEEN %s AND %s
            GROUP BY COALESCE(s.name,g.supplier_name,'-') ORDER BY SUM(g.invoice_amount) DESC""",
         ["Supplier", "Bills", "Total Purchase", "Last Bill"]),
-    "customer-outstanding": ("Customer Outstanding",
-        """SELECT code,name,phone,credit_limit,outstanding FROM customers
-           WHERE company_id=%s AND is_active=TRUE AND COALESCE(outstanding,0)<>0
+    "customer-outstanding": ("Department (Customer) Outstanding",
+        """SELECT code,name,COALESCE(phone,incharge_phone),credit_limit,
+                  outstanding FROM departments
+           WHERE company_id=%s AND is_active=TRUE
+             AND COALESCE(outstanding,0)<>0
            ORDER BY outstanding DESC""",
-        ["Code", "Customer", "Phone", "Credit Limit", "Outstanding"]),
+        ["Code", "Department (Customer)", "Phone", "Credit Limit", "Outstanding"]),
     "day-book": ("Day Book (sab movement ek jagah)",
         """SELECT sl.created_at::date,i.name,sl.ref_type,sl.qty_change,
                   COALESCE(sl.amount,0),sl.balance_after,sl.remarks
@@ -1809,12 +1995,13 @@ REPORTS.update({
            WHERE sl.company_id=%s AND sl.created_at::date BETWEEN %s AND %s
            ORDER BY sl.id DESC LIMIT 1000""",
         ["Date", "Item", "Ref", "Qty Change", "Amount", "Balance", "Remarks"]),
-    "indent-status": ("Indent / Issue Status",
-        """SELECT i.id,COALESCE(i.doc_type,'INDENT'),i.indent_date,d.name,i.status,
+    "indent-status": ("Stock Transfer (Issue) Status",
+        """SELECT i.id,'Stock Transfer (Issue)',
+                  COALESCE(i.issued_at::date,i.indent_date),d.name,i.status,
                   COALESCE(i.total_amount,0),COALESCE(u.full_name,u.user_id)
            FROM indents i JOIN departments d ON d.id=i.department_id
            JOIN users u ON u.id=i.created_by
-           WHERE i.company_id=%s AND i.indent_date BETWEEN %s AND %s
+           WHERE i.company_id=%s AND COALESCE(i.issued_at::date,i.indent_date) BETWEEN %s AND %s
            ORDER BY i.id DESC LIMIT 500""",
         ["Doc", "Type", "Date", "Department", "Status", "Amount", "By"]),
 })
@@ -1875,10 +2062,15 @@ def hidden_feature(key):
             elif key == "loyalty":
                 cid = int(request.form["customer_id"])
                 validate_company_refs(cur, user, customer_id=cid)
-                cur.execute("""INSERT INTO loyalty_members (company_id,customer_id,points)
-                               VALUES (%s,%s,%s) ON CONFLICT (company_id,customer_id)
-                               DO UPDATE SET points=loyalty_members.points+EXCLUDED.points""",
+                cur.execute("""INSERT INTO loyalty_members
+                               (company_id,department_id,points)
+                               VALUES (%s,%s,%s)""",
                             (user["company_id"], cid, int(request.form.get("points") or 0)))
+                cur.execute("""UPDATE departments
+                               SET loyalty_points=COALESCE(loyalty_points,0)+%s
+                               WHERE id=%s AND company_id=%s""",
+                            (int(request.form.get("points") or 0), cid,
+                             user["company_id"]))
                 note = "Points add ho gaye"
             elif key == "aggregator_orders":
                 cur.execute("""INSERT INTO aggregator_orders
@@ -1938,11 +2130,12 @@ def hidden_feature(key):
                  "Suggest Order": max(i["reorder_min"] * 2 - i["stock"], 0)}
                 for i in items if i["reorder_min"] and i["stock"] <= i["reorder_min"]]
     elif key == "loyalty":
-        cur.execute("""SELECT c.name,lm.points FROM loyalty_members lm
-                       JOIN customers c ON c.id=lm.customer_id
-                       WHERE lm.company_id=%s ORDER BY lm.points DESC""",
+        cur.execute("""SELECT name,COALESCE(loyalty_points,0) FROM departments
+                       WHERE company_id=%s AND is_active=TRUE
+                       ORDER BY loyalty_points DESC""",
                     (user["company_id"],))
-        rows = [{"Customer": r[0], "Points": r[1]} for r in cur.fetchall()]
+        rows = [{"Department (Customer)": r[0], "Points": r[1]}
+                for r in cur.fetchall()]
     elif key == "aggregator_orders":
         cur.execute("""SELECT platform,order_no,amount,status,order_date
                        FROM aggregator_orders WHERE company_id=%s ORDER BY id DESC LIMIT 50""",
@@ -1967,7 +2160,8 @@ def hidden_feature(key):
                     (user["company_id"],))
         rows = [{"Bill": r[0], "Date": str(r[1]), "Total": float(r[2] or 0),
                  "GST": float(r[3] or 0)} for r in cur.fetchall()]
-    cur.execute("SELECT id,name FROM customers WHERE company_id=%s AND is_active=TRUE ORDER BY name",
+    cur.execute("""SELECT id,name FROM departments WHERE company_id=%s
+                   AND is_active=TRUE AND LOWER(name)<>'store' ORDER BY name""",
                 (user["company_id"],))
     customers = [{"id": r[0], "name": r[1]} for r in cur.fetchall()]
     cur.close(); conn.close()

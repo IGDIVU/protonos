@@ -37,6 +37,67 @@ def get_db():
     return conn
 
 
+# ---- Master code series (Boss: code automatic 1,2,3...) ----
+# Har master mein naya record banate time code khud agla number le le:
+# usi company ke existing NUMERIC codes ke max+1. Purane text codes
+# (CHINES, JUICE jaise) waise hi rehte hain, series unse takrati nahi.
+# User chahe to code badal sakta hai; khali bheja to server auto deta hai.
+CODE_TABLES = {
+    "items", "departments", "suppliers", "customers", "item_categories",
+    "customer_categories", "distributor_categories", "manufacturers",
+    "areas", "tender_modes", "godowns", "dining_tables", "staff",
+    "salesmen", "counters", "unit_conversions", "expense_categories",
+}
+CODE_COLUMNS = {"code", "hsn_code"}
+
+
+def _code_target(table, column):
+    if table not in CODE_TABLES and table != "gst_masters":
+        raise ValueError(f"Code series is table par nahi hai: {table}")
+    if column not in CODE_COLUMNS:
+        raise ValueError(f"Code column galat hai: {column}")
+    return table, column
+
+
+def next_master_code(cur, table, company_id, column="code"):
+    """Agla auto code (string) — existing numeric codes ke max+1, per company."""
+    table, column = _code_target(table, column)
+    cur.execute(
+        f"""SELECT COALESCE(MAX({column}::bigint), 0) + 1 FROM {table}
+            WHERE company_id=%s AND {column} ~ '^[0-9]+$'""", (company_id,))
+    return str(cur.fetchone()[0])
+
+
+def resolve_master_code(cur, table, company_id, raw_code, column="code",
+                        exclude_id=None):
+    """Save ke time code pakka karo.
+
+    Khali code -> auto agla number (advisory lock se do log ek saath
+    banayein to bhi duplicate nahi). User ne code diya aur wo pehle se
+    hai -> friendly error agle khali number ke saath. Edit mein apna
+    purana code chalega (exclude_id).
+    """
+    table, column = _code_target(table, column)
+    cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                (f"code:{table}:{company_id}",))
+    code = str(raw_code or "").strip().upper()
+    if not code:
+        return next_master_code(cur, table, company_id, column)
+    sql = (f"SELECT id FROM {table} WHERE company_id=%s "
+           f"AND UPPER(COALESCE({column},''))=%s")
+    params = [company_id, code]
+    if exclude_id:
+        sql += " AND id<>%s"
+        params.append(exclude_id)
+    cur.execute(sql, params)
+    if cur.fetchone():
+        nxt = next_master_code(cur, table, company_id, column)
+        raise ValueError(
+            f"Code {code} pehle se hai — agla khali code {nxt} hai, "
+            f"wo use karo ya code khali chhod do, khud bhar jayega")
+    return code
+
+
 def _table_exists(cur, name):
     cur.execute("SELECT to_regclass(%s)", (name,))
     return bool(cur.fetchone()[0])
@@ -769,5 +830,167 @@ def _run_migrations(conn):
             cur.execute("ALTER TABLE items ADD COLUMN IF NOT EXISTS "
                         "alias_name VARCHAR(150)")
         cur.execute("INSERT INTO app_schema_migrations (version) VALUES (8) ON CONFLICT DO NOTHING")
+        conn.commit()
+
+    # ---- v9: Boss live-mobile round (additive, fail-safe) ----
+    # 1) Customer = Department ek hi master: customers ke purane records
+    #    departments mein merge (data delete NAHI, customers table waise hi
+    #    rehti hai, department_id se mapping; references repoint).
+    # 2) Indent issue ki asal date (issued_at) taaki aaj ka issue aaj ki
+    #    report mein dikhe, chahe mang kal ki ho.
+    # 3) Conversion master par code column (auto series ke liye).
+    cur.execute("SELECT to_regclass('companies')")
+    if cur.fetchone()[0]:
+        if _table_exists(cur, "departments"):
+            for col in ("phone VARCHAR(30)", "email VARCHAR(150)",
+                        "address TEXT", "address2 TEXT", "address3 TEXT",
+                        "pincode VARCHAR(12)", "area_id INT",
+                        "customer_category_id INT",
+                        "activity_status VARCHAR(20) DEFAULT 'ACTIVE'",
+                        "alt_phone VARCHAR(30)",
+                        "contact_person VARCHAR(100)",
+                        "pan_no VARCHAR(20)", "state VARCHAR(100)",
+                        "gst_no VARCHAR(30)",
+                        "gst_reg_type VARCHAR(20) DEFAULT 'REGULAR'",
+                        "aadhar_no VARCHAR(20)",
+                        "location_type VARCHAR(20) DEFAULT 'LOCAL'",
+                        "tds_tcs_rate NUMERIC(5,2) DEFAULT 0",
+                        "tds_from_first_bill VARCHAR(5) DEFAULT 'NO'",
+                        "tds_not_applicable VARCHAR(5) DEFAULT 'NO'",
+                        "tds_na_reason VARCHAR(255)",
+                        "credit_days INT DEFAULT 0",
+                        "discount_percent NUMERIC(5,2) DEFAULT 0",
+                        "price_level VARCHAR(20) DEFAULT 'RETAIL'",
+                        "birthday DATE", "anniversary DATE",
+                        "wallet_balance NUMERIC(12,2) DEFAULT 0",
+                        "loyalty_points INT DEFAULT 0"):
+                cur.execute(f"ALTER TABLE departments ADD COLUMN IF NOT EXISTS {col}")
+        if _table_exists(cur, "customers"):
+            cur.execute("ALTER TABLE customers ADD COLUMN IF NOT EXISTS "
+                        "department_id INT REFERENCES departments(id)")
+        for tbl in ("customer_ledger", "loyalty_transactions",
+                    "loyalty_members"):
+            if _table_exists(cur, tbl):
+                cur.execute(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS "
+                            "department_id INT REFERENCES departments(id)")
+        if _table_exists(cur, "unit_conversions"):
+            cur.execute("ALTER TABLE unit_conversions ADD COLUMN IF NOT "
+                        "EXISTS code VARCHAR(30)")
+        if _table_exists(cur, "expense_categories"):
+            cur.execute("ALTER TABLE expense_categories ADD COLUMN IF NOT "
+                        "EXISTS code VARCHAR(30)")
+        if _table_exists(cur, "indents"):
+            cur.execute("ALTER TABLE indents ADD COLUMN IF NOT EXISTS "
+                        "issued_at TIMESTAMP")
+            # Purane issued indents: stock_ledger ke ISSUE movement se
+            # asal issue date, warna indent_date.
+            if _table_exists(cur, "stock_ledger"):
+                cur.execute("""UPDATE indents i SET issued_at=COALESCE(
+                    (SELECT MAX(sl.created_at) FROM stock_ledger sl
+                     WHERE sl.company_id=i.company_id AND sl.ref_id=i.id
+                       AND sl.ref_type='ISSUE'),
+                    i.indent_date::timestamp)
+                    WHERE i.issued_at IS NULL
+                      AND (i.status='ISSUED'
+                           OR EXISTS (SELECT 1 FROM stock_ledger sl2
+                                      WHERE sl2.company_id=i.company_id
+                                        AND sl2.ref_id=i.id
+                                        AND sl2.ref_type='ISSUE'))""")
+        conn.commit()
+
+        # Customer -> Department merge (sirf unmapped customers; dobara
+        # migration chale to outstanding dobara nahi judta).
+        if _table_exists(cur, "customers") and _table_exists(cur, "departments"):
+            # Customer ke saare fields department par (credit/GST/loyalty…)
+            copy_fields = ["code", "phone", "email", "address", "address2",
+                           "address3", "city", "pincode", "landmark",
+                           "area_id", "customer_category_id",
+                           "activity_status", "alt_phone", "contact_person",
+                           "remarks", "pan_no", "state", "gst_no",
+                           "gst_reg_type", "aadhar_no", "location_type",
+                           "tds_tcs_rate", "tds_from_first_bill",
+                           "tds_not_applicable", "tds_na_reason",
+                           "credit_days", "discount_percent", "price_level",
+                           "birthday", "anniversary", "wallet_balance",
+                           "loyalty_points"]
+            cur.execute("SELECT column_name FROM information_schema.columns "
+                        "WHERE table_name='customers'")
+            cust_cols = {r[0] for r in cur.fetchall()}
+            copy_fields = [f for f in copy_fields if f in cust_cols]
+            cur.execute(f"""SELECT id,company_id,name,credit_limit,outstanding,
+                                   is_active,{','.join(copy_fields)}
+                            FROM customers WHERE department_id IS NULL
+                            ORDER BY id""")
+            pending_customers = cur.fetchall()
+            for row in pending_customers:
+                cust_id, cid, name = row[0], row[1], row[2]
+                credit_limit, outstanding, is_active = row[3], row[4], row[5]
+                vals = dict(zip(copy_fields, row[6:]))
+                cur.execute("""SELECT id FROM departments
+                               WHERE company_id=%s
+                                 AND LOWER(name)=LOWER(%s)
+                               ORDER BY is_active DESC, id LIMIT 1""",
+                            (cid, name))
+                found = cur.fetchone()
+                if found:
+                    dept_id = found[0]
+                    # Khali fields customer se bharo (department ki apni
+                    # bhari hui value nahi badlegi), outstanding jodo —
+                    # ek hi baar, mapping ke baad customer dobara nahi aata.
+                    # Text fields: khali string bhi khali maano.
+                    # Number/date/int fields: sirf NULL khali hai.
+                    text_fields = {
+                        "code", "phone", "email", "address", "address2",
+                        "address3", "city", "pincode", "landmark",
+                        "activity_status", "alt_phone", "contact_person",
+                        "remarks", "pan_no", "state", "gst_no",
+                        "gst_reg_type", "aadhar_no", "location_type",
+                        "tds_from_first_bill", "tds_not_applicable",
+                        "tds_na_reason", "price_level"}
+                    sets, params = [], []
+                    for f in copy_fields:
+                        if f in text_fields:
+                            sets.append(
+                                f"{f}=COALESCE(NULLIF({f},''),%s)")
+                        else:
+                            sets.append(f"{f}=COALESCE({f},%s)")
+                        params.append(vals[f])
+                    cur.execute(
+                        "UPDATE departments SET " + ",".join(sets) +
+                        """, credit_limit=GREATEST(COALESCE(credit_limit,0),%s),
+                            outstanding=COALESCE(outstanding,0)+%s
+                            WHERE id=%s""",
+                        params + [credit_limit or 0, outstanding or 0, dept_id])
+                else:
+                    cols = ["company_id", "name", "credit_limit",
+                            "outstanding", "is_active", "dept_type"] + copy_fields
+                    cur.execute(
+                        f"INSERT INTO departments ({','.join(cols)}) VALUES "
+                        f"({','.join(['%s'] * len(cols))}) RETURNING id",
+                        [cid, name, credit_limit or 0, outstanding or 0,
+                         True if is_active is None else is_active, "OTHER"] +
+                        [vals[f] for f in copy_fields])
+                    dept_id = cur.fetchone()[0]
+                cur.execute("UPDATE customers SET department_id=%s WHERE id=%s",
+                            (dept_id, cust_id))
+            # References repoint (purane customer_id waise hi rehte hain,
+            # department_id bhi bhar jata hai — data kahin nahi udta).
+            if _table_exists(cur, "sales_bills"):
+                cur.execute("""UPDATE sales_bills b SET department_id=c.department_id
+                               FROM customers c
+                               WHERE b.customer_id=c.id
+                                 AND b.department_id IS NULL
+                                 AND c.department_id IS NOT NULL""")
+            for tbl in ("customer_ledger", "loyalty_transactions",
+                        "loyalty_members"):
+                if _table_exists(cur, tbl):
+                    cur.execute(f"""UPDATE {tbl} t SET department_id=c.department_id
+                                    FROM customers c
+                                    WHERE t.customer_id=c.id
+                                      AND t.department_id IS NULL
+                                      AND c.department_id IS NOT NULL""")
+            conn.commit()
+        cur.execute("INSERT INTO app_schema_migrations (version) VALUES (9) "
+                    "ON CONFLICT DO NOTHING")
         conn.commit()
     cur.close()

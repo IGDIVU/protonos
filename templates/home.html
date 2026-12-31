@@ -43,7 +43,7 @@
   {% endif %}
 
   <div class="cat-tabs" id="typeTabs">
-    <button class="cat-tab active" data-type="STORE">🛒 Store Indent</button>
+    <button class="cat-tab active" data-type="STORE">🚚 Store Mang (Stock Transfer (Issue))</button>
     <button class="cat-tab" data-type="VEG">🥬 Veg Order</button>
   </div>
 
@@ -221,8 +221,8 @@
 
     function renderIndents(rows) {
       const el = document.getElementById('deptContent');
-      let html = `<h3>Date: ${selectedDate} — ${currentType === 'VEG' ? 'Veg Order' : 'Store Indent'}</h3>`;
-      if (!rows.length) html += `<p class="empty">No ${currentType === 'VEG' ? 'Veg Order' : 'Store Indent'} for this date.</p>`;
+      let html = `<h3>Date: ${selectedDate} — ${currentType === 'VEG' ? 'Veg Order' : 'Store Mang'}</h3>`;
+      if (!rows.length) html += `<p class="empty">No ${currentType === 'VEG' ? 'Veg Order' : 'Store Mang'} for this date.</p>`;
       else {
         html += `<ul class="indent-list">`;
         rows.forEach(r => {

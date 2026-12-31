@@ -1,23 +1,17 @@
-<!-- GoFrugal-jaisa upar ka menu bar — Admin + Store dono dashboard par.
+<!-- Menu bar — Admin + Store dashboard par, har option SIRF EK BAAR.
+     Role ke hisaab se: store ko roz ka kaam, gehri setting, staff-salary,
+     accounts, system sirf admin/owner ko (route par bhi rok hai).
      Rang/layout style.css ke --dash-* variables se badalta hai. -->
-<nav class="dash-menubar" aria-label="Main menu">
+<nav class="dash-menubar no-print" aria-label="Main menu">
   <div class="dash-menu">
-    <button type="button">👥 Customer ▾</button>
+    <button type="button">🚚 Stock Transfer (Issue) ▾</button>
     <div class="dash-dropdown">
-      <a href="/admin/departments">🏢 Departments (Customer)</a>
-      <a href="/masters-pro/customers">👤 Customer Master</a>
-      <a href="/masters-pro/departments">🗂️ Department Master</a>
-      <a href="/crm/loyalty">🎁 CRM + Loyalty</a>
-    </div>
-  </div>
-  <div class="dash-menu">
-    <button type="button">🚚 Sales / Transfer ▾</button>
-    <div class="dash-dropdown">
-      <a href="/store/transfer">🧾 Bill Entry / Stock Transfer</a>
-      <a href="/store/transfer/bills">👁️ View Bills / Bill Edit</a>
+      <a href="/store/transfer">🧾 Stock Transfer (Issue) — Bill Entry</a>
+      <a href="/store/transfer/bills">👁️ Stock Transfer (Issue) List</a>
       <a href="/store/transfer/bills?status=HOLD">↩️ Recall (Hold Bills)</a>
       <a href="/billing">💳 Billing / POS</a>
-      <a href="/ops/tables">🍽️ Tables + KOT</a>
+      <a href="/ops/kot">🍽️ KOT</a>
+      {% if role == 'admin' %}<a href="/ops/tables">🪑 Table Master</a>{% endif %}
     </div>
   </div>
   <div class="dash-menu">
@@ -38,36 +32,47 @@
       <a href="/ops/stock-audit">🔍 Stock Audit / Physical Count</a>
       <a href="/store/stock-adjustment">⚖️ Adjustment / Wastage</a>
       <a href="/store/reorder">🔔 Reorder List</a>
-      <a href="/ops/godowns">🏬 Godown / Transfer</a>
-      <a href="/masters-pro/items">🏷️ Item Master</a>
+      <a href="/ops/godown-stock">🏬 Godown Stock / Transfer</a>
+      {% if role == 'admin' %}<a href="/ops/godowns">🏬 Godown Master</a>{% endif %}
       <a href="/store/barcode">🏷️ Barcode Labels</a>
     </div>
   </div>
+  <div class="dash-menu">
+    <button type="button">🗂️ Masters ▾</button>
+    <div class="dash-dropdown">
+      <a href="/masters-pro/items">🏷️ Item Master</a>
+      <a href="/masters-pro/departments">🏢 Department (Customer) Master</a>
+      {% if role == 'admin' %}
+      <a href="/masters-pro">🗂️ All Masters (gehri setting)</a>
+      {% endif %}
+    </div>
+  </div>
+  {% if role == 'admin' %}
   <div class="dash-menu">
     <button type="button">🧮 Accounts ▾</button>
     <div class="dash-dropdown">
       <a href="/accounts/expenses">🧮 Expenses / Accounts</a>
       <a href="/staff">👨‍🍳 Staff + Salary</a>
-      <a href="/ops/session">💵 Cashier Shift</a>
+      <a href="/crm/loyalty">🎁 CRM + Loyalty</a>
       <a href="/ops/approvals">✅ Approvals</a>
     </div>
   </div>
+  {% endif %}
   <div class="dash-menu">
     <button type="button">📊 Reports ▾</button>
     <div class="dash-dropdown">
       <a href="/reports">📊 All Reports</a>
-      <a href="/reports/advanced">📈 Advanced Reports</a>
+      {% if role == 'admin' %}<a href="/reports/advanced">📈 Advanced Reports</a>{% endif %}
       <a href="/store/reports">📈 Store Reports</a>
+      <a href="/ops/session">💵 Cashier Shift</a>
     </div>
   </div>
   <div class="dash-menu">
     <button type="button">🛠️ Tools ▾</button>
     <div class="dash-dropdown">
-      <a href="/masters-pro">🗂️ All Masters</a>
-      <a href="/admin/users">👥 Users</a>
-      <a href="/store/indent">📝 Department Indent</a>
-      <a href="/store/unified">🔁 Indent / Issue</a>
-      <a href="/settings">⚙️ Settings</a>
+      <a href="/store/orders">🗓️ Orders</a>
+      {% if role == 'admin' %}<a href="/admin/users">👥 Users</a>{% endif %}
+      <a href="/settings">⚙️ Settings{% if role != 'admin' %} (apna PIN / theme){% endif %}</a>
     </div>
   </div>
   <div class="dash-menu">

@@ -14,7 +14,7 @@ from decimal import Decimal
 from flask import (Blueprint, flash, redirect, render_template, request,
                    url_for)
 
-from db import get_db
+from db import get_db, next_master_code, resolve_master_code
 from pro_common import audit, dec, money, require, rows_to_dicts
 from ui_helpers import friendly_error
 
@@ -409,7 +409,8 @@ def _create_approval(cur, user, approval_type, entity, entity_id, title,
 # --------------------------------------------------------------------------
 @bp.route("/ops/tables", methods=["GET", "POST"])
 def ops_tables():
-    user = _guard(module="kot_tables")
+    # Table Master gehri setting hai — sirf admin/owner.
+    user = _guard(module="kot_tables", roles=("admin",))
     if not user:
         return _login()
     conn = get_db(); cur = conn.cursor()
@@ -422,9 +423,12 @@ def ops_tables():
             if action == "add":
                 if not name:
                     raise ValueError("Table ka naam daalo")
-                cur.execute("""INSERT INTO dining_tables (company_id,name,seats,area)
-                               VALUES (%s,%s,%s,%s) RETURNING id""",
-                            (user["company_id"], name, seats, area))
+                code = resolve_master_code(cur, "dining_tables",
+                                           user["company_id"],
+                                           request.form.get("code", ""))
+                cur.execute("""INSERT INTO dining_tables (company_id,code,name,seats,area)
+                               VALUES (%s,%s,%s,%s,%s) RETURNING id""",
+                            (user["company_id"], code, name, seats, area))
                 audit(cur, user, "CREATE", "dining_tables", cur.fetchone()[0], name)
                 flash(f"Table '{name}' ban gaya ✅")
             elif action == "edit":
@@ -473,7 +477,11 @@ def ops_tables():
         else:
             t["live_status"] = "FREE"
     cur.close(); conn.close()
-    return render_template("ops_tables.html", tables=tables, user=user)
+    conn = get_db(); cur = conn.cursor()
+    nxt = next_master_code(cur, "dining_tables", user["company_id"])
+    cur.close(); conn.close()
+    return render_template("ops_tables.html", tables=tables, user=user,
+                           next_code=nxt)
 
 
 @bp.route("/ops/kot", methods=["GET", "POST"])
@@ -1363,7 +1371,8 @@ def ops_po_suggest():
 # --------------------------------------------------------------------------
 @bp.route("/ops/godowns", methods=["GET", "POST"])
 def ops_godowns():
-    user = _guard(module="godown_transfer")
+    # Godown Master gehri setting hai — sirf admin/owner.
+    user = _guard(module="godown_transfer", roles=("admin",))
     if not user:
         return _login()
     conn = get_db(); cur = conn.cursor()
@@ -1375,9 +1384,12 @@ def ops_godowns():
             if not name:
                 raise ValueError("Godown ka naam daalo")
             if action == "add":
-                cur.execute("""INSERT INTO godowns (company_id,name,address,is_main)
-                               VALUES (%s,%s,%s,%s) RETURNING id""",
-                            (user["company_id"], name, address,
+                code = resolve_master_code(cur, "godowns",
+                                           user["company_id"],
+                                           request.form.get("code", ""))
+                cur.execute("""INSERT INTO godowns (company_id,code,name,address,is_main)
+                               VALUES (%s,%s,%s,%s,%s) RETURNING id""",
+                            (user["company_id"], code, name, address,
                              request.form.get("is_main") == "1"))
                 godown_id = cur.fetchone()[0]
                 if request.form.get("is_main") == "1":
@@ -1415,7 +1427,11 @@ def ops_godowns():
                       ORDER BY g.is_main DESC, g.name""",
                      (user["company_id"], user["company_id"]))
     cur.close(); conn.close()
-    return render_template("ops_godowns.html", godowns=godowns, user=user)
+    conn = get_db(); cur = conn.cursor()
+    nxt = next_master_code(cur, "godowns", user["company_id"])
+    cur.close(); conn.close()
+    return render_template("ops_godowns.html", godowns=godowns, user=user,
+                           next_code=nxt)
 
 
 @bp.route("/ops/godown-stock")
@@ -1718,7 +1734,7 @@ def ops_stock_audit():
 # --------------------------------------------------------------------------
 @bp.route("/ops/approvals")
 def ops_approvals():
-    user = _guard(module="approvals")
+    user = _guard(module="approvals", roles=("admin",))
     if not user:
         return _login()
     conn = get_db(); cur = conn.cursor()

@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-31 — Boss live-mobile round (v9, push Boss approval ke baad)
+- Tender popup page khulte hi khul jata tha (`hidden` + inline
+  `display:flex` — inline jeet gaya). Ab `[hidden]` hamesha jeet-ta hai,
+  popup sirf Save dabane par khulta hai. GRN ke distributor/load popup bhi.
+- Mobile 360-430px: label+field saath, form grid ek column, table wrapper
+  scroll, topbar/menu scroll, touch target 44px, dashboard 2/1 column.
+- Code automatic: har master mein naya record code khud agla number
+  1,2,3 series mein (per company, numeric max+1; purane text code safe).
+  Khali bheja to server auto, duplicate par friendly error + agla code.
+- Sale/Issue/Stock Transfer/Indent = ek naam **Stock Transfer (Issue)**.
+  List/register/detail/dashboard sab merged; kal ki mang aaj issue ho to
+  aaj ke report mein (`indents.issued_at`). Purani entries delete nahi.
+- Customer + Department = ek master **Department (Customer)**. Migration
+  v9 purane customers ko department mein merge karta hai (same naam wala
+  judta hai, naya banta hai; phone/GST/credit/outstanding safe, bill/ledger
+  references repoint, rerun par outstanding dobara nahi judta). Customer
+  master ke purane link department par redirect.
+- Dashboard duplicate khatam: quick-actions/top-tools/cards/bottom-nav hat
+  gaye, menubar mein har option ek baar (admin/store alag menu).
+- Print sirf data: `@media print` menu/buttons/form/dashboard chhupata hai;
+  bill/GRN slip (company, no, date, department/supplier, items, totals) aur
+  report header ke saath saaf print.
+- Role sahi jagah: store ko sirf roz ka kaam (transfer, purchase, stock,
+  reports, item/department/supplier). Area/Tender/Godown/Table/Staff/
+  GST-HSN/Conversion/SalesMan/Counter/category jaise gehri master setting,
+  staff/salary, accounts/CRM, approvals, users, company setting sirf
+  admin/owner — link se bhi band (route par rok, friendly message).
+  Kitchen/veg ko sirf unki mang/veg order.
+- Test: 149 pytest pass; asal Postgres (purani schema se migration samet)
+  43/43 pass, 86 routes x 4 role sweep mein koi 500 nahi.
+
 ## 2026-12-30 — Boss live feedback round + dashboard redesign (v8)
 - Departments hi customer: Direct Sale ab **Bill Entry / Stock Transfer**
   (`/store/transfer`, purana `/store/sale` bhi chalta hai). Customer

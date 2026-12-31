@@ -14,12 +14,14 @@ def read(path):
 class TransferScreenTests(unittest.TestCase):
     def test_bill_entry_flow_markers(self):
         body = read("templates/store_transfer.html")
-        for marker in ("Customer Details", "Shipping Details", "Tot Qty",
-                       "Position", "Save Cash", "Quick Add Customer",
+        for marker in ("Department (Customer) Details", "Shipping Details",
+                       "Tot Qty", "Position", "Save Cash",
+                       "Quick Add Department (Customer)",
                        "Cash Discount", "View Bills", "Clear Screen",
                        "Reprint Bill", "Recall", "Hold Bill", "Tender",
                        "Credit Sale", "RRN", "Surcharge", "Tender Amount",
-                       "Change", "Save [No Print]", "Issue to Kitchen",
+                       "Change", "Save [No Print]", "Pending Mang",
+                       "Stock Transfer (Issue)",
                        "data-item-picker", "SalesMan", "Dis%"):
             self.assertIn(marker, body, marker)
 
@@ -32,9 +34,11 @@ class TransferScreenTests(unittest.TestCase):
     def test_old_item_master_links_redirect(self):
         app_src = read("app.py")
         self.assertIn('redirect("/masters-pro/items")', app_src)
+        # Option ek baar menubar mein hai, dashboard file mein repeat nahi
+        self.assertIn("/masters-pro/items", read("templates/_menubar.html"))
         for tpl in ("templates/admin_home.html", "templates/store_home.html"):
-            self.assertIn("/masters-pro/items", read(tpl), tpl)
             self.assertNotIn('href="/admin/items"', read(tpl), tpl)
+            self.assertNotIn('href="/masters-pro/items"', read(tpl), tpl)
 
 
 class PurchaseEntryTests(unittest.TestCase):
@@ -69,8 +73,9 @@ class PurchaseEntryTests(unittest.TestCase):
 class DashboardRedesignTests(unittest.TestCase):
     def test_menubar_has_all_menus(self):
         body = read("templates/_menubar.html")
-        for menu in ("Customer", "Sales / Transfer", "Purchase", "Inventory",
-                     "Accounts", "Reports", "Tools", "Help"):
+        for menu in ("Stock Transfer (Issue)", "Purchase", "Inventory",
+                     "Masters", "Accounts", "Reports", "Tools", "Help",
+                     "Department (Customer) Master"):
             self.assertIn(menu, body, menu)
 
     def test_both_dashboards_use_menubar_and_charts(self):
@@ -79,9 +84,12 @@ class DashboardRedesignTests(unittest.TestCase):
             self.assertIn('_menubar.html', body, tpl)
             self.assertIn("Favourites", body, tpl)
             self.assertIn("Recently Viewed", body, tpl)
-            self.assertIn("quick-actions", body, tpl)
+            # Duplicate quick-actions/top-tools/bottom-nav hat gaye
+            self.assertNotIn("quick-actions", body, tpl)
+            self.assertNotIn("top-tools", body, tpl)
+            self.assertNotIn("bottom-nav", body, tpl)
             self.assertIn("trendChart", body, tpl)
-            self.assertIn("Aaj ka Transfer", body, tpl)
+            self.assertIn("Aaj ka Stock Transfer (Issue)", body, tpl)
 
     def test_dashboard_colours_are_variables(self):
         css = read("static/css/style.css")

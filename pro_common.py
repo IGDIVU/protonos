@@ -56,11 +56,16 @@ def current_user():
 
 
 def user_perms(user_pk):
-    conn = get_db(); cur = conn.cursor()
-    cur.execute("SELECT permission FROM user_permissions WHERE user_id=%s", (user_pk,))
-    perms = [r[0] for r in cur.fetchall()]
-    cur.close(); conn.close()
-    return perms
+    try:
+        conn = get_db(); cur = conn.cursor()
+        cur.execute("SELECT permission FROM user_permissions WHERE user_id=%s",
+                    (user_pk,))
+        perms = [r[0] for r in cur.fetchall()]
+        cur.close(); conn.close()
+        return perms
+    except Exception:
+        # Permission check fail = access band (fail-safe), 500 nahi
+        return []
 
 
 def module_enabled(cur, company_id, key):

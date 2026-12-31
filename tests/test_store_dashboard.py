@@ -14,7 +14,13 @@ class StoreDashboardTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Store Dashboard", response.data)
-        self.assertIn(b'href="/store/indent"', response.data)
+        # Indent alag entry nahi — ek hi Stock Transfer (Issue) entry
+        self.assertNotIn(b'href="/store/indent"', response.data)
+        self.assertEqual(response.data.count(b'href="/store/transfer"'), 1)
+        # Gehri setting store dashboard par nahi
+        for deep in (b"/masters-pro/areas", b"/staff", b"/accounts",
+                     b"/admin/users", b"/ops/approvals"):
+            self.assertNotIn(deep, response.data)
         self.assertIn(b'href="/store/reports"', response.data)
         self.assertIn(b'href="/masters-pro/items"', response.data)
         self.assertIn(b'href="/store/orders"', response.data)
@@ -45,10 +51,9 @@ class StoreDashboardTests(unittest.TestCase):
         with patch("app.current_user", return_value=user), patch("app.get_db", return_value=Connection()):
             response = app.test_client().get("/store/indent?date=2025-04-15&dept=7")
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(b"2025-04-15", response.data)
-        self.assertIn(b"Kitchen", response.data)
-        self.assertIn(b"dept=7", response.data)
+        # Duplicate entry point merge: seedha Stock Transfer (Issue) par
+        self.assertIn(response.status_code, (301, 302))
+        self.assertIn("/store/transfer", response.headers["Location"])
 
     def test_store_can_edit_auto_approved_veg_order_on_delivery_date(self):
         allowed = can_edit_indent(
@@ -143,7 +148,7 @@ class StoreDashboardTests(unittest.TestCase):
             def close(self):
                 pass
 
-        user = {"role": "store", "company_id": 1, "id": 1}
+        user = {"role": "admin", "company_id": 1, "id": 1}
         conn = Connection()
         with app.test_request_context("/admin/items/delete/12", method="POST"), \
                 patch("app.current_user", return_value=user), patch("app.get_db", return_value=conn):

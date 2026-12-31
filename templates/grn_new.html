@@ -11,7 +11,7 @@
   <header class="topbar">
     <a href="/home" class="brand-link">← Dashboard</a>
     <nav class="app-nav">
-      <a href="/store/transfer">🚚 Bill Entry</a>
+      <a href="/store/transfer">🚚 Stock Transfer (Issue)</a>
       <a href="/store/grn/new" class="active">📥 Purchase Entry</a>
       <a href="/store/grn">🧾 Purchase Bills</a>
       <a href="/store/stock">📦 Stock</a>
@@ -36,7 +36,7 @@
 
   <!-- ============ HEADER ============ -->
   <section id="grnHeader" class="add-form" style="display:block;">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem;">
+    <div class="form-grid">
       <label>Grn Type
         <select id="grnType">
           <option value="DIRECT">Direct</option>
@@ -71,7 +71,7 @@
         </select></label>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.7rem;margin-top:.7rem;">
+    <div class="form-grid" style="margin-top:.7rem;">
       <label>Dist Name
         <div style="display:flex;gap:.4rem;">
           <input type="text" id="distName" placeholder="Naam type karo / list kholo" style="flex:1;">
@@ -89,7 +89,7 @@
         </select></label>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem;margin-top:.7rem;">
+    <div class="form-grid" style="margin-top:.7rem;">
       <label>GRN No <input type="text" id="grnNo" value="{{ next_grn_no }}" readonly></label>
       <label>GRN Date <input type="date" id="grnDate" value="{{ today }}" required></label>
       <label>GRN Amount <input type="text" id="grnAmount" readonly value="0.00"></label>
@@ -98,7 +98,7 @@
       <label>Invoice Amt <input type="text" id="invoiceAmt" readonly value="0.00"></label>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.7rem;margin-top:.7rem;">
+    <div class="form-grid" style="margin-top:.7rem;">
       <label>Gross Amount <input type="text" id="grossTotal" readonly value="0.00"></label>
       <label>Rate Deductions <input type="number" id="rateDeductions" value="0" min="0" step="0.01"></label>
       <label>Scheme Discount <input type="number" id="schemeDiscount" value="0" min="0" step="0.01"></label>
@@ -119,9 +119,8 @@
   </section>
 
   <!-- Distributor List popup -->
-  <div id="distPopup" hidden style="position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.55);
-       display:flex;align-items:center;justify-content:center;padding:1rem;">
-    <div class="side-card" style="max-width:640px;width:100%;max-height:90vh;overflow:auto;">
+  <div id="distPopup" class="popup-overlay" hidden>
+    <div class="side-card popup-card wide">
       <h2>📋 Distributor List</h2>
       <input type="search" id="distSearch" placeholder="Naam ya code se dhundho…"
              style="width:100%;padding:.7rem;margin-bottom:.7rem;">
@@ -132,9 +131,8 @@
   </div>
 
   <!-- Load popup (Old Purchase / Temp / RN) -->
-  <div id="loadPopup" hidden style="position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.55);
-       display:flex;align-items:center;justify-content:center;padding:1rem;">
-    <div class="side-card" style="max-width:640px;width:100%;max-height:90vh;overflow:auto;">
+  <div id="loadPopup" class="popup-overlay" hidden>
+    <div class="side-card popup-card wide">
       <h2 id="loadTitle">Load</h2>
       <div id="loadList"></div>
       <button type="button" class="retail-btn secondary" id="loadCloseBtn" style="margin-top:.8rem;">Close</button>
@@ -144,7 +142,7 @@
   <!-- ============ ITEM SEARCH + GRID ============ -->
   <section class="add-form" style="display:block;margin:1rem 0;">
     <div style="display:flex;gap:.7rem;flex-wrap:wrap;align-items:end;">
-      <label style="flex:1;min-width:240px;">🔍 Item Search — naam/code/alias type karo, select karte hi grid mein add
+      <label style="flex:1;min-width:min(240px,100%);">🔍 Item Search — naam/code/alias type karo, select karte hi grid mein add
         <div class="item-picker" data-item-picker id="grnPicker">
           <input type="search" class="item-search-input" placeholder="Item ka naam type karo…" autocomplete="off">
           <input type="hidden" name="item_id">
@@ -159,7 +157,7 @@
     </div>
   </section>
 
-  <div style="overflow-x:auto;">
+  <div class="table-scroll">
     <table class="indent-table" id="billItems">
       <thead><tr>
         <th>Sno</th><th>Code</th><th>Name</th><th class="cat-col" hidden>Category</th>
@@ -176,7 +174,7 @@
   <!-- ============ PURCHASE HISTORY ============ -->
   <section style="margin-top:1.2rem;">
     <h2>🕘 Purchase History <small id="historyFor">(item select karne par last 10 transactions)</small></h2>
-    <div style="overflow-x:auto;">
+    <div class="table-scroll">
     <table class="indent-table" id="historyTable">
       <thead><tr><th>Tran No</th><th>TranDate</th><th>SupplierName</th>
       <th>InvoiceNo</th><th>InvoiceDate</th><th>Qty</th><th>Free</th>
@@ -189,7 +187,7 @@
 
   <!-- ============ FOOTER ============ -->
   <section class="add-form" style="display:block;margin-top:1rem;">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.7rem;">
+    <div class="form-grid">
       <label>ROI% <input type="text" id="fRoi" readonly value="0"></label>
       <label>Mar% <input type="text" id="fMar" readonly value="0"></label>
       <label>Land Cost <input type="text" id="fLandCost" readonly value="0"></label>
@@ -224,7 +222,7 @@
     <a class="retail-btn secondary small" href="/home">✖ Close</a>
     <a class="retail-btn secondary small" href="/masters-pro/items">🏷️ ItemMaster</a>
     <button type="button" class="retail-btn secondary small" id="aliasBtn">🔤 AliasName</button>
-    <a class="retail-btn secondary small" href="/masters-pro/categories">🗂️ Cat Master</a>
+    {% if role == "admin" %}<a class="retail-btn secondary small" href="/masters-pro/categories">🗂️ Cat Master</a>{% endif %}
     <a class="retail-btn secondary small" href="/store/barcode">🏷️ Barcode</a>
     <button type="button" class="retail-btn secondary small" id="editBtn">✏️ Edit</button>
     <a class="retail-btn secondary small" href="/masters-pro/suppliers">🚚 DistMaster</a>

@@ -48,11 +48,11 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <div class="ops-hero"><h1>📋 Purchase Order</h1><p>Supplier ko order, approval, phir GRN receive</p></div>
 
 <nav class="ops-nav">
-<a href="/ops/tables">🪑 Tables</a><a href="/ops/kot">🍽️ KOT</a>
+{% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
 <a href="/ops/billing">🧾 Billing</a><a href="/ops/session">💵 Shift</a>
 <a href="/ops/po">📋 Purchase Order</a><a href="/ops/po/suggest">🔔 Reorder</a>
-<a href="/ops/godowns">🏬 Godowns</a><a href="/ops/godown-stock">🚚 Transfer</a>
-<a href="/ops/stock-audit">📦 Stock Audit</a><a href="/ops/approvals">✅ Approvals</a>
+{% if user and user.role == "admin" %}<a href="/ops/godowns">🏬 Godowns</a>{% endif %}<a href="/ops/godown-stock">🚚 Transfer</a>
+<a href="/ops/stock-audit">📦 Stock Audit</a>{% if user and user.role == "admin" %}<a href="/ops/approvals">✅ Approvals</a>{% endif %}
 </nav>
 
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}

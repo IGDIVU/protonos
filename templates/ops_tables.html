@@ -48,17 +48,18 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <div class="ops-hero"><h1>🪑 Table Billing</h1><p>Live table status — FREE, OCCUPIED ya BILLING</p></div>
 
 <nav class="ops-nav">
-<a href="/ops/tables">🪑 Tables</a><a href="/ops/kot">🍽️ KOT</a>
+{% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
 <a href="/ops/billing">🧾 Billing</a><a href="/ops/session">💵 Shift</a>
 <a href="/ops/po">📋 Purchase Order</a><a href="/ops/po/suggest">🔔 Reorder</a>
-<a href="/ops/godowns">🏬 Godowns</a><a href="/ops/godown-stock">🚚 Transfer</a>
-<a href="/ops/stock-audit">📦 Stock Audit</a><a href="/ops/approvals">✅ Approvals</a>
+{% if user and user.role == "admin" %}<a href="/ops/godowns">🏬 Godowns</a>{% endif %}<a href="/ops/godown-stock">🚚 Transfer</a>
+<a href="/ops/stock-audit">📦 Stock Audit</a>{% if user and user.role == "admin" %}<a href="/ops/approvals">✅ Approvals</a>{% endif %}
 </nav>
 
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
 <form class="ops-form inline" method="post">
 <input type="hidden" name="action" value="add">
+<label>Code (auto 1,2,3…)<input name="code" value="{{ next_code or '' }}" placeholder="Khali = auto"></label>
 <label>Table naam<input name="name" required placeholder="T1 / Family 2"></label>
 <label>Seats<input name="seats" type="number" min="1" value="4"></label>
 <label>Area<input name="area" placeholder="AC / Outdoor"></label>
@@ -66,7 +67,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <div class="ops-grid">
 {% for t in tables %}
 <div class="ops-card"><span class="badge b-{{ t.live_status }}">{{ t.live_status }}</span>
-<h3>{{ t.name }}</h3><small>{{ t.seats }} seats{% if t.area %} · {{ t.area }}{% endif %}
+<h3>{{ t.name }}{% if t.code %} <small>({{ t.code }})</small>{% endif %}</h3><small>{{ t.seats }} seats{% if t.area %} · {{ t.area }}{% endif %}
 {% if not t.is_active %} · BAND{% endif %}</small>
 <p><small>Open KOT: {{ t.open_kots }} · Open bill: ₹{{ '%.0f'|format(t.open_amount or 0) }}</small></p>
 <details><summary>Edit</summary>

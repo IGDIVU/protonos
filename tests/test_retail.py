@@ -57,12 +57,19 @@ class RetailRouteTests(unittest.TestCase):
         self.assertIn(response.status_code, (301, 302))
 
     def test_masters_home_for_store_user(self):
-        user = {"id": 1, "role": "store", "full_name": "Store",
-                "user_id": "store", "company_id": 1}
-        with patch("retail.current_user", return_value=user):
+        # Gehri master setting store ko band, admin ko khuli;
+        # Customer Master alag se kahin nahi
+        store = {"id": 1, "role": "store", "full_name": "Store",
+                 "user_id": "store", "company_id": 1}
+        with patch("retail.current_user", return_value=store):
+            response = app.test_client().get("/masters")
+        self.assertIn(response.status_code, (301, 302, 403))
+        admin = {"id": 1, "role": "admin", "full_name": "Admin",
+                 "user_id": "admin", "company_id": 1}
+        with patch("retail.current_user", return_value=admin):
             response = app.test_client().get("/masters")
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Customer Master", response.data)
+        self.assertNotIn(b"Customer Master", response.data)
 
     def test_unknown_master_and_report_404(self):
         user = {"id": 1, "role": "store", "full_name": "Store",

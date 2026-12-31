@@ -148,9 +148,8 @@ class RouteSmokeTests(unittest.TestCase):
              patch("app.finalize_due_veg_orders"):
             resp = app.test_client().get("/home")
         self.assertEqual(resp.status_code, 200)
-        for marker in (b"top-tools", b"/store/transfer", b"/store/grn/new",
-                       b"/reports", b"/store/stock", b"/settings",
-                       b"/help", b"bottom-nav"):
+        for marker in (b"dash-menubar", b"/store/transfer", b"/store/grn/new",
+                       b"/reports", b"/store/stock", b"/settings", b"/help"):
             self.assertIn(marker, resp.data)
 
     def test_sale_page_live_stock_and_pending(self):
@@ -192,7 +191,7 @@ class RouteSmokeTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"data-item-picker", resp.data)
         self.assertIn(b"live-stock", resp.data)
-        self.assertIn("Pending Indents".encode(), resp.data)
+        self.assertIn("Pending Mang".encode(), resp.data)
         self.assertIn(b"/store/transfer/indent/45/issue", resp.data)
         self.assertIn("Main Kitchen".encode(), resp.data)
 

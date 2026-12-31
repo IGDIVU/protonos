@@ -18,16 +18,18 @@ class AdminDashboardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.data.decode()
         self.assertIn("Admin Dashboard", body)
-        self.assertIn("Aaj ka Transfer / Sale", body)
-        self.assertIn("Pending Indents", body)
+        self.assertIn("Aaj ka Stock Transfer (Issue)", body)
+        self.assertIn("Pending Mang", body)
         self.assertIn('href="/admin/users"', body)
-        self.assertIn('href="/admin/departments"', body)
+        # Department (Customer) ek hi entry — duplicate card nahi
+        self.assertEqual(body.count('href="/masters-pro/departments"'), 1)
+        self.assertNotIn('href="/admin/departments"', body)
         self.assertIn('href="/reports"', body)
         self.assertIn('href="/store/transfer"', body)
         # Indent punch karna admin ka kaam nahi — page par nahi hona chahiye
         self.assertNotIn("newIndentBtn", body)
         self.assertNotIn("/indent/new", body)
-        self.assertNotIn("Store Indent", body)
+        self.assertNotIn("Store Mang", body)
         self.assertNotIn("Veg Order", body)
 
     def test_kitchen_home_still_gets_indent_page(self):
@@ -60,7 +62,7 @@ class AdminDashboardTests(unittest.TestCase):
             response = app.test_client().get("/home")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Store Indent", response.data)
+        self.assertIn(b"Store Mang", response.data)
 
 
 if __name__ == "__main__":

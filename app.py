@@ -7,7 +7,7 @@ from psycopg2.errors import UniqueViolation
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_from_directory, Response
 from werkzeug.security import check_password_hash, generate_password_hash
 from dotenv import load_dotenv
-from db import get_db
+from db import get_db, next_master_code, resolve_master_code
 from retail import bp as retail_bp
 from platform_admin import bp as platform_bp, company_access_error, ensure_master_from_env
 from pin_auth import bp as pin_bp, set_user_pin
@@ -353,14 +353,40 @@ def logout():
     return redirect(url_for("login_page"))
 
 
+def _merged_total_sql(bill_cond, indent_cond):
+    """Stock Transfer (Issue) total: SALE/TRANSFER bills + issued indents.
+    Params: (company_id, company_id)."""
+    return f"""SELECT
+        (SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
+         WHERE company_id=%s AND status='FINAL'
+           AND bill_type IN ('SALE','TRANSFER') AND {bill_cond})
+        + (SELECT COALESCE(SUM(COALESCE(NULLIF(i.total_amount,0),
+             (SELECT COALESCE(SUM(COALESCE(ii.amount,
+                 ii.qty*COALESCE(ii.rate,0))),0)
+              FROM indent_items ii WHERE ii.indent_id=i.id))),0)
+           FROM indents i WHERE i.company_id=%s
+             AND i.status='ISSUED' AND {indent_cond})"""
+
+
 def _admin_summary(user):
     """Admin dashboard ke summary numbers. Har query alag safe hai:
     ek fail ho to baaki dashboard phir bhi khulta hai (500 nahi)."""
     cid = user["company_id"]
     queries = {
-        "today_sale": ("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
-                          WHERE company_id=%s AND bill_date=CURRENT_DATE
-                            AND status='FINAL'""", (cid,)),
+        # Stock Transfer (Issue) ek hi total: SALE/TRANSFER bills +
+        # aaj issue hue indents (issued_at aaj ka).
+        "today_sale": ("""SELECT
+            (SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
+             WHERE company_id=%s AND bill_date=CURRENT_DATE
+               AND status='FINAL' AND bill_type IN ('SALE','TRANSFER'))
+            + (SELECT COALESCE(SUM(COALESCE(NULLIF(total_amount,0),
+                 (SELECT COALESCE(SUM(COALESCE(ii.amount,
+                     ii.qty*COALESCE(ii.rate,0))),0)
+                  FROM indent_items ii WHERE ii.indent_id=i.id))),0)
+               FROM indents i WHERE i.company_id=%s
+                 AND i.status='ISSUED'
+                 AND COALESCE(i.issued_at::date,i.indent_date)=CURRENT_DATE)""",
+            (cid, cid)),
         "today_purchase": ("""SELECT COALESCE(SUM(invoice_amount),0) FROM grn
                               WHERE company_id=%s
                                 AND COALESCE(invoice_date, grn_date)=CURRENT_DATE""", (cid,)),
@@ -372,7 +398,7 @@ def _admin_summary(user):
                          WHERE i.company_id=%s AND COALESCE(i.reorder_min,0) > 0
                            AND COALESCE(s.qty,0) <= i.reorder_min""", (cid,)),
         "pending_indents": ("""SELECT COUNT(*) FROM indents
-                               WHERE company_id=%s AND status IN ('PENDING','AUTHORIZED')""", (cid,)),
+                               WHERE company_id=%s AND status IN ('PENDING','AUTHORIZED','FINAL')""", (cid,)),
         "users": ("SELECT COUNT(*) FROM users WHERE company_id=%s", (cid,)),
         "departments": ("""SELECT COUNT(*) FROM departments
                            WHERE company_id=%s AND is_active=TRUE""", (cid,)),
@@ -421,11 +447,20 @@ def _admin_analytics(user):
         return out
     try:
         cur = conn.cursor()
-        rows = q(cur, """SELECT d::date, COALESCE(SUM(b.total_amount),0)
+        rows = q(cur, """SELECT d::date,
+                           COALESCE(SUM(b.total_amount),0)
+                           + COALESCE((SELECT SUM(COALESCE(NULLIF(i.total_amount,0),
+                               (SELECT COALESCE(SUM(COALESCE(ii.amount,
+                                   ii.qty*COALESCE(ii.rate,0))),0)
+                                FROM indent_items ii WHERE ii.indent_id=i.id)))
+                             FROM indents i WHERE i.company_id=%s
+                               AND i.status='ISSUED'
+                               AND COALESCE(i.issued_at::date,i.indent_date)=d::date),0)
                          FROM generate_series(CURRENT_DATE-13, CURRENT_DATE, '1 day') d
                          LEFT JOIN sales_bills b ON b.bill_date=d::date
                            AND b.company_id=%s AND b.status='FINAL'
-                         GROUP BY d ORDER BY d""", (cid,))
+                           AND b.bill_type IN ('SALE','TRANSFER')
+                         GROUP BY d ORDER BY d""", (cid, cid))
         out["trend_labels"] = [str(r[0])[5:] for r in rows]
         out["trend_sale"] = [float(r[1] or 0) for r in rows]
         rows = q(cur, """SELECT d::date, COALESCE(SUM(g.invoice_amount),0)
@@ -437,38 +472,51 @@ def _admin_analytics(user):
         def scalar(sql, params=(cid,)):
             r = q(cur, sql, params)
             return float(r[0][0] or 0) if r else 0
-        out["week_sale"] = scalar("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
-            WHERE company_id=%s AND status='FINAL' AND bill_date>CURRENT_DATE-7""")
-        out["prev_week_sale"] = scalar("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
-            WHERE company_id=%s AND status='FINAL'
-              AND bill_date>CURRENT_DATE-14 AND bill_date<=CURRENT_DATE-7""")
-        out["month_sale"] = scalar("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
-            WHERE company_id=%s AND status='FINAL'
-              AND bill_date>=date_trunc('month',CURRENT_DATE)""")
-        out["prev_month_sale"] = scalar("""SELECT COALESCE(SUM(total_amount),0) FROM sales_bills
-            WHERE company_id=%s AND status='FINAL'
-              AND bill_date>=date_trunc('month',CURRENT_DATE)-interval '1 month'
-              AND bill_date<date_trunc('month',CURRENT_DATE)""")
+        out["week_sale"] = scalar(_merged_total_sql("bill_date>CURRENT_DATE-7",
+            "COALESCE(i.issued_at::date,i.indent_date)>CURRENT_DATE-7"),
+            (cid, cid))
+        out["prev_week_sale"] = scalar(_merged_total_sql(
+            "bill_date>CURRENT_DATE-14 AND bill_date<=CURRENT_DATE-7",
+            "COALESCE(i.issued_at::date,i.indent_date)>CURRENT_DATE-14 "
+            "AND COALESCE(i.issued_at::date,i.indent_date)<=CURRENT_DATE-7"),
+            (cid, cid))
+        out["month_sale"] = scalar(_merged_total_sql(
+            "bill_date>=date_trunc('month',CURRENT_DATE)",
+            "COALESCE(i.issued_at::date,i.indent_date)"
+            ">=date_trunc('month',CURRENT_DATE)"), (cid, cid))
+        out["prev_month_sale"] = scalar(_merged_total_sql(
+            "bill_date>=date_trunc('month',CURRENT_DATE)-interval '1 month' "
+            "AND bill_date<date_trunc('month',CURRENT_DATE)",
+            "COALESCE(i.issued_at::date,i.indent_date)"
+            ">=date_trunc('month',CURRENT_DATE)-interval '1 month' "
+            "AND COALESCE(i.issued_at::date,i.indent_date)"
+            "<date_trunc('month',CURRENT_DATE)"), (cid, cid))
         for cur_key, prev_key, change_key in (
                 ("week_sale", "prev_week_sale", "week_change"),
                 ("month_sale", "prev_month_sale", "month_change")):
             if out[prev_key] > 0:
                 out[change_key] = round((out[cur_key] - out[prev_key]) * 100.0 / out[prev_key], 1)
-        out["today_bills"] = int(scalar("""SELECT COUNT(*) FROM sales_bills
-            WHERE company_id=%s AND status='FINAL' AND bill_date=CURRENT_DATE"""))
+        out["today_bills"] = int(scalar("""SELECT
+            (SELECT COUNT(*) FROM sales_bills WHERE company_id=%s
+               AND status='FINAL' AND bill_type IN ('SALE','TRANSFER')
+               AND bill_date=CURRENT_DATE)
+            + (SELECT COUNT(*) FROM indents WHERE company_id=%s
+                 AND status='ISSUED'
+                 AND COALESCE(issued_at::date,indent_date)=CURRENT_DATE)""",
+            (cid, cid)))
         out["avg_bill"] = scalar("""SELECT COALESCE(AVG(total_amount),0) FROM sales_bills
             WHERE company_id=%s AND status='FINAL' AND bill_date>CURRENT_DATE-30""")
         out["categories"] = [{"name": r[0] or "Other", "amount": float(r[1] or 0)}
             for r in q(cur, """SELECT COALESCE(i.category,'Other'), SUM(bi.line_total)
                 FROM sales_bill_items bi JOIN sales_bills b ON b.id=bi.bill_id
                 JOIN items i ON i.id=bi.item_id
-                WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_date>CURRENT_DATE-30
+                WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type IN ('SALE','TRANSFER') AND b.bill_date>CURRENT_DATE-30
                 GROUP BY i.category ORDER BY 2 DESC LIMIT 6""", (cid,))]
         out["top_items"] = [{"name": r[0], "qty": float(r[1] or 0), "amount": float(r[2] or 0)}
             for r in q(cur, """SELECT i.name, SUM(bi.qty), SUM(bi.line_total)
                 FROM sales_bill_items bi JOIN sales_bills b ON b.id=bi.bill_id
                 JOIN items i ON i.id=bi.item_id
-                WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_date>CURRENT_DATE-30
+                WHERE b.company_id=%s AND b.status='FINAL' AND b.bill_type IN ('SALE','TRANSFER') AND b.bill_date>CURRENT_DATE-30
                 GROUP BY i.name ORDER BY 3 DESC LIMIT 5""", (cid,))]
         out["low_stock_list"] = [{"name": r[0], "qty": float(r[1] or 0), "min": float(r[2] or 0)}
             for r in q(cur, """SELECT i.name, COALESCE(s.qty,0), i.reorder_min
@@ -495,7 +543,7 @@ def _admin_analytics(user):
         out["staff_present"] = int(scalar("""SELECT COUNT(*) FROM attendance
             WHERE company_id=%s AND att_date=CURRENT_DATE AND status IN ('PRESENT','HALF')"""))
         out["customer_due"] = scalar(
-            "SELECT COALESCE(SUM(outstanding),0) FROM customers WHERE company_id=%s")
+            "SELECT COALESCE(SUM(outstanding),0) FROM departments WHERE company_id=%s")
         out["supplier_due"] = scalar("""SELECT COALESCE(SUM(g.invoice_amount
             - COALESCE(g.paid_amount,0)),0) FROM grn g WHERE g.company_id=%s""")
         out["expense_month"] = scalar("""SELECT COALESCE(SUM(amount),0) FROM expense_entries
@@ -612,11 +660,22 @@ def admin_departments():
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("SELECT id, name, is_active FROM departments WHERE company_id=%s ORDER BY id", (user["company_id"],))
-    depts = [{"id": r[0], "name": r[1], "is_active": r[2]} for r in cur.fetchall()]
+    cur.execute("""SELECT id, name, is_active, COALESCE(code,''),
+                          COALESCE(outstanding,0), COALESCE(credit_limit,0)
+                   FROM departments WHERE company_id=%s ORDER BY id""",
+                (user["company_id"],))
+    depts = [{"id": r[0], "name": r[1], "is_active": r[2], "code": r[3],
+              "outstanding": float(r[4] or 0),
+              "credit_limit": float(r[5] or 0)} for r in cur.fetchall()]
+    try:
+        next_code = next_master_code(cur, "departments", user["company_id"])
+    except Exception:
+        next_code = ""
     cur.close()
     conn.close()
-    return render_template("admin_departments.html", departments=depts)
+    return render_template("admin_departments.html", departments=depts,
+                           next_code=next_code,
+                           is_admin=user["role"] == "admin")
 
 
 @app.route("/admin/departments/add", methods=["POST"])
@@ -628,8 +687,17 @@ def add_department():
     if name:
         conn = get_db()
         cur = conn.cursor()
-        cur.execute("INSERT INTO departments (company_id, name) VALUES (%s,%s)", (user["company_id"], name))
-        conn.commit()
+        try:
+            code = resolve_master_code(cur, "departments",
+                                       user["company_id"],
+                                       request.form.get("code", ""))
+            cur.execute("INSERT INTO departments (company_id, code, name) VALUES (%s,%s,%s)",
+                        (user["company_id"], code, name))
+            conn.commit()
+            flash(f"Department (Customer) ban gaya — code {code}")
+        except Exception as exc:
+            conn.rollback()
+            flash(friendly_error(exc))
         cur.close()
         conn.close()
     return redirect(url_for("admin_departments"))
@@ -654,7 +722,7 @@ def rename_department(did):
 @app.route("/admin/departments/delete/<int:did>", methods=["POST"])
 def delete_department(did):
     user = current_user()
-    if not user or (user["role"] not in ["admin", "store"] and "dept_manage" not in user_perms(user["id"])):
+    if not user or (user["role"] != "admin" and "dept_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
@@ -668,7 +736,7 @@ def delete_department(did):
 @app.route("/admin/departments/toggle/<int:did>", methods=["POST"])
 def toggle_department(did):
     user = current_user()
-    if not user or (user["role"] not in ["admin", "store"] and "dept_manage" not in user_perms(user["id"])):
+    if not user or (user["role"] != "admin" and "dept_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
@@ -785,7 +853,7 @@ def save_department_assign(did):
 @app.route("/admin/users")
 def admin_users():
     user = current_user()
-    if not user or "user_manage" not in user_perms(user["id"]):
+    if not user or (user["role"] != "admin" and "user_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
@@ -804,7 +872,7 @@ def admin_users():
 @app.route("/admin/users/add", methods=["POST"])
 def add_user():
     user = current_user()
-    if not user or "user_manage" not in user_perms(user["id"]):
+    if not user or (user["role"] != "admin" and "user_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     uid = request.form.get("user_id", "").strip()
     pwd = request.form.get("password", "")
@@ -848,7 +916,7 @@ def add_user():
 @app.route("/admin/users/edit/<int:uid>", methods=["GET", "POST"])
 def edit_user(uid):
     user = current_user()
-    if not user or "user_manage" not in user_perms(user["id"]):
+    if not user or (user["role"] != "admin" and "user_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
@@ -897,7 +965,7 @@ def edit_user(uid):
 @app.route("/admin/users/delete/<int:uid>", methods=["POST"])
 def delete_user(uid):
     user = current_user()
-    if not user or "user_manage" not in user_perms(user["id"]):
+    if not user or (user["role"] != "admin" and "user_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     if uid == user["id"]:
         flash("You cannot delete yourself")
@@ -920,7 +988,7 @@ def delete_user(uid):
 @app.route("/admin/users/toggle/<int:uid>", methods=["POST"])
 def toggle_user(uid):
     user = current_user()
-    if not user or "user_manage" not in user_perms(user["id"]):
+    if not user or (user["role"] != "admin" and "user_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     conn = get_db()
     cur = conn.cursor()
@@ -979,7 +1047,9 @@ def add_item():
             continue
         if item_type not in ("VEG", "STORE"):
             item_type = "VEG"
-        normalized.append({"name": name, "category": category, "unit": unit, "item_type": item_type})
+        normalized.append({"name": name, "category": category, "unit": unit,
+                           "item_type": item_type,
+                           "code": str(raw.get("code", "")).strip()})
     if not normalized:
         if wants_json:
             return jsonify({"ok": False, "error": "Enter at least one item name"}), 400
@@ -997,11 +1067,13 @@ def add_item():
                         (user["company_id"], item["item_type"], item["name"]))
             if cur.fetchone():
                 continue
-            cur.execute("""INSERT INTO items (company_id, name, item_type, category, unit)
-                           VALUES (%s,%s,%s,%s,%s) RETURNING id""",
-                        (user["company_id"], item["name"], item["item_type"], item["category"], item["unit"]))
+            code = resolve_master_code(cur, "items", user["company_id"],
+                                       item.get("code", ""))
+            cur.execute("""INSERT INTO items (company_id, code, name, item_type, category, unit)
+                           VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        (user["company_id"], code, item["name"], item["item_type"], item["category"], item["unit"]))
             item_id = cur.fetchone()[0]
-            created.append({"id": item_id, **item})
+            created.append({"id": item_id, "code": code, **item})
         conn.commit()
     except Exception as exc:
         conn.rollback()
@@ -1055,7 +1127,7 @@ def edit_item(iid):
 @app.route("/admin/items/delete/<int:iid>", methods=["POST"])
 def delete_item(iid):
     user = current_user()
-    if not user or (user["role"] not in ["admin", "store"] and "item_manage" not in user_perms(user["id"])):
+    if not user or (user["role"] != "admin" and "item_manage" not in user_perms(user["id"])):
         return redirect(url_for("home"))
     wants_json = request.headers.get("X-Requested-With") == "XMLHttpRequest"
     mode = "deleted"
@@ -1380,7 +1452,8 @@ def store_reports():
 
     elif not error and report_type == "issues":
         selected_group = group_by if group_by in {"item", "department", "transaction"} else "item"
-        where = ["sl.company_id=%s", "sl.ref_type='ISSUE'",
+        where = ["sl.company_id=%s",
+                 "sl.ref_type IN ('ISSUE','SALE','TRANSFER','TRANSFER_EDIT')",
                  "sl.created_at >= %s::date", "sl.created_at < (%s::date + INTERVAL '1 day')"]
         params = [user["company_id"], date_from, date_to]
         if item_id:
@@ -1394,7 +1467,7 @@ def store_reports():
                         FROM stock_ledger sl LEFT JOIN departments d ON d.id=sl.department_id
                         WHERE {' AND '.join(where)}
                         GROUP BY d.name ORDER BY d.name"""
-            columns = [("department", "Department"), ("quantity", "Qty Issued"), ("transactions", "Issues")]
+            columns = [("department", "Department (Customer)"), ("quantity", "Qty"), ("transactions", "Entries")]
             keys = ("department", "quantity", "transactions")
         elif selected_group == "transaction":
             query = f"""SELECT sl.created_at, i.name, i.unit, COALESCE(d.name, 'Unassigned'),
@@ -1403,8 +1476,8 @@ def store_reports():
                         LEFT JOIN departments d ON d.id=sl.department_id
                         WHERE {' AND '.join(where)}
                         ORDER BY sl.created_at DESC, i.name"""
-            columns = [("date", "Date"), ("item", "Item"), ("unit", "Unit"), ("department", "Department"),
-                       ("quantity", "Qty Issued"), ("reference", "Reference"), ("remarks", "Details")]
+            columns = [("date", "Date"), ("item", "Item"), ("unit", "Unit"), ("department", "Department (Customer)"),
+                       ("quantity", "Qty"), ("reference", "Reference"), ("remarks", "Details")]
             keys = ("date", "item", "unit", "department", "quantity", "reference", "remarks")
         else:
             query = f"""SELECT i.category, i.name, i.unit, SUM(-sl.qty_change), COUNT(*)
@@ -1412,7 +1485,7 @@ def store_reports():
                         WHERE {' AND '.join(where)}
                         GROUP BY i.category, i.name, i.unit ORDER BY i.category, i.name"""
             columns = [("category", "Category"), ("item", "Item"), ("unit", "Unit"),
-                       ("quantity", "Qty Issued"), ("transactions", "Issues")]
+                       ("quantity", "Qty"), ("transactions", "Entries")]
             keys = ("category", "item", "unit", "quantity", "transactions")
         cur.execute(query, params)
         rows = [dict(zip(keys, row)) for row in cur.fetchall()]
@@ -1542,7 +1615,7 @@ def store_suppliers():
         return redirect(url_for("home"))
     if request.method == "POST":
         name = request.form.get("name", "").strip()
-        code = request.form.get("code", "").strip() or None
+        code = request.form.get("code", "").strip() or None  # khali = auto
         discount = request.form.get("discount_percent", "0").strip() or "0"
         purchase_type = request.form.get("purchase_type", "CREDIT").strip().upper()
         if not name:
@@ -1561,6 +1634,8 @@ def store_suppliers():
         conn = get_db()
         cur = conn.cursor()
         try:
+            code = resolve_master_code(cur, "suppliers",
+                                       user["company_id"], code)
             cur.execute("""INSERT INTO suppliers
                            (company_id, code, name, phone, email, address, gst_no, state, discount_percent, purchase_type)
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
@@ -1587,9 +1662,14 @@ def store_suppliers():
         "id": row[0], "code": row[1], "name": row[2], "phone": row[3], "email": row[4],
         "gst_no": row[5], "state": row[6], "discount_percent": float(row[7] or 0), "purchase_type": row[8],
     } for row in cur.fetchall()]
+    try:
+        next_code = next_master_code(cur, "suppliers", user["company_id"])
+    except Exception:
+        next_code = ""
     cur.close()
     conn.close()
-    return render_template("store_suppliers.html", suppliers=suppliers)
+    return render_template("store_suppliers.html", suppliers=suppliers,
+                           next_code=next_code)
 
 
 @app.route("/store/grn/new", methods=["GET", "POST"])
@@ -1909,6 +1989,7 @@ def grn_new():
     cur.close()
     conn.close()
     return render_template("grn_new.html", suppliers=suppliers,
+                           role=user["role"],
                            counters=counters, categories=categories,
                            next_grn_no=next_grn_no,
                            user_name=user.get("full_name") or user.get("user_id"),
@@ -2069,6 +2150,9 @@ def store_grn_detail(grn_id):
            "supplier": row[3], "invoice": row[4], "gst_number": row[5], "purchase_type": row[6],
            "gross": float(row[7] or 0), "discount": float(row[8] or 0), "gst": float(row[9] or 0),
            "freight": float(row[10] or 0), "amount": float(row[11] or 0), "remarks": row[12]}
+    cur.execute("SELECT name FROM companies WHERE id=%s", (user["company_id"],))
+    _co = cur.fetchone()
+    grn["company"] = _co[0] if _co else "PortionOS"
     cur.execute("""SELECT i.name, i.unit, gi.qty, gi.free_qty, gi.rate, gi.tax_percent,
                           gi.discount_amount, gi.tax_amount, gi.line_total
                    FROM grn_items gi JOIN items i ON i.id=gi.item_id
@@ -2120,9 +2204,12 @@ def store_orders():
 
 @app.route("/store/indent")
 def store_indent():
+    # Duplicate entry point merge: Stock Transfer (Issue) ek hi screen
+    # hai — pending mang wahi dikhti hai, wahi se issue hota hai.
     user = current_user()
-    if not user or user["role"] != "store":
+    if not user or user["role"] not in ("admin", "store"):
         return redirect(url_for("home"))
+    return redirect("/store/transfer")
     date_text = request.args.get("date", date.today().isoformat())
     department_text = request.args.get("dept", "")
     error = None
@@ -2334,8 +2421,7 @@ def indent_new():
     conn.commit()
     cur.close()
     conn.close()
-    redirect_url = url_for("store_indent", dept=dept_id, date=indent_date.isoformat(), created=1) \
-        if user["role"] == "store" else url_for("home")
+    redirect_url = "/store/transfer" if user["role"] == "store" else url_for("home")
     return jsonify({"ok": True, "indent_id": indent_id, "redirect": redirect_url})
 
 
@@ -2623,7 +2709,7 @@ def veg_issue_detail(iid):
         for it in data["items"]:
             cur.execute("UPDATE indent_items SET issued_qty=%s WHERE id=%s AND indent_id=%s",
                         (it["issued_qty"], it["id"], iid))
-        cur.execute("UPDATE indents SET status='ISSUED' WHERE id=%s AND company_id=%s",
+        cur.execute("UPDATE indents SET status='ISSUED', issued_at=NOW() WHERE id=%s AND company_id=%s",
                     (iid, user["company_id"]))
         conn.commit()
         cur.close()
@@ -2898,7 +2984,7 @@ def indent_issue(iid):
                 conn.rollback()
                 return jsonify({"ok": False, "error": "Indent item not found"}), 400
 
-        cur.execute("UPDATE indents SET status='ISSUED' WHERE id=%s", (iid,))
+        cur.execute("UPDATE indents SET status='ISSUED', issued_at=NOW() WHERE id=%s", (iid,))
         conn.commit()
     except Exception as exc:
         conn.rollback()

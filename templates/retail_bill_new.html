@@ -13,9 +13,9 @@
 <form method="post" class="retail-form wide">
 <label>Bill Type<select name="bill_type"><option value="SALE">Sale Bill</option>
 <option value="QUOTATION">Quotation</option><option value="RETURN">Sales Return</option></select></label>
-<label>Customer<select name="customer_id"><option value="">Walk-in</option>
+<label>Department (Customer)<select name="department_id"><option value="">Walk-in / Counter</option>
 {% for c in customers %}<option value="{{ c.id }}">{{ c.name }} {{ c.phone or '' }}</option>{% endfor %}</select></label>
-<label>Customer Name (walk-in)<input name="customer_name"></label>
+<label>Naam (walk-in)<input name="customer_name"></label>
 
 <div id="lines">
 <div class="retail-line sale-line">

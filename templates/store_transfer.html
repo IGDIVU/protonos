@@ -1,13 +1,13 @@
 <!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bill Entry / Stock Transfer - PortionOS</title>
+<title>Stock Transfer (Issue) - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head><body>
 <header class="topbar">
   <a href="/home" class="brand-link">← Dashboard</a>
   <nav class="app-nav">
-    <a href="/store/transfer" class="active">🚚 Bill Entry / Transfer</a>
+    <a href="/store/transfer" class="active">🚚 Stock Transfer (Issue)</a>
     <a href="/store/transfer/bills">🧾 View Bills</a>
     <a href="/store/grn/new">📥 Purchase</a>
     <a href="/store/stock">📦 Stock</a>
@@ -22,15 +22,16 @@
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash{% if 'zyada' in m or 'galat' in m %} danger{% endif %}">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
 <section class="sale-main">
-  <div class="page-hero"><h1>{% if edit_bill %}✏️ Bill Edit — {{ edit_bill.bill_no or edit_bill.id }}{% else %}🧾 Bill Entry — Stock Transfer{% endif %}</h1>
-  <p>Department hi customer hai. Pehle customer list se department chuno,
-  phir Enter dabakar item search karo aur grid mein add karo.</p></div>
+  <div class="page-hero"><h1>{% if edit_bill %}✏️ Bill Edit — {{ edit_bill.bill_no or edit_bill.id }}{% else %}🚚 Stock Transfer (Issue){% endif %}</h1>
+  <p>Department (Customer) ek hi list se chuno,
+  phir Enter dabakar item search karo aur grid mein add karo.
+  Save dabane par hi Tender popup khulega.</p></div>
 
   <form method="post" class="retail-form wide" id="transferForm">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem;">
-      <label>Customer (Department)
+    <div class="form-grid">
+      <label>Department (Customer)
         <select name="department_id" id="deptSelect" required>
-          <option value="">Customer list se chuno</option>
+          <option value="">Department (Customer) list se chuno</option>
           {% for d in departments %}
           <option value="{{ d.id }}" {% if edit_bill and edit_bill.department_id == d.id %}selected{% endif %}>
             {{ d.name }}{% if d.code %} ({{ d.code }}){% endif %}</option>
@@ -51,9 +52,9 @@
         </select></label>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.8rem;margin-top:.8rem;">
+    <div class="form-grid wide" style="margin-top:.8rem;">
       <fieldset class="side-card" style="margin:0;">
-        <legend><b>👤 Customer Details</b></legend>
+        <legend><b>👤 Department (Customer) Details</b></legend>
         <div id="custDetails"><small>Department chunte hi details yahan aayengi.</small></div>
       </fieldset>
       <fieldset class="side-card" style="margin:0;">
@@ -64,7 +65,7 @@
       </fieldset>
     </div>
 
-    <div style="overflow-x:auto;margin-top:1rem;">
+    <div class="table-scroll" style="margin-top:1rem;">
     <table class="indent-table" id="billGrid">
       <thead><tr>
         <th>Code</th><th>Item (Enter = search)</th><th>MRP</th><th>Rate</th>
@@ -91,7 +92,7 @@
     <input type="hidden" name="print" id="printField" value="">
 
     <!-- Neeche ke options — Bill Entry jaise -->
-    <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem;">
+    <div class="btn-row">
       <label style="display:flex;align-items:center;gap:.4rem;">Pricing
         <select id="pricingMode">
           <option value="selling">Selling Price</option>
@@ -99,7 +100,7 @@
           <option value="purchase">Purchase Price</option>
         </select></label>
       <button type="button" class="retail-btn secondary" id="saveCashBtn">💵 Save Cash</button>
-      <button type="button" class="retail-btn secondary" id="quickAddBtn">➕ Quick Add Customer</button>
+      <button type="button" class="retail-btn secondary" id="quickAddBtn">➕ Quick Add Department (Customer)</button>
       <label style="display:flex;align-items:center;gap:.4rem;">Cash Discount %
         <input type="number" name="cash_discount_percent" id="cashDisc"
                value="{{ edit_bill.cash_discount_percent if edit_bill else 0 }}"
@@ -119,9 +120,9 @@
     </div>
 
     <!-- Tender popup -->
-    <div id="tenderPopup" hidden style="position:fixed;inset:0;z-index:500;
-         background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem;">
-      <div class="side-card" style="max-width:460px;width:100%;max-height:92vh;overflow:auto;">
+    <!-- Tender popup: page khulte hi BAND, sirf Save dabane par khulega -->
+    <div id="tenderPopup" class="popup-overlay" hidden>
+      <div class="side-card popup-card">
         <h2>💳 Tender</h2>
         <label style="display:block;">Payment Type
           <select name="tender_mode" id="tenderMode">
@@ -157,10 +158,10 @@
 
   <!-- Quick Add Customer -->
   <div id="quickAddBox" hidden class="side-card" style="margin-top:1rem;">
-    <h2>➕ Quick Add Customer (Department)</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.7rem;">
+    <h2>➕ Quick Add Department (Customer)</h2>
+    <div class="form-grid">
       <label>Name <input id="qaName" required></label>
-      <label>Code <input id="qaCode" placeholder="CHINES / JUICE"></label>
+      <label>Code (auto 1,2,3…) <input id="qaCode" placeholder="Khali chhodo, khud bhar jayega"></label>
       <label>Door/Flat <input id="qaDoor"></label>
       <label>Street <input id="qaStreet"></label>
       <label>Landmark <input id="qaLandmark"></label>
@@ -170,7 +171,7 @@
       <label>Shipping Address <input id="qaShipping"></label>
     </div>
     <div style="display:flex;gap:.6rem;margin-top:.8rem;">
-      <button type="button" class="retail-btn" id="qaSaveBtn">Customer Add Karo</button>
+      <button type="button" class="retail-btn" id="qaSaveBtn">Department (Customer) Add Karo</button>
       <button type="button" class="retail-btn secondary" id="qaCancelBtn">Cancel</button>
     </div>
     <div id="qaMsg"></div>
@@ -179,10 +180,10 @@
 
 <aside class="sale-side">
   <div class="side-card">
-    <h2>📤 Issue to Kitchen / Department</h2>
-    <p class="retail-note">Pending indents yahan dikhte hain.
-    Ek click mein issue karo — department ko stock mil jayega.</p>
-    <h3>⏳ Pending Indents ({{ pendings|length }})</h3>
+    <h2>📤 Stock Transfer (Issue) — Pending Mang</h2>
+    <p class="retail-note">Department ki pending mang yahan dikhti hai.
+    Ek click mein Stock Transfer (Issue) karo — department ko stock mil jayega.</p>
+    <h3>⏳ Pending Mang ({{ pendings|length }})</h3>
     {% if pendings %}
     {% for p in pendings %}
     <div class="pending-indent">
@@ -190,13 +191,13 @@
       <small>{{ p.date }} · {{ p.by }}{% if p.total %} · ₹{{ p.total }}{% endif %}</small>
       {% if p.items %}<br><small>{{ p.items }}</small>{% endif %}</div>
       <form method="POST" action="/store/transfer/indent/{{ p.id }}/issue"
-            onsubmit="return confirm('Indent #{{ p.id }} issue kar dein? {{ p.dept }} ko stock mil jayega.');">
-        <button class="retail-btn small">Issue Karo</button>
+            onsubmit="return confirm('Stock Transfer (Issue) #{{ p.id }} kar dein? {{ p.dept }} ko stock mil jayega.');">
+        <button class="retail-btn small">Stock Transfer (Issue) Karo</button>
       </form>
     </div>
     {% endfor %}
     {% else %}
-    <p class="retail-note">Koi pending indent nahi hai. 🎉</p>
+    <p class="retail-note">Koi pending mang nahi hai. 🎉</p>
     {% endif %}
   </div>
 </aside>
@@ -390,7 +391,7 @@ function tenderCalc() {
 
 function validateBill() {
   if (!document.getElementById('deptSelect').value) {
-    alert('Pehle customer (department) list se chuno');
+    alert('Pehle Department (Customer) list se chuno');
     document.getElementById('deptSelect').focus();
     return false;
   }

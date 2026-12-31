@@ -12,6 +12,9 @@
       action="{{ '/staff/%d/edit'|format(staff.id) if staff else '/staff/new' }}">
   <h2 class="staff-section" style="margin-top:0">👤 Basic Jaankari</h2>
   <div class="staff-form-grid">
+    <label>Staff Code (auto 1,2,3…) <input name="code" maxlength="30"
+      value="{{ v.get('code', staff.code if staff and staff.code else '') }}"
+      placeholder="Khali = auto"></label>
     <label>Naam * <input name="name" required maxlength="150"
       value="{{ v.get('name', staff.name if staff else '') }}" placeholder="Poora naam"></label>
     <label>Role / Kaam <input name="role" maxlength="60"

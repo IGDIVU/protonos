@@ -1,7 +1,7 @@
 {% extends "acc_base.html" %}
 {% block title %}{{ customer.name }} Ledger{% endblock %}
 {% block content %}
-<div class="acc-hero"><p class="acc-eyebrow">Customer Ledger</p><h1>👥 {{ customer.name }}</h1>
+<div class="acc-hero"><p class="acc-eyebrow">Department (Customer) Ledger</p><h1>👥 {{ customer.name }}</h1>
 <p>{{ customer.phone or '' }} {{ customer.city or '' }} {{ customer.gst_no or '' }}</p></div>
 <section class="summary-grid">
   <div class="summary-card warn"><small>Outstanding Due</small><b>₹{{ "%.2f"|format(customer.outstanding) }}</b></div>

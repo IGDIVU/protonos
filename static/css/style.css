@@ -1070,3 +1070,123 @@ tr.count-changed{background:rgba(99,102,241,.08)}
   .summary-grid{grid-template-columns:1fr 1fr}
   .summary-card b{font-size:1.2rem}
 }
+
+/* ================= v9: Boss live-mobile round ================= */
+/* 1) Popup band rahe jab tak Save na dabao.
+   Root cause: hidden attribute ke saath inline display:flex tha —
+   inline style hidden ko hara deta tha, popup page khulte hi dikhta tha.
+   Ab hidden hamesha jeetega, popup class se khulega. */
+[hidden]{display:none!important}
+.popup-overlay{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.55);
+  display:flex;align-items:center;justify-content:center;padding:1rem}
+.popup-overlay[hidden]{display:none!important}
+.popup-card{max-width:460px;width:100%;max-height:92vh;overflow:auto}
+.popup-card.wide{max-width:640px;max-height:90vh}
+
+/* Label + field hamesha saath, field poori chaudi */
+label{display:block}
+label>input,label>select,label>textarea{width:100%;margin-top:.3rem}
+.retail-check>input,.switch-row>input{width:auto;margin-top:0}
+input,select,textarea{max-width:100%;min-height:44px}
+textarea{min-height:0}
+img,table{max-width:100%}
+
+/* Tables: wrapper mein scroll, page kabhi side nahi hilega */
+.table-scroll,.retail-table-wrap,.bulk-table-wrap,.item-master-table-wrap{
+  overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.indent-table,.retail-table{min-width:0}
+.retail-table-wrap .indent-table,.table-scroll .indent-table{min-width:560px}
+
+/* Form grids ke liye class (inline minmax mobile par kata tha) */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem}
+.form-grid.wide{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.btn-row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+.btn-row .retail-btn{flex:1 1 auto}
+
+/* ---------- Mobile 360-430px ---------- */
+@media (max-width:640px){
+  html,body{overflow-x:hidden}
+  .retail-wrap,.store-dashboard{padding:.8rem .65rem 5.5rem}
+  .topbar{padding:.55rem .65rem;gap:.4rem}
+  .app-nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .app-nav::-webkit-scrollbar{display:none}
+  .app-nav a{flex:0 0 auto;white-space:nowrap}
+  .form-grid,.form-grid.wide{grid-template-columns:1fr}
+  .retail-form{padding:.9rem;max-width:100%}
+  .retail-form.inline{flex-direction:column;align-items:stretch}
+  .retail-form.inline label{width:100%}
+  .master-tab-panel{grid-template-columns:1fr!important;padding:.8rem}
+  .master-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .master-tab{flex:0 0 auto}
+  .sale-layout{grid-template-columns:1fr}
+  .sale-side{position:static}
+  .summary-grid{grid-template-columns:1fr 1fr}
+  .chart-grid{grid-template-columns:1fr}
+  .store-card-grid{grid-template-columns:1fr 1fr}
+  .dash-menubar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .dash-dropdown{position:fixed;left:.6rem;right:.6rem;top:auto;min-width:0}
+  .indent-table th,.indent-table td{padding:.5rem .55rem;font-size:.85rem}
+  .retail-table-wrap .indent-table,.table-scroll .indent-table{min-width:520px}
+  .item-picker{min-width:0;width:100%}
+  .pending-indent{flex-direction:column;align-items:stretch}
+  .pending-indent .retail-btn{width:100%}
+  .popup-overlay{padding:.6rem;align-items:flex-end}
+  .popup-card{max-height:94vh;border-radius:18px 18px 12px 12px}
+  .btn-row .retail-btn{flex:1 1 42%}
+  .sale-total{font-size:1.05rem;line-height:1.7}
+  .login-card{width:calc(100vw - 1.5rem)}
+  .add-form{margin:.65rem;padding:.85rem}
+  .indent-header,.dept-dropdown,.search-box{margin:.65rem}
+  .search-box{width:calc(100% - 1.3rem)}
+  .item-list,.dept-content{padding-left:.65rem;padding-right:.65rem}
+  .ops-grid{grid-template-columns:1fr 1fr!important}
+  .ops-line{flex-direction:column}
+  .ops-line>*{min-width:0!important;width:100%}
+  .acc-grid,.staff-grid,.settings-grid,.menu-prefs{grid-template-columns:1fr!important}
+  .barcode-grid{grid-template-columns:1fr 1fr}
+  .fab{right:1rem;bottom:5.2rem}
+}
+@media (max-width:430px){
+  .summary-grid{grid-template-columns:1fr 1fr;gap:.6rem}
+  .summary-card{padding:.75rem}
+  .summary-card b{font-size:1.1rem}
+  .store-card-grid{grid-template-columns:1fr}
+  .dash-hero{padding:1.1rem}
+  .page-hero h1{font-size:1.35rem}
+  .btn-row .retail-btn{flex:1 1 100%}
+  .retail-stats div{flex:1 1 42%}
+}
+
+/* ---------- Print: sirf data, poora page nahi ---------- */
+.print-slip{display:none}
+@media print{
+  @page{margin:12mm}
+  html,body{background:#fff!important;color:#000!important}
+  .topbar,.app-nav,.bottom-nav,.dash-menubar,.theme-toggle,.fab,
+  .retail-btn,.btn,.btn-sm,.no-print,form,.fkey-bar,.master-tabs,
+  .quick-actions,.menu-prefs,.dash-hero,.store-card-grid,.top-tools,
+  .dash-section,.page-hero,.retail-flash,
+  script{display:none!important}
+  .retail-wrap,.store-dashboard,.ops-wrap{padding:0!important;max-width:none}
+  .bill-print,.print-area,.side-card,.retail-table-wrap,.report-results{
+    box-shadow:none!important;border:0!important;background:#fff!important;
+    color:#000!important;padding:0!important;margin:0!important}
+  .print-slip{display:block!important;color:#000}
+  .print-slip h1{font-size:18pt;margin-bottom:2mm}
+  .print-slip h2{font-size:13pt;margin:4mm 0 2mm}
+  .print-meta{display:flex;justify-content:space-between;gap:6mm;
+    flex-wrap:wrap;margin-bottom:4mm;font-size:10.5pt}
+  table{width:100%!important;min-width:0!important;border-collapse:collapse;
+    font-size:10pt;color:#000!important;background:#fff!important}
+  th,td{border:1px solid #999!important;padding:4px 6px!important;
+    color:#000!important;background:#fff!important;text-align:left}
+  .indent-table{width:100%!important;margin:0!important}
+  .retail-table-wrap,.table-scroll{overflow:visible!important}
+  a{color:#000!important;text-decoration:none}
+  .summary-grid,.chart-grid{display:block}
+  .summary-card,.chart-card{box-shadow:none!important;border:1px solid #ccc;
+    margin-bottom:3mm;break-inside:avoid}
+  tr{break-inside:avoid}
+  thead{display:table-header-group}
+}

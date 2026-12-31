@@ -14,12 +14,12 @@
     {% if messages %}<div class="error" style="margin:1rem">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
   {% endwith %}
 
-  <form method="POST" action="/store/suppliers" class="add-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end;">
+  <form method="POST" action="/store/suppliers" class="add-form form-grid" style="align-items:end;">
     <label>Supplier Name *
       <input name="name" required maxlength="150" placeholder="Supplier / distributor name">
     </label>
-    <label>Supplier Code
-      <input name="code" maxlength="30" placeholder="Optional code">
+    <label>Supplier Code (auto 1,2,3…)
+      <input name="code" maxlength="30" value="{{ next_code or '' }}" placeholder="Khali = auto">
     </label>
     <label>Phone
       <input name="phone" maxlength="30" type="tel" placeholder="Phone number">
@@ -47,7 +47,7 @@
     <button type="submit">Create Supplier</button>
   </form>
 
-  <table class="indent-table">
+  <div class="table-scroll"><table class="indent-table">
     <thead><tr><th>Code</th><th>Supplier</th><th>Phone</th><th>GSTIN</th><th>State</th><th>Default Discount</th><th>Purchase Type</th></tr></thead>
     <tbody>
       {% for supplier in suppliers %}
@@ -59,7 +59,7 @@
       {% endfor %}
       {% if not suppliers %}<tr><td colspan="7" class="empty">No suppliers created yet.</td></tr>{% endif %}
     </tbody>
-  </table>
+  </table></div>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body>
 </html>

@@ -31,7 +31,7 @@
 </form>
 
 <div class="retail-table-wrap"><table class="retail-table">
-<thead><tr><th>Customer</th><th>Phone</th><th>Points</th><th class="acc-num">Wallet</th><th class="acc-num">Due</th></tr></thead>
+<thead><tr><th>Department (Customer)</th><th>Phone</th><th>Points</th><th class="acc-num">Wallet</th><th class="acc-num">Due</th></tr></thead>
 <tbody>
 {% for c in customers %}<tr>
   <td><a href="{{ url_for('accounts.customer_detail', customer_id=c.id) }}"><b>{{ c.name }}</b></a>
@@ -44,7 +44,7 @@
 
 <h2>Recent Transactions</h2>
 <div class="retail-table-wrap"><table class="retail-table">
-<thead><tr><th>Time</th><th>Customer</th><th>Points Change</th><th>Balance After</th><th>Remarks</th></tr></thead>
+<thead><tr><th>Time</th><th>Department (Customer)</th><th>Points Change</th><th>Balance After</th><th>Remarks</th></tr></thead>
 <tbody>
 {% for t in transactions %}<tr><td>{{ t.created_at }}</td><td>{{ t.customer_name }}</td>
 <td>{{ '%+d'|format(t.points_change) }}</td><td>{{ t.balance_after }}</td>

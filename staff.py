@@ -26,7 +26,7 @@ from decimal import Decimal
 from flask import (Blueprint, Response, abort, flash, redirect,
                    render_template, request, url_for)
 
-from db import get_db
+from db import get_db, next_master_code, resolve_master_code
 from pro_common import audit, dec, login_redirect, money, require, rows_to_dicts
 from ui_helpers import friendly_error
 
@@ -348,13 +348,15 @@ def staff_new():
                               data["department_id"], "Department")
                 _validate_ref(cur, user["company_id"], "users",
                               data["user_id"], "Login user")
+                code = resolve_master_code(cur, "staff", user["company_id"],
+                                           request.form.get("code", ""))
                 cur.execute("""
-                    INSERT INTO staff (company_id,user_id,name,role,department_id,
+                    INSERT INTO staff (company_id,code,user_id,name,role,department_id,
                         phone,joining_date,salary_type,monthly_salary,daily_wage,
                         overtime_rate,bank_name,bank_account,bank_ifsc,upi_id)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                     RETURNING id""",
-                    (user["company_id"], data["user_id"], data["name"], data["role"],
+                    (user["company_id"], code, data["user_id"], data["name"], data["role"],
                      data["department_id"], data["phone"], data["joining_date"],
                      data["salary_type"], data["monthly_salary"], data["daily_wage"],
                      data["overtime_rate"], data["bank_name"], data["bank_account"],
@@ -373,6 +375,15 @@ def staff_new():
     finally:
         cur.close(); conn.close()
     form_values = dict(request.form) if request.method == "POST" else {}
+    if not form_values.get("code"):
+        conn = get_db(); cur = conn.cursor()
+        try:
+            form_values["code"] = next_master_code(cur, "staff",
+                                                   user["company_id"])
+        except Exception:
+            form_values["code"] = ""
+        finally:
+            cur.close(); conn.close()
     return render_template("staff_form.html", user=user, staff=None,
                            departments=departments, users=users, form=form_values)
 
@@ -455,7 +466,7 @@ def staff_toggle(staff_id):
 # ---------------------------------------------------------------- attendance
 @bp.route("/staff/attendance", methods=["GET", "POST"])
 def attendance():
-    user = require(roles=ADMIN_STORE, module=MODULE)
+    user = require(roles=ADMIN, module=MODULE)
     if not user:
         return login_redirect()
     raw_date = (request.values.get("att_date") or "").strip()
@@ -542,7 +553,7 @@ def attendance():
 
 @bp.route("/staff/attendance/report")
 def attendance_report():
-    user = require(roles=ADMIN_STORE, module=MODULE)
+    user = require(roles=ADMIN, module=MODULE)
     if not user:
         return login_redirect()
     try:
