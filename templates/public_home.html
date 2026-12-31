@@ -1,0 +1,87 @@
+{% extends "public_base.html" %}
+{% block content %}
+<section class="pub-hero">
+  <div class="pub-wrap pub-hero-grid">
+    <div>
+      <p class="pub-eyebrow">Restaurant · Store · Kitchen</p>
+      <h1>Store ka samaan, kitchen tak — <span>hisaab pakka.</span></h1>
+      <p class="pub-lead">PortionOS mein department hi customer hai. Stock transfer
+        (issue), purchase/GRN, billing, staff salary aur reports — sab ek hi
+        system mein, phone se bhi aur PC se bhi.</p>
+      <p class="pub-cta">
+        <a class="pub-btn pub-btn-lg" href="/demo">Free Demo Maango</a>
+        <a class="pub-btn pub-btn-lg pub-btn-ghost" href="/features">Features Dekho</a>
+      </p>
+      <ul class="pub-ticks">
+        <li>✓ PIN login — staff ke liye aasan</li>
+        <li>✓ Multi-company, har data alag</li>
+        <li>✓ Mobile-first, installable app (PWA)</li>
+      </ul>
+    </div>
+    <div class="pub-mock" aria-label="PortionOS dashboard ka namuna">
+      <div class="pub-mock-head"><span></span><span></span><span></span>
+        <b>Store Dashboard</b></div>
+      <div class="pub-mock-cards">
+        <div><small>Aaj ka Transfer (Issue)</small><b>₹18,450</b></div>
+        <div><small>Aaj ki Purchase</small><b>₹32,610</b></div>
+        <div><small>Stock Value</small><b>₹2.4 L</b></div>
+        <div class="warn"><small>Low Stock</small><b>6 items</b></div>
+      </div>
+      <div class="pub-mock-bars" aria-hidden="true">
+        <i style="--h:45%"></i><i style="--h:65%"></i><i style="--h:52%"></i>
+        <i style="--h:80%"></i><i style="--h:60%"></i><i style="--h:92%"></i>
+        <i style="--h:74%"></i>
+      </div>
+      <p class="pub-mock-note">14 din ka Transfer vs Purchase — dashboard par live</p>
+    </div>
+  </div>
+</section>
+
+<section class="pub-wrap pub-section">
+  <h2>Roz ka kaam, ek jagah</h2>
+  <p class="pub-sub">Register, Excel aur alag-alag naam wali entries ka jhanjhat khatm.</p>
+  <div class="pub-grid">
+    {% for f in features %}
+    <article class="pub-card reveal">
+      <p class="pub-card-icon" aria-hidden="true">{{ f.icon }}</p>
+      <h3>{{ f.title }}</h3><p>{{ f.text }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  <p class="pub-center"><a class="pub-btn pub-btn-ghost" href="/features">Saare features dekho →</a></p>
+</section>
+
+<section class="pub-band">
+  <div class="pub-wrap">
+    <h2>Kaise chalta hai?</h2>
+    <ol class="pub-steps">
+      <li><b>1. Department chuno</b><span>CHINES, INDIAN, KITCHEN — jo department hai wahi customer.</span></li>
+      <li><b>2. Item search karo</b><span>Type karte hi item live stock ke saath. Saare items load nahi hote.</span></li>
+      <li><b>3. Save karo</b><span>Stock ghat gaya, report ban gayi, print sirf data ka nikla.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section class="pub-wrap pub-section">
+  <h2>Aksar poochhe jaane wale sawaal</h2>
+  {% for q, a in faqs %}
+  <details class="pub-faq"><summary>{{ q }}</summary><p>{{ a }}</p></details>
+  {% endfor %}
+  <p class="pub-center"><a href="/faq">Saare sawaal-jawab →</a></p>
+</section>
+
+<section class="pub-wrap pub-section">
+  <h2>Shuru karna aasan hai</h2>
+  <ol class="pub-steps pub-steps-light">
+    <li><b>1. Excel se load</b><span>Items aur purchase Excel/CSV se aa jate hain, opening stock daal do.</span></li>
+    <li><b>2. Department banao</b><span>CHINES, INDIAN, KITCHEN — code khud 1, 2, 3 series mein banta hai.</span></li>
+    <li><b>3. Kaam shuru</b><span>PIN login se staff turant transfer/purchase kar sakta hai, training minutes ki.</span></li>
+  </ol>
+</section>
+
+<section class="pub-wrap pub-cta-band">
+  <h2>Apne store par PortionOS chalakar dekho</h2>
+  <p>Demo form bharo — hum aapke kaam ke hisaab se system dikhayenge.</p>
+  <a class="pub-btn pub-btn-lg" href="/demo">Free Demo Maango</a>
+</section>
+{% endblock %}

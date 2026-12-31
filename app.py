@@ -16,6 +16,7 @@ from staff import bp as staff_bp
 from ops import bp as ops_bp
 from accounts_crm import bp as accounts_bp
 from masters_pro import bp as masters_pro_bp
+from public_site import bp as public_bp
 from ui_helpers import friendly_error
 
 load_dotenv()
@@ -30,6 +31,7 @@ app.register_blueprint(staff_bp)
 app.register_blueprint(ops_bp)
 app.register_blueprint(accounts_bp)
 app.register_blueprint(masters_pro_bp)
+app.register_blueprint(public_bp)
 try:
     # Render free plan par Shell nahi milta: env vars set hon aur master na
     # bana ho to pehla master account app start par khud ban jata hai.
@@ -315,7 +317,10 @@ def service_worker():
 # ---------- Auth ----------
 @app.route("/")
 def index():
-    return redirect(url_for("login_page"))
+    # Public product website pehle; login kiya ho to seedha dashboard.
+    if "user_pk" in session or "master_pk" in session:
+        return redirect(url_for("home"))
+    return redirect(url_for("public.home"))
 
 
 @app.route("/login", methods=["GET", "POST"])

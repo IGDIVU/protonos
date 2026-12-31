@@ -1,0 +1,19 @@
+{% extends "public_base.html" %}
+{% block title %}Pricing — PortionOS{% endblock %}
+{% block content %}
+<section class="pub-wrap pub-section">
+<p class="pub-eyebrow">Pricing</p>
+<h1>Kaam ke hisaab se plan, chhupa kharcha nahi</h1>
+<p class="pub-sub">Har outlet ka kaam alag hota hai, isliye price custom quote se milti hai — pehle demo, phir sahi plan.</p>
+<div class="pub-grid pub-plans">
+{% for p in plans %}
+<article class="pub-card pub-plan{% if p.featured %} featured{% endif %}">
+{% if p.featured %}<p class="pub-badge">Sabse zyada chuna gaya</p>{% endif %}
+<h3>{{ p.name }}</h3><p class="pub-price">{{ p.price }}</p><p>{{ p.note }}</p>
+<ul>{% for pt in p.points %}<li>✓ {{ pt }}</li>{% endfor %}</ul>
+<a class="pub-btn{% if not p.featured %} pub-btn-ghost{% endif %}" href="/demo">Demo ke liye bolo</a>
+</article>
+{% endfor %}
+</div>
+</section>
+{% endblock %}

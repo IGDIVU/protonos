@@ -1190,3 +1190,37 @@ img,table{max-width:100%}
   tr{break-inside:avoid}
   thead{display:table-header-group}
 }
+
+/* ============================================================
+   PortionOS design-system polish (2026-12-31, Website Builder run)
+   Public site jaisi pehchan app ke andar bhi: teal + amber,
+   saaf focus, mobile par columns/rows sahi jagah, reduced motion.
+   Sirf visual override — koi layout/flow nahi tootta.
+   ============================================================ */
+:root{
+  --dash-accent:#0f766e; --dash-accent-2:#0b3b36; --dash-amber:#f59e0b;
+  --dash-radius:18px;
+}
+:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
+button,.btn,a.btn,input,select,textarea{font-family:inherit}
+input,select,textarea{font-size:16px} /* iPhone zoom rokne ke liye */
+.topbar{border-bottom:2px solid rgba(15,118,110,.18)}
+.summary-card,.menu-card,.tool-card,.card{
+  border-radius:var(--dash-radius);
+  box-shadow:0 8px 26px rgba(11,59,54,.08);
+}
+.dash-hero{background:linear-gradient(135deg,#0b3b36,#0f766e 60%,#12836f)}
+table{border-collapse:collapse}
+th{background:rgba(15,118,110,.10)}
+/* Mobile: table side-scroll, label-field saath, kuch kata nahi */
+@media(max-width:760px){
+  body{overflow-x:hidden}
+  .table-wrap,.grid-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{display:block;overflow-x:auto;max-width:100vw}
+  .form-row,.field-row{display:grid;grid-template-columns:1fr;gap:.35rem}
+  .topbar{flex-wrap:wrap;gap:.4rem}
+  .bottom-nav{padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}

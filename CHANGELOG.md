@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-31 — New Website Builder run (push Boss approval ke baad)
+- Boss ke "New Website Builder Prompt" se PortionOS ki public product
+  website: `/welcome` (landing), `/features`, `/pricing`, `/demo`
+  (lead `demo_leads` table mein save, honeypot spam check), `/faq`,
+  `/blog` + 3 article, `/privacy`, `/terms`, `/sitemap.xml`, `/robots.txt`.
+  Root `/` ab public home par jata hai; login ho to seedha dashboard.
+- Design: gehra teal + kesariya amber, Plus Jakarta Sans + Inter,
+  dark/light, mobile-first, scroll reveal, cookie note, offline banner.
+  Research + resources table: `WEBSITE-RESEARCH.md`.
+- App ke andar design-system polish (style.css override): wahi pehchan,
+  focus-visible, 16px input, mobile table scroll, reduced motion.
+- Login/data/deployment untouched, sab additive.
+
 ## 2026-12-31 — Boss live-mobile round (v9, push Boss approval ke baad)
 - Tender popup page khulte hi khul jata tha (`hidden` + inline
   `display:flex` — inline jeet gaya). Ab `[hidden]` hamesha jeet-ta hai,

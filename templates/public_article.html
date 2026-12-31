@@ -1,0 +1,11 @@
+{% extends "public_base.html" %}
+{% block title %}{{ article.title }} — PortionOS{% endblock %}
+{% block description %}{{ article.summary }}{% endblock %}
+{% block content %}
+<article class="pub-wrap pub-section pub-narrow">
+<p class="pub-date"><a href="/blog">Blog</a> · {{ article.date }}</p>
+<h1>{{ article.title }}</h1>
+{% for para in article.body %}<p class="pub-para">{{ para }}</p>{% endfor %}
+<p class="pub-center"><a class="pub-btn" href="/demo">Free Demo Maango</a></p>
+</article>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "public_base.html" %}
+{% block title %}{{ heading }} — PortionOS{% endblock %}
+{% block content %}
+<section class="pub-wrap pub-section pub-narrow">
+<h1>{{ heading }}</h1>
+{% for para in paragraphs %}<p class="pub-para">{{ para }}</p>{% endfor %}
+<p><a href="/welcome">← Home par wapas</a></p>
+</section>
+{% endblock %}

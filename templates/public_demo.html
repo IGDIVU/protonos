@@ -1,0 +1,28 @@
+{% extends "public_base.html" %}
+{% block title %}Free Demo — PortionOS{% endblock %}
+{% block content %}
+<section class="pub-wrap pub-section pub-narrow">
+<p class="pub-eyebrow">Free Demo</p>
+<h1>Demo ke liye bolo</h1>
+{% if sent %}
+<div class="pub-success" role="status"><h2>Mil gaya! ✅</h2>
+<p>Aapki jaankari save ho gayi hai. Hum jald sampark karenge.</p>
+<p><a class="pub-btn" href="/welcome">Home par jao</a></p></div>
+{% else %}
+<p class="pub-sub">Naam aur mobile number bharo — hum call karke aapke kaam ke hisaab se PortionOS dikhayenge.</p>
+{% with messages=get_flashed_messages() %}
+{% if messages %}<div class="pub-error" role="alert">{{ messages[0] }}</div>{% endif %}
+{% endwith %}
+<form class="pub-form" method="POST" action="/demo">
+<label>Naam *<input name="name" required maxlength="150" autocomplete="name" value="{{ form.get('name','') }}"></label>
+<label>Mobile number *<input name="phone" required inputmode="tel" autocomplete="tel" maxlength="30" value="{{ form.get('phone','') }}"></label>
+<label>Business / Restaurant ka naam<input name="business" maxlength="200" value="{{ form.get('business','') }}"></label>
+<label>City<input name="city" maxlength="100" value="{{ form.get('city','') }}"></label>
+<label>Message (kya chahiye, kitne outlet)<textarea name="message" rows="4" maxlength="2000">{{ form.get('message','') }}</textarea></label>
+<label class="pub-honey" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<button class="pub-btn pub-btn-lg" type="submit">Demo ke liye bhejo</button>
+<p class="pub-note">Jaankari sirf sampark ke liye use hogi. <a href="/privacy">Privacy Policy</a></p>
+</form>
+{% endif %}
+</section>
+{% endblock %}

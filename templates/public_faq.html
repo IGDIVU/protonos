@@ -1,0 +1,11 @@
+{% extends "public_base.html" %}
+{% block title %}FAQ — PortionOS{% endblock %}
+{% block content %}
+<section class="pub-wrap pub-section pub-narrow">
+<p class="pub-eyebrow">FAQ</p><h1>Sawaal-jawab</h1>
+{% for q,a in faqs %}
+<details class="pub-faq"><summary>{{ q }}</summary><p>{{ a }}</p></details>
+{% endfor %}
+<p class="pub-center">Aur sawaal hai? <a href="/demo">Demo form se poochho</a></p>
+</section>
+{% endblock %}

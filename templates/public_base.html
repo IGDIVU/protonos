@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}PortionOS — Restaurant Store, Stock &amp; Staff System{% endblock %}</title>
+<meta name="description" content="{% block description %}PortionOS: restaurant/store ke liye stock transfer (issue), purchase/GRN, billing/POS, staff salary aur 40+ reports — ek hi system, phone aur PC dono par.{% endblock %}">
+<meta property="og:title" content="PortionOS — {{ tagline }}">
+<meta property="og:description" content="Stock transfer, purchase, billing, staff salary aur reports — ek hi system mein.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0b3b36">
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</head>
+<body class="pub">
+<a class="skip-link" href="#main">Seedha content par jao</a>
+<header class="pub-header">
+  <a class="pub-brand" href="/welcome" aria-label="PortionOS home">
+    <span class="pub-logo" aria-hidden="true">P</span>
+    <span>Portion<b>OS</b></span>
+  </a>
+  <button class="pub-menu-btn" type="button" aria-expanded="false"
+          aria-controls="pubNav" data-menu-btn>☰ Menu</button>
+  <nav class="pub-nav" id="pubNav" aria-label="Main">
+    <a href="/features" {% if page=='features' %}aria-current="page"{% endif %}>Features</a>
+    <a href="/pricing" {% if page=='pricing' %}aria-current="page"{% endif %}>Pricing</a>
+    <a href="/faq" {% if page=='faq' %}aria-current="page"{% endif %}>FAQ</a>
+    <a href="/blog" {% if page=='blog' %}aria-current="page"{% endif %}>Blog</a>
+    <button type="button" class="pub-theme" data-theme-toggle aria-label="Dark / light mode">🌙</button>
+    {% if logged_in %}
+    <a class="pub-btn pub-btn-ghost" href="/home">Dashboard kholo</a>
+    {% else %}
+    <a class="pub-btn pub-btn-ghost" href="/login">Login</a>
+    <a class="pub-btn" href="/demo">Free Demo</a>
+    {% endif %}
+  </nav>
+</header>
+
+<main id="main">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="pub-footer">
+  <div class="pub-footer-grid">
+    <div>
+      <p class="pub-brand"><span class="pub-logo" aria-hidden="true">P</span>
+        <span>Portion<b>OS</b></span></p>
+      <p>{{ tagline }}.</p>
+    </div>
+    <nav aria-label="Product">
+      <h3>Product</h3>
+      <a href="/features">Features</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/demo">Free Demo</a>
+      <a href="/login">Login</a>
+    </nav>
+    <nav aria-label="Jaankari">
+      <h3>Jaankari</h3>
+      <a href="/faq">FAQ</a>
+      <a href="/blog">Blog</a>
+      <a href="/about">About</a>
+      <a href="/help">Help</a>
+    </nav>
+    <nav aria-label="Legal">
+      <h3>Legal</h3>
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms of Use</a>
+    </nav>
+  </div>
+  <p class="pub-copy">© PortionOS · Restaurant store, stock aur staff ka system</p>
+</footer>
+<div class="pub-cookie" id="cookieNote" hidden>
+  <p>Ye site sirf login/theme ke liye zaroori cookies use karti hai.</p>
+  <button type="button" class="pub-btn" data-cookie-ok>Theek hai</button>
+</div>
+<div class="pub-sticky-cta"><a class="pub-btn" href="/demo">Free Demo Maango</a>
+<a class="pub-btn pub-btn-ghost" href="/pricing">Pricing</a></div>
+<script src="{{ url_for('static', filename='js/public.js') }}" defer></script>
+</body>
+</html>

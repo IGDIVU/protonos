@@ -1,0 +1,13 @@
+{% extends "public_base.html" %}
+{% block title %}Blog — PortionOS{% endblock %}
+{% block content %}
+<section class="pub-wrap pub-section">
+<p class="pub-eyebrow">Blog</p><h1>Store chalane ki kaam ki baatein</h1>
+<div class="pub-grid">
+{% for a in articles %}
+<article class="pub-card reveal"><p class="pub-date">{{ a.date }}</p>
+<h3><a href="/blog/{{ a.slug }}">{{ a.title }}</a></h3><p>{{ a.summary }}</p>
+<p><a href="/blog/{{ a.slug }}">Padho →</a></p></article>
+{% endfor %}
+</div></section>
+{% endblock %}
