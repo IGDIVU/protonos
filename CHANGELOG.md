@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-31 — Entry grid mobile card (push Boss approval ke baad)
+- Boss screenshot: Bill Entry/Transfer mobile par header CODE/ITEM/MRP/
+  RATE ek line mein, fields ek ke neeche ek, aadhi screen khali.
+  Root cause: `.retail-line` flex/column rule `<tr>` par lag raha tha
+  aur ek jagah table ko display block kiya gaya tha.
+- Ab mobile (<=640px) par har item ek card hai: item search sabse upar
+  poori chaudi, phir Code/MRP/Rate/Qty/Dis%/Amount label ke saath
+  do-do fields ki line, delete neeche poori chaudi ("✕ Item hatao").
+  Purchase Entry, stock count, billing/POS, indent/issue, purchase
+  return, ops billing/stock audit par bhi wahi card; masters form
+  pehle jaisa saaf. Desktop par table waisa hi.
+- Asal render screenshot 390px/360px/430px + desktop 1280px par
+  verify (`mobile-check/`), 168 tests pass, asal Postgres par chaaro
+  role login + entry pages + home links sweep, koi 500 nahi.
+
 ## 2026-12-31 — Menu click fix (push Boss approval ke baad)
 - Dashboard menu dropdown sirf `:hover`/`:focus-within` se khulta tha —
   mobile par hover hota nahi, click handler tha hi nahi, isliye options

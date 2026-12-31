@@ -61,26 +61,26 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <input type="hidden" name="action" value="create">
 <label>Remarks<input name="remarks" placeholder="Month-end audit"></label>
 <button class="btn">+ Naya Audit Shuru Karo</button></form>
-<div class="ops-table-wrap"><table class="ops-table">
+<div class="ops-table-wrap entry-grid-wrap"><table class="ops-table entry-grid">
 <tr><th>Audit</th><th>Date</th><th>Status</th><th>Difference items</th><th>Variance value</th><th>By</th><th></th></tr>
-{% for a in audits %}<tr><td>#{{ a.id }}</td><td>{{ a.audit_date }}</td>
-<td><span class="badge b-{{ a.status }}">{{ a.status }}</span></td>
-<td>{{ a.diff_items }}</td><td>₹{{ '%.2f'|format(a.variance_value or 0) }}</td>
-<td>{{ a.created_name or '' }}</td>
-<td><a class="btn small secondary" href="/ops/stock-audit?audit_id={{ a.id }}">Kholo</a></td></tr>
-{% else %}<tr><td colspan="7">Abhi koi audit nahi</td></tr>{% endfor %}
+{% for a in audits %}<tr><td data-label="Audit">#{{ a.id }}</td><td data-label="Date">{{ a.audit_date }}</td>
+<td data-label="Status"><span class="badge b-{{ a.status }}">{{ a.status }}</span></td>
+<td data-label="Difference items">{{ a.diff_items }}</td><td data-label="Variance value">₹{{ '%.2f'|format(a.variance_value or 0) }}</td>
+<td data-label="By">{{ a.created_name or '' }}</td>
+<td class="cell-action"><a class="btn small secondary" href="/ops/stock-audit?audit_id={{ a.id }}">Kholo</a></td></tr>
+{% else %}<tr><td class="empty-cell" colspan="7">Abhi koi audit nahi</td></tr>{% endfor %}
 </table></div>
 {% if selected %}
 <h3>Audit #{{ selected.id }} — {{ selected.status }}</h3>
 <form method="post">
 <input type="hidden" name="audit_id" value="{{ selected.id }}">
-<div class="ops-table-wrap"><table class="ops-table">
+<div class="ops-table-wrap entry-grid-wrap"><table class="ops-table entry-grid">
 <tr><th>Item</th><th>System qty</th><th>Physical qty</th><th>Variance</th><th>Rate</th><th>Variance value</th></tr>
-{% for i in audit_items %}<tr><td>{{ i.item_name }} <small>{{ i.unit }}</small></td>
-<td>{{ i.system_qty }}</td>
-<td><input name="physical_{{ i.id }}" type="number" step="any" min="0" value="{{ i.physical_qty }}"
+{% for i in audit_items %}<tr><td class="cell-item" data-label="Item"><b>{{ i.item_name }}</b> <small>{{ i.unit }}</small></td>
+<td data-label="System qty">{{ i.system_qty }}</td>
+<td data-label="Physical qty"><input name="physical_{{ i.id }}" type="number" step="any" min="0" value="{{ i.physical_qty }}"
 {% if selected.status=='APPROVED' %}disabled{% endif %}></td>
-<td>{{ i.variance }}</td><td>₹{{ i.rate }}</td><td>₹{{ '%.2f'|format(i.variance_value or 0) }}</td></tr>{% endfor %}
+<td data-label="Variance">{{ i.variance }}</td><td data-label="Rate">₹{{ i.rate }}</td><td data-label="Variance value">₹{{ '%.2f'|format(i.variance_value or 0) }}</td></tr>{% endfor %}
 </table></div>
 {% if selected.status!='APPROVED' %}
 <button class="btn secondary" name="action" value="save">💾 Physical Qty Save</button>

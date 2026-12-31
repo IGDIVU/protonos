@@ -75,10 +75,10 @@
     data-tax="{{ it.gst_percent }}" data-stock="{{ it.stock }}" data-unit="{{ it.unit or '' }}"
     data-name="{{ it.name|lower }}">{{ it.name }} — stock {{ it.stock }} {{ it.unit or '' }}</option>{% endfor %}
   </select>
-  <input name="qty" type="number" step="0.01" min="0.01" placeholder="Qty" required>
-  <input name="rate" type="number" step="0.01" min="0" placeholder="Rate">
-  <input name="discount_percent" type="number" step="0.01" min="0" max="100" placeholder="Disc %" value="0">
-  <input name="tax_percent" type="number" step="0.01" min="0" max="100" placeholder="GST %" value="0">
+  <label class="line-field">Qty<input name="qty" type="number" step="0.01" min="0.01" placeholder="Qty" required></label>
+  <label class="line-field">Rate<input name="rate" type="number" step="0.01" min="0" placeholder="Rate"></label>
+  <label class="line-field">Dis%<input name="discount_percent" type="number" step="0.01" min="0" max="100" placeholder="Disc %" value="0"></label>
+  <label class="line-field">GST%<input name="tax_percent" type="number" step="0.01" min="0" max="100" placeholder="GST %" value="0"></label>
   <button type="button" class="retail-btn small danger" onclick="this.closest('.sale-line').remove();refreshSale();">✕</button>
   <div class="live-stock" aria-live="polite"></div>
 </div>

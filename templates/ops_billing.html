@@ -66,12 +66,12 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <small>{{ b.bill_date }}</small></summary>
 {% if b.lines %}
 <form method="post" action="/ops/bill/{{ b.id }}/split">
-<div class="ops-table-wrap"><table class="ops-table">
+<div class="ops-table-wrap entry-grid-wrap"><table class="ops-table entry-grid">
 <tr><th>Split?</th><th>Item</th><th>Qty</th><th>Rate</th><th>Disc%</th><th>GST%</th><th>Total</th></tr>
 {% for l in b.lines %}<tr>
-<td><input type="checkbox" name="bill_item_id" value="{{ l.id }}"></td>
-<td>{{ l.name }}</td><td>{{ l.qty }}</td><td>₹{{ l.rate }}</td>
-<td>{{ l.discount_percent }}</td><td>{{ l.tax_percent }}</td><td>₹{{ l.line_total }}</td></tr>{% endfor %}
+<td data-label="Split?"><input type="checkbox" name="bill_item_id" value="{{ l.id }}"></td>
+<td class="cell-item" data-label="Item"><b>{{ l.name }}</b></td><td data-label="Qty">{{ l.qty }}</td><td data-label="Rate">₹{{ l.rate }}</td>
+<td data-label="Disc%">{{ l.discount_percent }}</td><td data-label="GST%">{{ l.tax_percent }}</td><td data-label="Total">₹{{ l.line_total }}</td></tr>{% endfor %}
 </table></div>
 <button class="btn small secondary">✂️ Chune item naye bill mein (Split)</button></form>
 <div class="ops-line" style="margin-top:.8rem">

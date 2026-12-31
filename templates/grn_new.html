@@ -157,15 +157,15 @@
     </div>
   </section>
 
-  <div class="table-scroll">
-    <table class="indent-table" id="billItems">
+  <div class="table-scroll entry-grid-wrap">
+    <table class="indent-table entry-grid purchase-grid" id="billItems">
       <thead><tr>
         <th>Sno</th><th>Code</th><th>Name</th><th class="cat-col" hidden>Category</th>
         <th>Qty</th><th>Free</th><th>Pur.Rate</th><th>Batch</th><th>Exp Date</th>
         <th>MRP</th><th>Selling</th><th>Tax%</th><th>Tstk</th><th>Amount</th><th></th>
       </tr></thead>
       <tbody>
-        <tr id="emptyRow"><td colspan="15" style="text-align:center;opacity:.7;">
+        <tr id="emptyRow"><td class="empty-cell" colspan="15" style="text-align:center;opacity:.7;">
           Abhi koi item nahi — upar search karke ek-ek add karo</td></tr>
       </tbody>
     </table>
@@ -175,7 +175,7 @@
   <section style="margin-top:1.2rem;">
     <h2>🕘 Purchase History <small id="historyFor">(item select karne par last 10 transactions)</small></h2>
     <div class="table-scroll">
-    <table class="indent-table" id="historyTable">
+    <table class="indent-table scroll-table" id="historyTable">
       <thead><tr><th>Tran No</th><th>TranDate</th><th>SupplierName</th>
       <th>InvoiceNo</th><th>InvoiceDate</th><th>Qty</th><th>Free</th>
       <th>PurRate</th><th>MRP</th><th>Selling</th><th>BatchNo</th>
@@ -354,21 +354,21 @@ function addRow(it) {
   tr.dataset.category = it.category || '';
   tr.dataset.hsn = it.hsn || '';
   tr.innerHTML = `
-    <td class="sno"></td>
-    <td><input class="code-input" readonly style="width:75px;"></td>
-    <td><b class="item-name"></b><br><small class="item-hsn"></small></td>
-    <td class="cat-col" hidden></td>
-    <td><input type="number" class="qty-input" min="0" step="0.01" style="width:80px;"></td>
-    <td><input type="number" class="free-input" min="0" step="0.01" style="width:70px;"></td>
-    <td><input type="number" class="rate-input" min="0" step="0.01" style="width:95px;"></td>
-    <td><input type="text" class="batch-input" style="width:90px;"></td>
-    <td><input type="date" class="expiry-input" style="width:135px;"></td>
-    <td><input type="number" class="mrp-input" min="0" step="0.01" style="width:85px;"></td>
-    <td><input type="number" class="selling-input" min="0" step="0.01" style="width:85px;"></td>
-    <td><input type="number" class="tax-input" min="0" max="100" step="0.01" style="width:65px;"></td>
-    <td class="tstk"></td>
-    <td class="line-amount" style="font-weight:700;">0.00</td>
-    <td><button type="button" class="retail-btn small danger">✕</button></td>`;
+    <td class="cell-sno sno" data-label="Sno"></td>
+    <td class="cell-code" data-label="Code"><input class="code-input" readonly style="width:75px;"></td>
+    <td class="cell-name" data-label="Name"><b class="item-name"></b><br><small class="item-hsn"></small></td>
+    <td class="cell-category cat-col" data-label="Category" hidden></td>
+    <td class="cell-qty" data-label="Qty"><input type="number" class="qty-input" min="0" step="0.01" style="width:80px;"></td>
+    <td class="cell-free" data-label="Free"><input type="number" class="free-input" min="0" step="0.01" style="width:70px;"></td>
+    <td class="cell-purrate" data-label="Pur.Rate"><input type="number" class="rate-input" min="0" step="0.01" style="width:95px;"></td>
+    <td class="cell-batch" data-label="Batch"><input type="text" class="batch-input" style="width:90px;"></td>
+    <td class="cell-expiry" data-label="Exp Date"><input type="date" class="expiry-input" style="width:135px;"></td>
+    <td class="cell-mrp" data-label="MRP"><input type="number" class="mrp-input" min="0" step="0.01" style="width:85px;"></td>
+    <td class="cell-selling" data-label="Selling"><input type="number" class="selling-input" min="0" step="0.01" style="width:85px;"></td>
+    <td class="cell-tax" data-label="Tax%"><input type="number" class="tax-input" min="0" max="100" step="0.01" style="width:65px;"></td>
+    <td class="cell-tstk tstk" data-label="Tstk"></td>
+    <td class="cell-amount line-amount" data-label="Amount" style="font-weight:700;">0.00</td>
+    <td class="cell-delete"><button type="button" class="retail-btn small danger" aria-label="Item hatao">✕</button></td>`;
   tr.querySelector('.code-input').value = it.code || '';
   tr.querySelector('.item-name').textContent = it.name;
   tr.querySelector('.item-hsn').textContent = it.hsn ? 'HSN/SAC: ' + it.hsn : '';

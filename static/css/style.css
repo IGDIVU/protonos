@@ -1229,11 +1229,129 @@ th{background:rgba(15,118,110,.10)}
 @media(max-width:760px){
   body{overflow-x:hidden}
   .table-wrap,.grid-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  table{display:block;overflow-x:auto;max-width:100vw}
+  /* NOTE: table ko display block kabhi mat karo — thead ek line mein aur
+     tbody ke fields ek ke neeche ek khade ho jate hain (Boss screenshot
+     2026-12-31). Table hamesha table rahe; scroll wrapper karega,
+     entry grid mobile par card banegi (neeche v10). */
   .form-row,.field-row{display:grid;grid-template-columns:1fr;gap:.35rem}
   .topbar{flex-wrap:wrap;gap:.4rem}
   .bottom-nav{padding-bottom:env(safe-area-inset-bottom)}
 }
 @media(prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
+}
+
+/* ============================================================
+   v10: Entry grid mobile card (Boss screenshot 2026-12-31)
+   Root cause: .retail-line ka flex/column rule <tr> par lag raha
+   tha — header CODE/ITEM/MRP/RATE ek line mein, fields ek ke
+   neeche ek, aadhi screen khali. Ab:
+   - Desktop: table waisa hi (tr = table-row pakka).
+   - Mobile (<=640px): har item ek card — search sabse upar
+     poori chaudi, phir label ke saath do-do fields ki line,
+     delete sabse neeche poori chaudi.
+   ============================================================ */
+tr.retail-line{display:table-row}
+.entry-grid{width:100%}
+.entry-grid td{vertical-align:top}
+.entry-grid .cell-delete .retail-btn{min-width:44px}
+
+@media (max-width:640px){
+  /* Card grid: wrapper scroll nahi karega, card poori chaudi lega */
+  .entry-grid-wrap,.table-scroll:has(> .entry-grid),
+  .retail-table-wrap:has(> .entry-grid),
+  .ops-table-wrap:has(> .entry-grid){
+    overflow-x:visible!important;background:transparent!important;
+    box-shadow:none!important;border:0!important}
+  table.entry-grid{display:block;width:100%!important;min-width:0!important;
+    margin:0!important;background:transparent!important;box-shadow:none!important}
+  table.entry-grid thead{display:none}
+  table.entry-grid tbody{display:block}
+  table.entry-grid tbody tr{
+    display:grid;grid-template-columns:1fr 1fr;gap:.7rem .8rem;
+    background:var(--card);border:1px solid var(--border);
+    border-radius:16px;padding:.95rem;margin:0 0 .9rem;
+    box-shadow:var(--shadow)}
+  table.entry-grid tbody td{
+    display:grid;gap:.28rem;align-content:start;min-width:0;
+    padding:0!important;border-bottom:0!important;font-size:.95rem}
+  table.entry-grid tbody td::before{
+    content:attr(data-label);font-size:.72rem;font-weight:800;
+    letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  table.entry-grid tbody td:not([data-label])::before,
+  table.entry-grid tbody td[data-label=""]::before{content:none}
+  table.entry-grid input,table.entry-grid select,table.entry-grid textarea{
+    width:100%!important;min-width:0!important;min-height:48px;
+    padding:.6rem .7rem;box-sizing:border-box}
+  table.entry-grid .item-picker{min-width:0;width:100%}
+  table.entry-grid .line-amount{align-content:center;font-size:1.15rem}
+  table.entry-grid .cell-item,table.entry-grid .cell-name,
+  table.entry-grid .empty-cell{grid-column:1/-1}
+  table.entry-grid .cell-delete,table.entry-grid .cell-action{grid-column:1/-1}
+  table.entry-grid .cell-action .btn{width:100%;min-height:48px}
+  table.entry-grid .cell-delete .retail-btn{width:100%;min-height:48px;color:#fff}
+  table.entry-grid .cell-delete .retail-btn::after{content:" Item hatao";font-weight:800}
+  table.entry-grid .empty-cell{text-align:center;padding:.4rem 0!important}
+  /* Transfer card ka order: search upar, phir do-do fields */
+  .transfer-grid .cell-item{order:1}
+  .transfer-grid .cell-code{order:2}.transfer-grid .cell-mrp{order:3}
+  .transfer-grid .cell-rate{order:4}.transfer-grid .cell-qty{order:5}
+  .transfer-grid .cell-dis{order:6}.transfer-grid .cell-salesman{order:7}
+  .transfer-grid .cell-amount{order:8}.transfer-grid .cell-delete{order:9}
+  /* Purchase card ka order: naam upar, phir do-do fields */
+  .purchase-grid .cell-name{order:1}
+  .purchase-grid .cell-sno{order:2}.purchase-grid .cell-code{order:3}
+  .purchase-grid .cell-qty{order:4}.purchase-grid .cell-free{order:5}
+  .purchase-grid .cell-purrate{order:6}.purchase-grid .cell-tax{order:7}
+  .purchase-grid .cell-batch{order:8}.purchase-grid .cell-expiry{order:9}
+  .purchase-grid .cell-mrp{order:10}.purchase-grid .cell-selling{order:11}
+  .purchase-grid .cell-tstk{order:12}.purchase-grid .cell-amount{order:13}
+  .purchase-grid .cell-category{order:14}
+  .purchase-grid .cell-delete{order:15}
+  /* Stock count card: item upar, phir do-do */
+  .count-grid .cell-item{order:1}
+  .count-grid .cell-category{order:2}.count-grid .cell-unit{order:3}
+  .count-grid .cell-system{order:4}.count-grid .cell-variance{order:5}
+  .count-grid .cell-count{order:6;grid-column:1/-1}
+  .count-grid .count-input{font-size:1.1rem;text-align:center}
+  .count-grid .cell-variance{font-size:1.1rem}
+  /* Scroll wali report/history table: table hi rahe, wrapper scroll kare */
+  .table-scroll .scroll-table{min-width:560px}
+  .ops-wrap .ops-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+  /* Div wali entry line (billing / indent-issue / purchase return /
+     recipe): card, search upar poori chaudi, fields do-do ki line.
+     Pehle flex-direction:column se sab ek ke neeche ek khada tha. */
+  div.retail-line{
+    display:grid;grid-template-columns:1fr 1fr;gap:.7rem .8rem;
+    background:var(--card);border:1px solid var(--border);
+    border-radius:16px;padding:.95rem;margin:0 0 .9rem;
+    box-shadow:var(--shadow)}
+  div.retail-line .item-picker{grid-column:1/-1;min-width:0;width:100%}
+  div.retail-line .live-stock{grid-column:1/-1}
+  div.retail-line label.line-field{display:grid;gap:.28rem;font-size:.72rem;
+    font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--muted);min-width:0}
+  div.retail-line label.line-field input,
+  div.retail-line label.line-field select{
+    width:100%;min-width:0;min-height:48px;box-sizing:border-box;
+    font-size:16px;font-weight:400;letter-spacing:0;text-transform:none;
+    color:var(--text)}
+  div.retail-line>input,div.retail-line>select{
+    width:100%;min-width:0;min-height:48px;box-sizing:border-box}
+  div.retail-line>.retail-btn.danger{grid-column:1/-1;width:100%;min-height:48px;color:#fff}
+  div.retail-line>.retail-btn.danger::after{content:" Item hatao";font-weight:800}
+  /* Ops line (KOT / PO / billing payment / godown transfer):
+     label pehle se hai, bas do-do ki line kar do */
+  .ops-wrap .ops-line{display:grid;grid-template-columns:1fr 1fr;gap:.7rem .8rem}
+  .ops-wrap .ops-line>*{min-width:0!important;width:auto}
+  .ops-wrap .ops-line label{display:grid;gap:.28rem;min-width:0}
+  .ops-wrap .ops-line input,.ops-wrap .ops-line select{
+    width:100%;min-width:0;min-height:48px;box-sizing:border-box}
+  .ops-wrap .ops-line .btn{grid-column:1/-1;width:100%;min-height:48px}
+  .ops-wrap form.ops-line{grid-template-columns:1fr}
+}
+@media (max-width:360px){
+  table.entry-grid tbody tr{padding:.8rem;gap:.6rem}
+  div.retail-line{padding:.8rem;gap:.6rem}
 }

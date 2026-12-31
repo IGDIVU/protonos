@@ -15,7 +15,7 @@
 <button class="retail-btn">Recipe Save</button></form>
 <template id="line-tpl"><div class="retail-line"><select name="item_id" required><option value="">Item</option>
 {% for i in items %}<option value="{{ i.id }}">{{ i.name }}</option>{% endfor %}</select>
-<input type="number" step="any" name="qty" placeholder="Qty" required>
+<label class="line-field">Qty<input type="number" step="any" name="qty" placeholder="Qty" required></label>
 <input type="hidden" name="rate" value="0"></div></template>
 <script>function addLine(){document.getElementById('lines').appendChild(document.getElementById('line-tpl').content.cloneNode(true));}addLine();</script>
 {% elif key=='loyalty' %}

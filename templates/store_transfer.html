@@ -65,8 +65,8 @@
       </fieldset>
     </div>
 
-    <div class="table-scroll" style="margin-top:1rem;">
-    <table class="indent-table" id="billGrid">
+    <div class="table-scroll entry-grid-wrap" style="margin-top:1rem;">
+    <table class="indent-table entry-grid transfer-grid" id="billGrid">
       <thead><tr>
         <th>Code</th><th>Item (Enter = search)</th><th>MRP</th><th>Rate</th>
         <th>Qty</th><th>Dis%</th><th>Amount</th><th>SalesMan</th><th></th>
@@ -205,8 +205,8 @@
 
 <template id="line-tpl">
 <tr class="retail-line sale-line">
-  <td><input name="item_code" class="code-input" readonly style="width:80px;"></td>
-  <td>
+  <td class="cell-code" data-label="Code"><input name="item_code" class="code-input" readonly style="width:80px;"></td>
+  <td class="cell-item" data-label="Item">
     <div class="item-picker" data-item-picker>
       <input type="search" class="item-search-input" placeholder="🔍 Item search — Enter dabao…" autocomplete="off">
       <input type="hidden" name="item_id">
@@ -214,19 +214,19 @@
     </div>
     <div class="live-stock" aria-live="polite"></div>
   </td>
-  <td><input name="mrp" type="number" step="0.01" min="0" readonly style="width:85px;"></td>
-  <td><input name="rate" type="number" step="0.01" min="0" placeholder="Rate" style="width:90px;"></td>
-  <td><input name="qty" type="number" step="0.01" min="0.01" placeholder="Qty" required style="width:80px;"></td>
-  <td><input name="discount_percent" type="number" step="0.01" min="0" max="100" value="0" style="width:70px;"></td>
-  <td class="line-amount" style="font-weight:700;">₹0</td>
-  <td>
+  <td class="cell-mrp" data-label="MRP"><input name="mrp" type="number" step="0.01" min="0" readonly style="width:85px;"></td>
+  <td class="cell-rate" data-label="Rate"><input name="rate" type="number" step="0.01" min="0" placeholder="Rate" style="width:90px;"></td>
+  <td class="cell-qty" data-label="Qty"><input name="qty" type="number" step="0.01" min="0.01" placeholder="Qty" required style="width:80px;"></td>
+  <td class="cell-dis" data-label="Dis%"><input name="discount_percent" type="number" step="0.01" min="0" max="100" value="0" style="width:70px;"></td>
+  <td class="cell-amount line-amount" data-label="Amount" style="font-weight:700;">₹0</td>
+  <td class="cell-salesman" data-label="SalesMan">
     <select name="salesman_id" class="line-salesman">
       <option value="">—</option>
       {% for sm in salesmen %}<option value="{{ sm.id }}">{{ sm.name }}</option>{% endfor %}
     </select>
     <input type="hidden" name="tax_percent" value="0">
   </td>
-  <td><button type="button" class="retail-btn small danger"
+  <td class="cell-delete"><button type="button" class="retail-btn small danger" aria-label="Item hatao"
         onclick="this.closest('.sale-line').remove();refreshBill();">✕</button></td>
 </tr>
 </template>

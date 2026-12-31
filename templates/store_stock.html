@@ -37,24 +37,24 @@
 
     <div id="countMsg" class="retail-flash" hidden></div>
 
-    <div style="overflow-x:auto;">
-    <table class="indent-table" id="stockTable">
+    <div class="table-scroll entry-grid-wrap">
+    <table class="indent-table entry-grid count-grid" id="stockTable">
       <thead><tr><th>Category</th><th>Item</th><th>Unit</th>
       <th>System Stock</th><th>Physical Count</th><th>Variance</th></tr></thead>
       <tbody>
         {% for it in items %}
         <tr data-item="{{ it.id }}" data-name="{{ it.name|lower }}" data-cat="{{ it.category|lower }}">
-          <td>{{ it.category }}</td>
-          <td>{{ it.name }}</td>
-          <td>{{ it.unit }}</td>
-          <td class="current-qty">{{ it.qty }}</td>
-          <td><input type="number" class="count-input" min="0" step="0.01"
+          <td class="cell-category" data-label="Category">{{ it.category }}</td>
+          <td class="cell-item" data-label="Item"><b>{{ it.name }}</b></td>
+          <td class="cell-unit" data-label="Unit">{{ it.unit }}</td>
+          <td class="cell-system current-qty" data-label="System Stock">{{ it.qty }}</td>
+          <td class="cell-count" data-label="Physical Count"><input type="number" class="count-input" min="0" step="0.01"
                      placeholder="{{ it.qty }}" data-system="{{ it.qty }}"
                      style="width:110px;padding:.5rem;border:1px solid var(--border,#ddd);border-radius:8px;"></td>
-          <td class="count-variance">—</td>
+          <td class="cell-variance count-variance" data-label="Variance">—</td>
         </tr>
         {% else %}
-        <tr><td colspan="6" style="text-align:center;">Koi item nahi hai — pehle Item Master mein item add karo</td></tr>
+        <tr><td class="empty-cell" colspan="6" style="text-align:center;">Koi item nahi hai — pehle Item Master mein item add karo</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -163,13 +163,14 @@
       if (!changed.length) {
         lines.innerHTML = '<p>✅ Koi variance nahi — physical count system stock se match karta hai.</p>';
       } else {
-        lines.innerHTML = '<div style="overflow-x:auto;"><table class="indent-table">' +
+        lines.innerHTML = '<div class="table-scroll entry-grid-wrap"><table class="indent-table entry-grid variance-grid">' +
           '<thead><tr><th>Item</th><th>System</th><th>Counted</th><th>Variance</th><th>Value ₹</th></tr></thead><tbody>' +
           changed.map(l =>
-            `<tr><td>${l.name}</td><td>${l.system_qty} ${l.unit}</td>` +
-            `<td>${l.counted_qty} ${l.unit}</td>` +
-            `<td class="count-variance ${l.variance < 0 ? 'neg' : 'pos'}">${l.variance > 0 ? '+' : ''}${l.variance}</td>` +
-            `<td>₹${l.variance_value.toFixed(2)}</td></tr>`).join('') +
+            `<tr><td class="cell-item" data-label="Item"><b>${l.name}</b></td>` +
+            `<td data-label="System">${l.system_qty} ${l.unit}</td>` +
+            `<td data-label="Counted">${l.counted_qty} ${l.unit}</td>` +
+            `<td class="count-variance ${l.variance < 0 ? 'neg' : 'pos'}" data-label="Variance">${l.variance > 0 ? '+' : ''}${l.variance}</td>` +
+            `<td data-label="Value">₹${l.variance_value.toFixed(2)}</td></tr>`).join('') +
           '</tbody></table></div>' +
           `<p><b>${res.changed} item</b> mein farak hai, kul variance value <b>₹${res.variance_value.toFixed(2)}</b>. ` +
           'Sahi hai to Approve dabao — stock counted qty ke barabar ho jayega.</p>';
