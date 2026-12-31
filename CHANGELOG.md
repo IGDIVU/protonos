@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-31 — Menu portrait fix (push Boss approval ke baad)
+- Boss: menu options bas landscape mein khulte the, portrait mein
+  peeche chhup jate the / dikhte hi nahi the.
+- Wajah: portrait (<=640px) par menubar side-scroll
+  (overflow-x:auto) tha aur dropdown usi ke andar position:fixed —
+  iPhone Safari mein fixed dropdown scroll wale dabbe ke peeche
+  kat/chhup jata hai. Landscape mein chaudi >640, ye rule lagta hi
+  nahi tha, isliye wahan khul jata tha.
+- Ab portrait mein menubar wrap hota hai (overflow visible, saare
+  options dikhte hain, side-scroll nahi), dropdown button ke neeche
+  absolute khulta hai aur JS use screen ke andar rakhta hai
+  (dayein wale menu bhi bahar nahi jate). iOS scroll par
+  height-resize se menu band hona bhi fix — sirf chaudi badle
+  (portrait<->landscape) tab band hoga.
+- Asal render screenshot 390x844 portrait
+  (`mobile-check/menu-portrait.png`), 360px, landscape 844x390 aur
+  desktop 1280px par saare menu tap karke verify, pehla link
+  hit-test pass. 168 tests pass, asal Postgres par admin/store/
+  kitchen/veg login + home 200, koi 500 nahi.
+
 ## 2026-12-31 — Entry grid mobile card (push Boss approval ke baad)
 - Boss screenshot: Bill Entry/Transfer mobile par header CODE/ITEM/MRP/
   RATE ek line mein, fields ek ke neeche ek, aadhi screen khali.

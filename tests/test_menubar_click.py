@@ -34,14 +34,25 @@ class MenubarClickTests(unittest.TestCase):
         self.assertNotIn(
             ".dash-menu:hover .dash-dropdown,.dash-menu:focus-within", css)
 
-    def test_mobile_dropdown_fixed_aur_scroll(self):
+    def test_mobile_dropdown_portrait_mein_saamne_khule(self):
+        # Boss (31 Dec): options bas landscape mein khulte the, portrait
+        # mein peeche chhup jate the. Wajah: menubar side-scroll
+        # (overflow-x:auto) tha aur dropdown usi ke andar position:fixed
+        # — iPhone Safari mein fixed dropdown scroll wale dabbe ke
+        # peeche kat jata hai. Ab portrait mein menubar wrap hota hai
+        # (overflow visible) aur dropdown absolute khulta hai.
         css = read("static/css/style.css")
-        self.assertIn(".dash-dropdown{position:fixed", css)
+        self.assertNotIn(".dash-dropdown{position:fixed", css)
+        self.assertIn(".dash-menubar{flex-wrap:wrap;overflow:visible}", css)
+        self.assertIn("width:min(86vw,330px)", css)
         self.assertIn("max-height:72vh", css)
         js = read("static/js/menubar.js")
-        # Mobile par button ke neeche position JS se set hoti hai
+        # Dropdown screen se bahar na jaye, JS left khiskata hai
         self.assertIn("getBoundingClientRect", js)
-        self.assertIn("window.innerWidth <= 640", js)
+        self.assertIn("window.innerWidth - 8", js)
+        # iOS scroll par height-resize se menu band na ho, sirf
+        # chaudi (portrait<->landscape) badle tab band ho
+        self.assertIn("lastWidth", js)
 
     def test_dashboard_cards_clickable(self):
         for tpl in ("templates/store_home.html", "templates/admin_home.html"):
