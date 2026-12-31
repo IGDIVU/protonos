@@ -9,7 +9,7 @@
 <a href="/help">❓ Help</a><a href="/about">ℹ️ About</a>
 <button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/master/logout">Logout</a></nav></header>
 <main class="retail-wrap">
-<div class="dash-hero"><div><p class="dash-eyebrow">Master Control</p><h1>Saari Companies, Ek Jagah 👑</h1><p>Company banao, membership sambhalo, block karo, feature switch chalao.</p></div></div>
+<div class="dash-hero"><div><p class="dash-eyebrow">Master Control</p><h1>All Companies, One Place 👑</h1></div></div>
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 <h2>Companies ({{ companies|length }})</h2>
 <div class="retail-table-wrap"><table class="retail-table responsive-table">
@@ -20,13 +20,13 @@
 <td><a class="retail-btn" href="/master/companies/{{ c.id }}">Manage</a></td></tr>{% endfor %}
 </table></div>
 
-<h2>Nayi Company Banao</h2>
+<h2>Create New Company</h2>
 <form method="POST" action="/master/companies" class="retail-form wide">
-<label>Company Code (login mein lagega) <input name="code" required placeholder="e.g. SHARMA"></label>
+<label>Company Code (used at login) <input name="code" required placeholder="e.g. SHARMA"></label>
 <label>Company Name <input name="name" required></label>
 <label>Plan <select name="plan">{% for p in plans %}<option>{{ p }}</option>{% endfor %}</select></label>
 <label>Membership Start <input type="date" name="membership_start" value="{{ today }}"></label>
-<label>Membership End (khali = no expiry) <input type="date" name="membership_end"></label>
+<label>Membership End (blank = no expiry) <input type="date" name="membership_end"></label>
 <label>User Limit (0 = unlimited) <input type="number" name="user_limit" value="0"></label>
 <label>Admin User ID <input name="admin_user_id" value="admin"></label>
 <label>Admin Password <input type="password" name="admin_password" required></label>
@@ -34,10 +34,10 @@
 <label>City <input name="city"></label><label>Email <input name="contact_email"></label>
 <label>Phone <input name="contact_phone"></label>
 <label>Brand Color <input type="color" name="brand_color" value="#6366f1"></label>
-<button class="retail-btn">Company Create Karo</button>
+<button class="retail-btn">Create Company</button>
 </form>
 
-<h2>System Settings (poori website)</h2>
+<h2>System Settings (whole website)</h2>
 <form method="POST" action="/master/settings" class="retail-form wide">
 <label>System Name <input name="system_name" value="{{ settings.get('system_name','') }}"></label>
 <label>Support Email <input name="support_email" value="{{ settings.get('support_email','') }}"></label>
@@ -45,13 +45,13 @@
 <label>Global Announcement <input name="global_announcement" value="{{ settings.get('global_announcement','') }}"></label>
 <button class="retail-btn">Settings Save</button></form>
 
-<h2>Saare Users</h2>
+<h2>All Users</h2>
 <div class="retail-table-wrap"><table class="retail-table">
 <tr><th>Company</th><th>User ID</th><th>Name</th><th>Role</th><th>Active</th></tr>
 {% for u in users %}<tr><td>{{ u.company }}</td><td>{{ u.user_id }}</td><td>{{ u.name or '' }}</td><td>{{ u.role }}</td><td>{{ u.active }}</td></tr>{% endfor %}
 </table></div>
 
-<h2>Audit Log (sab companies)</h2>
+<h2>Audit Log (all companies)</h2>
 <div class="retail-table-wrap"><table class="retail-table">
 <tr><th>Time</th><th>Company</th><th>Action</th><th>Entity</th><th>Details</th></tr>
 {% for a in audit_rows %}<tr><td>{{ a.at }}</td><td>{{ a.company }}</td><td>{{ a.action }}</td><td>{{ a.entity }}</td><td>{{ a.details }}</td></tr>{% endfor %}

@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-31 — English notes, filler notes removed (push Boss approval ke baad)
+- Boss: Hinglish notes sab English mein karo, faltu notes jahan
+  zaroorat nahi wahan se hatao.
+- Poori app (dashboard, menu, entry screens, masters, reports,
+  settings, help, public website, buttons/labels/hints/empty-state/
+  error messages) ke ~1,100 Hinglish UI strings concise English
+  hue. ~77 filler notes/subtitles/hints hataye ya chhote kiye —
+  sirf woh short notes bache jo first-time user ko madad karein
+  ya galti se bachayein.
+- Naam preserve: Stock Transfer (Issue), Department (Customer),
+  Bill Entry, Purchase Entry (GRN). "Mang" → "Request",
+  "Namaste" → "Hello", CSS "Item hatao" → "Remove item".
+- DB values/keys/status/logic untouched; comments/docstrings
+  waise hi hain (UI nahi). Tests naye English strings par update.
+- Asal Postgres (local pgserver) par seed + migrations + admin
+  login, dashboard/transfer/GRN/masters/reports/settings/help/
+  public pages sab 200, koi 500 nahi. 168 tests + 49 subtests
+  pass. Screenshots: `mobile-check/english-dashboard.png`,
+  `mobile-check/english-transfer.png` (390px).
+
 ## 2026-12-31 — Menu portrait fix (push Boss approval ke baad)
 - Boss: menu options bas landscape mein khulte the, portrait mein
   peeche chhup jate the / dikhte hi nahi the.

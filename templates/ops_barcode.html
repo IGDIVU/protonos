@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Barcode Label - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -45,7 +45,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button type="button" data-theme-toggle class="nav-theme">🌙</button>
 <a href="/logout">Logout</a></header>
 <main class="ops-wrap">
-<div class="ops-hero"><h1>🏷️ Barcode Label</h1><p>Code128 — scanner-grade, print ready</p></div>
+<div class="ops-hero"><h1>🏷️ Barcode Label</h1></div>
 
 <nav class="ops-nav">
 {% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
@@ -59,7 +59,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 
 <form class="ops-form inline" method="get">
 <label>Copies<input name="copies" type="number" min="1" max="100" value="{{ copies }}"></label>
-<button class="btn secondary">Labels Banao</button>
+<button class="btn secondary">Create Labels</button>
 <button type="button" class="btn" onclick="window.print()">🖨️ Print</button></form>
 <div class="ops-grid">
 {% for n in range(copies) %}

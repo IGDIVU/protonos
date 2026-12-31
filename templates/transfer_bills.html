@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stock Transfer (Issue) List - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -19,35 +19,33 @@
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 <div class="page-hero"><h1>🧾 Stock Transfer (Issue) — List</h1>
-<p>Sab entries ek jagah: purani Sale, Transfer, Issue aur Indent.
-Date, Department (Customer), Counter, Prefix ya Bill No se dhundho.
-Bill kholkar edit kar sakte ho, stock khud adjust ho jayega.</p></div>
+<p>Search by date, Department (Customer), counter, prefix or bill no. Editing a bill adjusts stock.</p></div>
 <div class="print-slip"><h1>Stock Transfer (Issue) — List</h1></div>
 
 <form method="get" class="retail-form wide">
   <div class="form-grid">
     <label>Date From <input type="date" name="date_from" value="{{ filters.date_from }}"></label>
     <label>Date To <input type="date" name="date_to" value="{{ filters.date_to }}"></label>
-    <label>Department (Customer) Name <input name="customer" value="{{ filters.customer }}" placeholder="Department naam"></label>
+    <label>Department (Customer) Name <input name="customer" value="{{ filters.customer }}" placeholder="Department name"></label>
     <label>Counter
-      <select name="counter"><option value="">Sab Counter</option>
+      <select name="counter"><option value="">All Counters</option>
       {% for c in counters %}<option {% if filters.counter == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
       </select></label>
     <label>Bill Prefix <input name="prefix" value="{{ filters.prefix }}" placeholder="TRF / SAL"></label>
     <label>Bill No <input name="bill_no" value="{{ filters.bill_no }}" placeholder="TRF-00001"></label>
     <label>Status
       <select name="status">
-        <option value="">Sab</option>
+        <option value="">All</option>
         <option value="FINAL" {% if filters.status == 'FINAL' %}selected{% endif %}>Final</option>
         <option value="HOLD" {% if filters.status == 'HOLD' %}selected{% endif %}>Hold (Recall)</option>
         <option value="ISSUED" {% if filters.status == 'ISSUED' %}selected{% endif %}>Issued</option>
-        <option value="PENDING" {% if filters.status == 'PENDING' %}selected{% endif %}>Pending Mang</option>
+        <option value="PENDING" {% if filters.status == 'PENDING' %}selected{% endif %}>Pending Request</option>
       </select></label>
   </div>
   <div class="btn-row">
-    <button class="retail-btn" type="submit">🔍 Dhundho</button>
+    <button class="retail-btn" type="submit">🔍 Search</button>
     <a class="retail-btn secondary" href="/store/transfer/bills">Clear</a>
-    <a class="retail-btn secondary" href="/store/transfer">➕ Naya Stock Transfer (Issue)</a>
+    <a class="retail-btn secondary" href="/store/transfer">➕ New Stock Transfer (Issue)</a>
   </div>
 </form>
 
@@ -75,7 +73,7 @@ Bill kholkar edit kar sakte ho, stock khud adjust ho jayega.</p></div>
     </td>
   </tr>
   {% else %}
-  <tr><td colspan="10" style="text-align:center;">Koi entry nahi mili — filter badal kar dekho</td></tr>
+  <tr><td colspan="10" style="text-align:center;">No entries found — change the filters</td></tr>
   {% endfor %}
   </tbody>
 </table>

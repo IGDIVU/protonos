@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,12 +24,10 @@
 
   <main class="retail-wrap">
     <div class="page-hero"><h1>📦 Stock Management</h1>
-    <p>Current stock dekho, physical count bharo — variance dikhega,
-    approve karne par stock theek ho jayega.
-    Department ko stock dena hai to <a href="/store/transfer">Stock Transfer</a> par jao.</p></div>
+    <p>Enter the physical count to see variance; approving updates stock. To send stock to a department, use <a href="/store/transfer">Stock Transfer (Issue)</a>.</p></div>
 
     <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin:1rem 0;">
-      <input type="search" id="stockSearch" placeholder="🔍 Item search karo…"
+      <input type="search" id="stockSearch" placeholder="🔍 Search item…"
              style="flex:1;min-width:220px;padding:.8rem;border:1px solid var(--border,#ddd);border-radius:10px;">
       <a class="retail-btn secondary" href="/store/stock/ledger">📒 Stock Ledger</a>
       <a class="retail-btn secondary" href="/ops/stock-audit">🔍 Stock Audit</a>
@@ -54,22 +52,22 @@
           <td class="cell-variance count-variance" data-label="Variance">—</td>
         </tr>
         {% else %}
-        <tr><td class="empty-cell" colspan="6" style="text-align:center;">Koi item nahi hai — pehle Item Master mein item add karo</td></tr>
+        <tr><td class="empty-cell" colspan="6" style="text-align:center;">No items — add items in Item Master first</td></tr>
         {% endfor %}
       </tbody>
     </table>
     </div>
 
     <div id="varianceBox" hidden style="margin:1.2rem 0;">
-      <h2>📋 Variance — approve karne se pehle check karo</h2>
+      <h2>📋 Variance — check before approving</h2>
       <div id="varianceLines"></div>
     </div>
 
     <div style="margin:1.2rem 0;display:flex;gap:1rem;flex-wrap:wrap;">
       <button id="previewBtn" class="retail-btn secondary" style="padding:.9rem 1.6rem;">
-        👁️ Variance Dekho</button>
+        👁️ View Variance</button>
       <button id="approveBtn" class="retail-btn" style="padding:.9rem 1.6rem;" disabled>
-        ✅ Approve Karo — Stock Theek Karo</button>
+        ✅ Approve — Update Stock</button>
     </div>
   </main>
 
@@ -133,7 +131,7 @@
     async function sendCount(action) {
       const items = countedItems();
       if (!items.length) {
-        showMsg('Pehle kam se kam ek item ka physical count bharo (0 bhi chalega)', true);
+        showMsg('Enter a physical count for at least one item (0 is allowed)', true);
         return null;
       }
       try {
@@ -144,12 +142,12 @@
         });
         const res = await response.json();
         if (!res.ok) {
-          showMsg(res.error || 'Count save nahi hua', true);
+          showMsg(res.error || 'Count not saved', true);
           return null;
         }
         return res;
       } catch (e) {
-        showMsg('Count save nahi hua — connection check karke dobara try karo', true);
+        showMsg('Count not saved — check your connection and try again', true);
         return null;
       }
     }
@@ -161,7 +159,7 @@
       const lines = document.getElementById('varianceLines');
       const changed = res.lines.filter(l => l.variance !== 0);
       if (!changed.length) {
-        lines.innerHTML = '<p>✅ Koi variance nahi — physical count system stock se match karta hai.</p>';
+        lines.innerHTML = '<p>✅ No variance — physical count matches system stock.</p>';
       } else {
         lines.innerHTML = '<div class="table-scroll entry-grid-wrap"><table class="indent-table entry-grid variance-grid">' +
           '<thead><tr><th>Item</th><th>System</th><th>Counted</th><th>Variance</th><th>Value ₹</th></tr></thead><tbody>' +
@@ -172,8 +170,8 @@
             `<td class="count-variance ${l.variance < 0 ? 'neg' : 'pos'}" data-label="Variance">${l.variance > 0 ? '+' : ''}${l.variance}</td>` +
             `<td data-label="Value">₹${l.variance_value.toFixed(2)}</td></tr>`).join('') +
           '</tbody></table></div>' +
-          `<p><b>${res.changed} item</b> mein farak hai, kul variance value <b>₹${res.variance_value.toFixed(2)}</b>. ` +
-          'Sahi hai to Approve dabao — stock counted qty ke barabar ho jayega.</p>';
+          `<p><b>${res.changed} item(s)</b> differ; total variance value <b>₹${res.variance_value.toFixed(2)}</b>. ` +
+          'If correct, press Approve — stock will match the counted qty.</p>';
       }
       box.hidden = false;
       previewed = true;
@@ -183,14 +181,14 @@
 
     document.getElementById('approveBtn').onclick = async () => {
       if (!previewed) {
-        showMsg('Pehle Variance Dekho dabao, phir approve karo', true);
+        showMsg('Press View Variance first, then approve', true);
         return;
       }
-      if (!confirm('Physical count approve kar dein? Stock counted qty ke barabar ho jayega.')) return;
+      if (!confirm('Approve physical count? Stock will match the counted qty.')) return;
       const res = await sendCount('approve');
       if (!res) return;
       hasChanges = false;
-      showMsg(`✅ Physical count approve ho gaya — ${res.changed} item ka stock theek kar diya.`);
+      showMsg(`✅ Physical count approved — stock updated for ${res.changed} item(s).`);
       setTimeout(() => location.reload(), 1200);
     };
 

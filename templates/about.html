@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About - {{ app_name }}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -15,20 +15,19 @@
   </nav>
 </header>
 <main class="retail-wrap">
-<div class="page-hero"><h1>ℹ️ {{ app_name }}</h1><p>Restaurant Store, Stock Transfer, Purchase aur Stock ka poora system</p></div>
+<div class="page-hero"><h1>ℹ️ {{ app_name }}</h1></div>
 <section class="settings-grid">
-  <div class="side-card"><h2>App Jaankari</h2>
-    <p><b>Naam:</b> {{ app_name }}<br><b>Version:</b> {{ app_version }}<br>
-    <b>Kaam:</b> Stock Transfer (department ko), Purchase/GRN, Stock Management, Indent, Reports,
+  <div class="side-card"><h2>App Info</h2>
+    <p><b>Name:</b> {{ app_name }}<br><b>Version:</b> {{ app_version }}<br>
+    <b>Features:</b> Stock Transfer (Issue), Purchase Entry (GRN), Stock Management, Indent, Reports,
     Multi-Company Master Control, PIN Login</p></div>
   {% if user %}
-  <div class="side-card"><h2>Aapki Company</h2>
+  <div class="side-card"><h2>Your Company</h2>
     <p><b>{{ user.company_name }}</b> ({{ user.company_code }})<br>
     Login: {{ user.full_name or user.user_id }} · {{ user.role }}</p></div>
   {% endif %}
-  <div class="side-card"><h2>Madad chahiye?</h2>
-    <p class="retail-note">Pehle <a href="/help">Help guides</a> dekho. Phir bhi dikkat ho to
-    apne admin / system owner se sampark karo.</p></div>
+  <div class="side-card"><h2>Need Help?</h2>
+    <p class="retail-note">Check <a href="/help">Help</a> first. Still stuck? Contact your admin.</p></div>
 </section>
 </main>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>

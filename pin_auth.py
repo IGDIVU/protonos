@@ -31,9 +31,9 @@ def pin_problem(pin):
     """PIN set karte time ki jaanch. Problem ho to message, warna None."""
     pin = str(pin or "").strip()
     if not valid_pin_format(pin):
-        return "PIN sirf 4 ank (digit) ka hona chahiye, jaise 4821."
+        return "PIN must be exactly 4 digits, e.g. 4821."
     if pin in WEAK_PINS:
-        return "Ye PIN bahut asaan hai, koi aur 4 ank wala PIN rakho."
+        return "This PIN is too easy to guess. Choose a different 4-digit PIN."
     return None
 
 
@@ -92,14 +92,15 @@ def set_user_pin(cur, company_id, user_pk, pin):
         raise ValueError(problem)
     if pin_taken_by_other(cur, company_id, pin, exclude_user_pk=user_pk):
         raise ValueError(
-            "Ye PIN is company mein kisi aur user ka hai. Dusra PIN rakho.")
+            "This PIN is already used by another user in this company. "
+            "Choose a different PIN.")
     cur.execute(
         """UPDATE users SET pin_hash=%s, pin_failed_attempts=0,
                   pin_locked_until=NULL
            WHERE id=%s AND company_id=%s""",
         (generate_password_hash(str(pin).strip()), user_pk, company_id))
     if cur.rowcount != 1:
-        raise ValueError("User is company ka nahi hai.")
+        raise ValueError("This user does not belong to this company.")
 
 
 @bp.route("/login/pin", methods=["GET", "POST"])
@@ -108,13 +109,13 @@ def pin_login():
         company_text = request.form.get("company", "")
         pin = (request.form.get("pin") or "").strip()
         if not valid_pin_format(pin):
-            flash("PIN 4 ank ka daalo.")
+            flash("Enter the 4-digit PIN.")
             return render_template("pin_login.html", company=company_text)
         conn = get_db(); cur = conn.cursor()
         try:
             company = find_company_for_pin(cur, company_text)
             if not company:
-                flash("Company nahi mili. Company code ya naam sahi daalo.")
+                flash("Company not found. Enter the correct company code or name.")
                 return render_template("pin_login.html", company=company_text)
             block = company_access_error(company)
             if block:
@@ -133,8 +134,8 @@ def pin_login():
             remaining = lock_remaining_seconds(failures)
             if remaining:
                 mins = max(1, (remaining + 59) // 60)
-                flash(f"Bahut baar galat PIN pada hai. PIN login {mins} "
-                      f"minute ke liye band hai. Normal login use karo.")
+                flash(f"Too many wrong PIN attempts. PIN login is locked for "
+                      f"{mins} minutes. Use the normal login.")
                 return render_template("pin_login.html", company=company_text)
             cur.execute(
                 """SELECT id, user_id, role, pin_hash FROM users
@@ -159,7 +160,7 @@ def pin_login():
                     (company["id"],))
             conn.commit()
             if not matched:
-                flash("PIN galat hai. Dobara try karo.")
+                flash("Wrong PIN. Please try again.")
                 return render_template("pin_login.html", company=company_text)
             session.clear()
             session["user_pk"] = matched[0]

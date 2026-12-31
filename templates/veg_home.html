@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
@@ -19,7 +19,7 @@
 
   <!-- ✅ NEW: Department selector -->
   <div style="padding:1.2rem 1.2rem .3rem;">
-    <label for="deptSelect" style="font-weight:600; font-size:.9rem; display:block; margin-bottom:.4rem;">🏢 Department चुनें:</label>
+    <label for="deptSelect" style="font-weight:600; font-size:.9rem; display:block; margin-bottom:.4rem;">🏢 Select Department:</label>
     <select id="deptSelect"
             style="width:100%; padding:.85rem 1rem; border:1.5px solid #e5e7eb; border-radius:12px; font-family:inherit; font-size:.95rem; font-weight:600; background:var(--card);">
       {% for d in departments %}
@@ -45,14 +45,12 @@
       <div style="background:linear-gradient(135deg,#10b981,#059669); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(16,185,129,.3);">
         <div style="font-size:2rem; margin-bottom:.5rem;">📝</div>
         <div style="font-size:1.3rem; font-weight:700;">Veg Order</div>
-        <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Department aur delivery date select karke order banayein</div>
       </div>
     </a>
     <a id="storeOrderLink" href="#" style="text-decoration:none;">
       <div style="background:linear-gradient(135deg,#3b82f6,#6366f1); color:#fff; padding:2rem 1.5rem; border-radius:20px; box-shadow:0 10px 30px rgba(99,102,241,.28);">
         <div style="font-size:2rem; margin-bottom:.5rem;">📦</div>
         <div style="font-size:1.3rem; font-weight:700;">Store Order</div>
-        <div style="font-size:.9rem; opacity:.9; margin-top:.3rem;">Department aur delivery date ke liye store items ka order</div>
       </div>
     </a>
   </div>
@@ -62,7 +60,7 @@
 
   <div style="padding:0 1.2rem 2rem; text-align:center;">
     <button id="installBtn" style="display:none; padding:1rem 2rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; border:none; border-radius:14px; font-weight:700; font-size:1rem; cursor:pointer;">
-      📲 App Install Karein
+      📲 Install App
     </button>
   </div>
 
@@ -155,7 +153,7 @@
             });
           });
         })
-        .catch(() => { area.innerHTML = '<p class="empty">Load fail ho gaya.</p>'; });
+        .catch(() => { area.innerHTML = '<p class="empty">Could not load.</p>'; });
     }
 
     function copyTotal(catId, catName, btn) {

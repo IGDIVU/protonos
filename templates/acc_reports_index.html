@@ -2,7 +2,7 @@
 {% block title %}Advanced Reports{% endblock %}
 {% block content %}
 <div class="acc-hero"><p class="acc-eyebrow">Analytics</p><h1>📊 Advanced Reports</h1>
-<p>Har report mein date filter aur CSV export hai. Boss, jo dekhna hai chuno.</p></div>
+</div>
 <section class="store-card-grid">
 {% for key, title, desc in reports %}
   <a class="store-action-card" href="{{ url_for('accounts.advanced_report_view', key=key) }}">

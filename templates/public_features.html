@@ -3,8 +3,7 @@
 {% block content %}
 <section class="pub-wrap pub-section">
 <p class="pub-eyebrow">Features</p>
-<h1>Jo kaam roz padta hai, woh sab andar hai</h1>
-<p class="pub-sub">Har feature asal mein chalta hai — database, screen aur report ke saath. Dikhawa wala button nahi.</p>
+<h1>Everything you need for daily work</h1>
 <div class="pub-grid">
 {% for f in features %}
 <article class="pub-card reveal"><p class="pub-card-icon" aria-hidden="true">{{ f.icon }}</p>
@@ -12,7 +11,6 @@
 {% endfor %}
 </div>
 </section>
-<section class="pub-wrap pub-cta-band"><h2>Apne kaam par chalakar dekho</h2>
-<p>Demo mein wahi flow dikhayenge jo aap roz karte ho.</p>
-<a class="pub-btn pub-btn-lg" href="/demo">Free Demo Maango</a></section>
+<section class="pub-wrap pub-cta-band"><h2>See it with your own work</h2>
+<a class="pub-btn pub-btn-lg" href="/demo">Request a Free Demo</a></section>
 {% endblock %}

@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ code }} - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -12,8 +12,8 @@
   <div style="font-size:3rem">{{ '🔍' if code == 404 else '⚠️' }}</div>
   <h1>{{ code }}</h1>
   <p class="retail-note">{{ message }}</p>
-  <a class="retail-btn" href="/home">Dashboard par jao</a>
-  <a class="retail-btn secondary" href="/help">Help dekho</a>
+  <a class="retail-btn" href="/home">Go to Dashboard</a>
+  <a class="retail-btn secondary" href="/help">View Help</a>
 </div>
 </main>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>

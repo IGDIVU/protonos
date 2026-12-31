@@ -12,7 +12,7 @@
         (d.items||[]).forEach(function(i){lines.push('Item: '+i.name);});
         (d.customers||[]).forEach(function(c){lines.push('Customer: '+c.name);});
         (d.suppliers||[]).forEach(function(s){lines.push('Supplier: '+s.name);});
-        alert(lines.length?lines.join('\n'):'Kuch nahi mila');});
+        alert(lines.length?lines.join('\n'):'No matches found');});
       return;}
     if(!e.ctrlKey&&!e.metaKey)return;
     var k=e.key.toLowerCase();
@@ -25,8 +25,8 @@
     function fill(id,list,empty){var el=document.getElementById(id);if(!el)return;
       el.innerHTML=list&&list.length?list.map(function(m){
         return '<a href="'+m.url+'">'+m.label+'</a>';}).join(''):'<small>'+empty+'</small>';}
-    fill('favList',d.favourites,'Koi favourite nahi — card par ☆ dabao');
-    fill('recentList',d.recent,'Abhi kuch nahi khola');
+    fill('favList',d.favourites,'No favourites yet — tap ☆ on a card');
+    fill('recentList',d.recent,'Nothing opened yet');
   }).catch(function(){});}
   document.querySelectorAll('[data-fav]').forEach(function(btn){
     btn.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,33 +19,32 @@
     <div class="dash-hero">
       <div>
         <p class="dash-eyebrow">Store Dashboard</p>
-        <h1>Namaste, {{ user_name }} 👋</h1>
-        <p>Aaj ka kaam yahin se — upar menu mein har option ek hi baar hai.</p>
+        <h1>Hello, {{ user_name }} 👋</h1>
       </div>
     </div>
 
     {% include "_menubar.html" %}
 
     {% if summary %}
-    <section class="summary-grid" aria-label="Aaj ke numbers">
-      <a class="summary-card" href="/store/transfer/bills"><small>🚚 Aaj ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(summary.today_sale or 0) }}</b></a>
-      <a class="summary-card" href="/store/grn"><small>📥 Aaj ki Purchase</small><b>₹{{ "%.0f"|format(summary.today_purchase or 0) }}</b></a>
+    <section class="summary-grid" aria-label="Today's numbers">
+      <a class="summary-card" href="/store/transfer/bills"><small>🚚 Today's Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(summary.today_sale or 0) }}</b></a>
+      <a class="summary-card" href="/store/grn"><small>📥 Today's Purchase</small><b>₹{{ "%.0f"|format(summary.today_purchase or 0) }}</b></a>
       <a class="summary-card" href="/store/stock"><small>📦 Stock Value</small><b>₹{{ "%.0f"|format(summary.stock_value or 0) }}</b></a>
       <a class="summary-card warn" href="/store/reorder"><small>🔔 Low Stock Items</small><b>{{ summary.low_stock or 0 }}</b></a>
-      <a class="summary-card" href="/store/transfer#pending-mang"><small>⏳ Pending Mang (Issue baki)</small><b>{{ summary.pending_indents or 0 }}</b></a>
-      <a class="summary-card" href="/store/transfer/bills"><small>🧾 Aaj ke Bills</small><b>{{ analytics.today_bills if analytics else 0 }}</b></a>
+      <a class="summary-card" href="/store/transfer#pending-mang"><small>⏳ Pending Requests (to issue)</small><b>{{ summary.pending_indents or 0 }}</b></a>
+      <a class="summary-card" href="/store/transfer/bills"><small>🧾 Today's Bills</small><b>{{ analytics.today_bills if analytics else 0 }}</b></a>
     </section>
     {% endif %}
 
     {% if analytics %}
     <section class="chart-grid">
       <div class="chart-card">
-        <h3>📈 Stock Transfer (Issue) vs Purchase — pichhle 14 din</h3>
+        <h3>📈 Stock Transfer (Issue) vs Purchase — last 14 days</h3>
         <canvas id="trendChart" height="180"></canvas>
         <p class="chart-legend"><span class="dot dot-sale"></span> Stock Transfer (Issue) &nbsp; <span class="dot dot-pur"></span> Purchase</p>
       </div>
       <div class="chart-card">
-        <h3>🥧 Category Stock Transfer (Issue) (30 din)</h3>
+        <h3>🥧 Category Stock Transfer (Issue) (30 days)</h3>
         <canvas id="catChart" height="180"></canvas>
         <div id="catLegend" class="chart-legend"></div>
       </div>
@@ -53,12 +52,12 @@
         <h3>🔔 Alerts</h3>
         {% if analytics.low_stock_list %}<ul class="mini-list">
           {% for i in analytics.low_stock_list %}<li><span>{{ i.name }}</span><b style="color:#dc2626">{{ i.qty }}</b><small>min {{ i.min }}</small></li>{% endfor %}
-        </ul>{% else %}<p>Low stock alert nahi hai ✅</p>{% endif %}
-        {% if analytics.expiry_list %}<h3 style="margin-top:1rem">⏰ Expiry (7 din)</h3>
+        </ul>{% else %}<p>No low stock alerts ✅</p>{% endif %}
+        {% if analytics.expiry_list %}<h3 style="margin-top:1rem">⏰ Expiry (7 days)</h3>
         <ul class="mini-list">
           {% for e in analytics.expiry_list %}<li><span>{{ e.name }} ({{ e.batch }})</span><b>{{ e.expiry }}</b></li>{% endfor %}
         </ul>{% endif %}
-        {% if analytics.top_items %}<h3 style="margin-top:1rem">🏆 Top Items (30 din)</h3>
+        {% if analytics.top_items %}<h3 style="margin-top:1rem">🏆 Top Items (30 days)</h3>
         <ol class="mini-list">
           {% for t in analytics.top_items %}<li><span>{{ t.name }}</span><b>₹{{ "%.0f"|format(t.amount) }}</b></li>{% endfor %}
         </ol>{% endif %}

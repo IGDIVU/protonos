@@ -14,7 +14,7 @@
 
   <div class="indent-header">
     <p><b>Department:</b> {{ indent.dept_name }}</p>
-    <p><b>Type:</b> {% if indent.indent_type == 'VEG' %}Veg Order{% else %}Store Mang{% endif %}</p>
+    <p><b>Type:</b> {% if indent.indent_type == 'VEG' %}Veg Order{% else %}Store Request{% endif %}</p>
     <p><b>Date:</b> {{ indent.indent_date }}</p>
     <p><b>Status:</b> <span class="status {{ indent.status.lower() }}">{{ indent.status }}</span></p>
     <p><b>Created by:</b> {{ indent.created_by_name }}</p>
@@ -49,7 +49,7 @@
     {% if edit_allowed %}
       <a href="/indent/{{ indent.id }}/edit" class="btn-sm"
          style="padding:.9rem 1.8rem; background:linear-gradient(135deg,#6366f1,#8b5cf6); text-decoration:none; display:inline-block;">
-        ✏️ Edit Mang
+        ✏️ Edit Request
       </a>
     {% endif %}
     {% if delete_allowed %}
@@ -105,7 +105,7 @@
         fetch(`/indent/${INDENT_ID}/delete`, { method: 'POST' })
           .then(r => r.json())
           .then(res => {
-            if (res.ok) { alert('Mang delete ho gayi'); location.href = '/home'; }
+            if (res.ok) { alert('Request deleted'); location.href = '/home'; }
             else alert(res.error || 'Error');
           });
       };

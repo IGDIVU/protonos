@@ -19,7 +19,7 @@
 <div id="lines">
 <div class="retail-line">
 <div class="item-picker" data-item-picker>
-<input type="search" class="item-search-input" placeholder="🔍 Item search karo…" autocomplete="off">
+<input type="search" class="item-search-input" placeholder="🔍 Search item…" autocomplete="off">
 <input type="hidden" name="item_id">
 <div class="item-results" hidden></div>
 </div>
@@ -42,7 +42,7 @@ if(e.target.name==='item_id'){var row=e.target.closest('.retail-line');
 if(row){row.querySelector('[name=rate]').value=e.target.dataset.purchase||e.target.dataset.rate||0;
 row.querySelector('[name=tax_percent]').value=e.target.dataset.tax||0;}}});
 </script>
-<button class="retail-btn" type="submit">Save Return (stock ghatega)</button></form>
+<button class="retail-btn" type="submit">Save Return (stock will reduce)</button></form>
 <h2>Recent Returns</h2><div class="retail-table-wrap"><table class="indent-table">
 <thead><tr><th>#</th><th>Date</th><th>Type</th><th>Supplier</th><th>Amount</th></tr></thead><tbody>
 {% for r in returns %}<tr><td>{{ r.id }}</td><td>{{ r.date }}</td><td>{{ r.type }}</td><td>{{ r.supplier }}</td><td>₹{{ r.amount }}</td></tr>

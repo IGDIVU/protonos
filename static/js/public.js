@@ -34,7 +34,7 @@
   window.addEventListener('offline', function () {
     var bar = document.createElement('div');
     bar.id = 'offlineBar';
-    bar.textContent = 'Internet band hai — connection aate hi page phir chalega.';
+    bar.textContent = 'You are offline — the page will work again when the connection returns.';
     bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:300;' +
       'background:#991b1b;color:#fff;text-align:center;padding:.6rem;font-weight:700';
     document.body.appendChild(bar);

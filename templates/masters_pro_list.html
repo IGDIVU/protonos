@@ -20,9 +20,9 @@
 <td style="white-space:nowrap" class="no-print">
 <a class="retail-btn small" href="/masters-pro/{{ kind }}/{{ row.id }}">View (F5)</a>
 <a class="retail-btn small" href="/masters-pro/{{ kind }}/{{ row.id }}/edit">Edit (F4)</a>
-{% if is_admin %}<form method="post" action="/masters-pro/{{ kind }}/{{ row.id }}/delete" style="display:inline" onsubmit="return confirm('Record band (inactive) kar dein?')">
+{% if is_admin %}<form method="post" action="/masters-pro/{{ kind }}/{{ row.id }}/delete" style="display:inline" onsubmit="return confirm('Make this record inactive?')">
 <button class="retail-btn small danger">Delete (F10)</button></form>{% endif %}
-</td></tr>{% else %}<tr><td colspan="12">Koi record nahi — F3 dabakar naya banao</td></tr>{% endfor %}
+</td></tr>{% else %}<tr><td colspan="12">No records — press F3 to create one</td></tr>{% endfor %}
 </tbody></table></div>
 <div class="fkey-bar">F3 New · F4 Edit · F5 View · F12 Close · Alt+G Search</div>
 </main>

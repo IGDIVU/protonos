@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cashier Shift - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -45,7 +45,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button type="button" data-theme-toggle class="nav-theme">🌙</button>
 <a href="/logout">Logout</a></header>
 <main class="ops-wrap">
-<div class="ops-hero"><h1>💵 Cashier Shift</h1><p>Opening/closing cash, expected vs difference, shift sale summary</p></div>
+<div class="ops-hero"><h1>💵 Cashier Shift</h1></div>
 
 <nav class="ops-nav">
 {% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
@@ -71,18 +71,18 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 </table></div>{% endif %}
 <form class="ops-form inline" method="post">
 <input type="hidden" name="action" value="close">
-<label>Closing cash (ginti karke)<input name="closing_cash" type="number" step="any" min="0" required></label>
+<label>Closing Cash (counted)<input name="closing_cash" type="number" step="any" min="0" required></label>
 <label>Remarks<input name="remarks"></label>
-<button class="btn danger">Shift Close Karo</button></form>
+<button class="btn danger">Close Shift</button></form>
 {% else %}
 <form class="ops-form inline" method="post">
 <input type="hidden" name="action" value="open">
-<label>Shift naam<input name="shift_name" value="GENERAL"></label>
+<label>Shift Name<input name="shift_name" value="GENERAL"></label>
 <label>Opening cash<input name="opening_cash" type="number" step="any" min="0" value="0"></label>
 <label>Remarks<input name="remarks"></label>
-<button class="btn">🟢 Shift Open Karo</button></form>
+<button class="btn">🟢 Open Shift</button></form>
 {% endif %}
-<h3>Pichli shifts</h3>
+<h3>Recent Shifts</h3>
 <div class="ops-table-wrap"><table class="ops-table">
 <tr><th>Shift</th><th>User</th><th>Open</th><th>Close</th><th>Opening</th><th>Expected</th><th>Closing</th><th>Difference</th><th>Status</th></tr>
 {% for s in history %}<tr><td>{{ s.shift_name }}</td><td>{{ s.user_name }}</td>
@@ -91,7 +91,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <td>{{ s.closing_cash if s.closing_cash is not none else '—' }}</td>
 <td>{{ s.difference if s.difference is not none else '—' }}</td>
 <td><span class="badge b-{{ s.status }}">{{ s.status }}</span></td></tr>
-{% else %}<tr><td colspan="9">Abhi koi shift nahi</td></tr>{% endfor %}
+{% else %}<tr><td colspan="9">No shifts yet</td></tr>{% endfor %}
 </table></div>
 
 </main>

@@ -1299,7 +1299,7 @@ tr.retail-line{display:table-row}
   table.entry-grid .cell-delete,table.entry-grid .cell-action{grid-column:1/-1}
   table.entry-grid .cell-action .btn{width:100%;min-height:48px}
   table.entry-grid .cell-delete .retail-btn{width:100%;min-height:48px;color:#fff}
-  table.entry-grid .cell-delete .retail-btn::after{content:" Item hatao";font-weight:800}
+  table.entry-grid .cell-delete .retail-btn::after{content:" Remove item";font-weight:800}
   table.entry-grid .empty-cell{text-align:center;padding:.4rem 0!important}
   /* Transfer card ka order: search upar, phir do-do fields */
   .transfer-grid .cell-item{order:1}
@@ -1349,7 +1349,7 @@ tr.retail-line{display:table-row}
   div.retail-line>input,div.retail-line>select{
     width:100%;min-width:0;min-height:48px;box-sizing:border-box}
   div.retail-line>.retail-btn.danger{grid-column:1/-1;width:100%;min-height:48px;color:#fff}
-  div.retail-line>.retail-btn.danger::after{content:" Item hatao";font-weight:800}
+  div.retail-line>.retail-btn.danger::after{content:" Remove item";font-weight:800}
   /* Ops line (KOT / PO / billing payment / godown transfer):
      label pehle se hai, bas do-do ki line kar do */
   .ops-wrap .ops-line{display:grid;grid-template-columns:1fr 1fr;gap:.7rem .8rem}

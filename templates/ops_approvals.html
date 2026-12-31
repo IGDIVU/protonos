@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Approvals - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -45,7 +45,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button type="button" data-theme-toggle class="nav-theme">🌙</button>
 <a href="/logout">Logout</a></header>
 <main class="ops-wrap">
-<div class="ops-hero"><h1>✅ Approvals</h1><p>Discount, PO aur stock audit ke pending approvals (admin decide karega)</p></div>
+<div class="ops-hero"><h1>✅ Approvals</h1><p>Pending approvals — Admin decides.</p></div>
 
 <nav class="ops-nav">
 {% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
@@ -58,7 +58,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
 <div class="ops-table-wrap"><table class="ops-table">
-<tr><th>#</th><th>Type</th><th>Title</th><th>Amount</th><th>Maanga</th><th>Status</th><th>Decide</th></tr>
+<tr><th>#</th><th>Type</th><th>Title</th><th>Amount</th><th>Requested By</th><th>Status</th><th>Decide</th></tr>
 {% for a in approvals %}<tr><td>{{ a.id }}</td><td>{{ a.approval_type }}</td>
 <td>{{ a.title or '' }}<br><small>{{ a.created_at }}</small></td>
 <td>₹{{ a.amount }}</td><td>{{ a.requested_name or '' }}</td>
@@ -69,7 +69,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button class="btn small" name="decision" value="APPROVED">Approve</button>
 <button class="btn small danger" name="decision" value="REJECTED">Reject</button></form>
 {% endif %}</td></tr>
-{% else %}<tr><td colspan="7">Koi approval nahi hai 🎉</td></tr>{% endfor %}
+{% else %}<tr><td colspan="7">No approvals 🎉</td></tr>{% endfor %}
 </table></div>
 
 </main>

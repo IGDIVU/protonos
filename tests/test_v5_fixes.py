@@ -191,7 +191,7 @@ class RouteSmokeTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"data-item-picker", resp.data)
         self.assertIn(b"live-stock", resp.data)
-        self.assertIn("Pending Mang".encode(), resp.data)
+        self.assertIn("Pending Requests".encode(), resp.data)
         self.assertIn(b"/store/transfer/indent/45/issue", resp.data)
         self.assertIn("Main Kitchen".encode(), resp.data)
 

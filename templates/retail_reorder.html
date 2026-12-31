@@ -9,10 +9,9 @@
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
 {% if negative %}<div class="retail-flash danger">⚠️ Negative stock: {% for n in negative %}{{ n.item }} ({{ n.stock }}) {% endfor %}</div>{% endif %}
-<p class="retail-note">Jo items reorder minimum par ya usse neeche hain.</p>
 <div class="retail-table-wrap"><table class="indent-table"><thead><tr>
 <th>Item</th><th>Stock</th><th>Min</th><th>Max</th><th>Suggested Order</th><th>Rate</th></tr></thead><tbody>
 {% for r in rows %}<tr><td>{{ r.item }}</td><td>{{ r.stock }} {{ r.unit }}</td><td>{{ r.min }}</td>
 <td>{{ r.max }}</td><td><b>{{ r.suggested }}</b></td><td>₹{{ r.rate }}</td></tr>
-{% else %}<tr><td colspan="6">Sab stock reorder level se upar hai 👍 (item master mein reorder min set karo)</td></tr>{% endfor %}
+{% else %}<tr><td colspan="6">All stock is above the reorder level 👍 (set reorder minimums in the item master)</td></tr>{% endfor %}
 </tbody></table></div></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

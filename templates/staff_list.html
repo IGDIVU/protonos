@@ -4,30 +4,29 @@
 <div class="staff-hero">
   <p class="dash-eyebrow">Staff + Attendance + Salary</p>
   <h1>👥 Staff Team</h1>
-  <p>Aaj {{ today.strftime('%d-%m-%Y') }} — team, aaj ki attendance aur bacha advance ek nazar mein.</p>
 </div>
 
-<section class="staff-grid" aria-label="Aaj ka summary">
+<section class="staff-grid" aria-label="Today's summary">
   <div class="staff-stat"><small>👥 Active Staff</small><b>{{ summary.total_active or 0 }}</b></div>
-  <div class="staff-stat"><small>✅ Aaj Present</small><b>{{ summary.present_today or 0 }}</b></div>
-  <div class="staff-stat warn"><small>❌ Aaj Absent</small><b>{{ summary.absent_today or 0 }}</b></div>
+  <div class="staff-stat"><small>✅ Present Today</small><b>{{ summary.present_today or 0 }}</b></div>
+  <div class="staff-stat warn"><small>❌ Absent Today</small><b>{{ summary.absent_today or 0 }}</b></div>
   <div class="staff-stat"><small>🌗 Half / 🏖️ Leave</small><b>{{ summary.half_today or 0 }} / {{ summary.leave_today or 0 }}</b></div>
-  <div class="staff-stat warn"><small>⏳ Attendance Baki</small><b>{{ summary.not_marked or 0 }}</b></div>
+  <div class="staff-stat warn"><small>⏳ Attendance Pending</small><b>{{ summary.not_marked or 0 }}</b></div>
 </section>
 
 <div class="staff-actions">
-  <a class="retail-btn" href="/staff/new">➕ Naya Staff Add Karo</a>
-  <a class="retail-btn secondary" href="/staff/attendance">🗓️ Aaj ki Attendance Lagao</a>
-  <a class="retail-btn secondary" href="/staff/salary">💰 Salary Banao</a>
+  <a class="retail-btn" href="/staff/new">➕ Add New Staff</a>
+  <a class="retail-btn secondary" href="/staff/attendance">🗓️ Mark Today's Attendance</a>
+  <a class="retail-btn secondary" href="/staff/salary">💰 Create Salary</a>
 </div>
 
 <form class="retail-form inline wide" method="get" action="/staff">
-  <label>🔍 Naam / phone / role
-    <input type="search" name="q" value="{{ q }}" placeholder="Jaise: Ramesh, Chef, 98...">
+  <label>🔍 Name / phone / role
+    <input type="search" name="q" value="{{ q }}" placeholder="e.g. Ramesh, Chef, 98...">
   </label>
   <label>Department
     <select name="department_id">
-      <option value="">Sab departments</option>
+      <option value="">All departments</option>
       {% for d in departments %}
       <option value="{{ d.id }}" {% if department_id == d.id|string %}selected{% endif %}>{{ d.name }}</option>
       {% endfor %}
@@ -35,12 +34,12 @@
   </label>
   <label>Status
     <select name="status">
-      <option value="active" {% if status == 'active' %}selected{% endif %}>Sirf Active</option>
-      <option value="all" {% if status == 'all' %}selected{% endif %}>Sab (active + inactive)</option>
-      <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Sirf Inactive</option>
+      <option value="active" {% if status == 'active' %}selected{% endif %}>Active Only</option>
+      <option value="all" {% if status == 'all' %}selected{% endif %}>All (active + inactive)</option>
+      <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive Only</option>
     </select>
   </label>
-  <button class="retail-btn" type="submit">Filter Karo</button>
+  <button class="retail-btn" type="submit">Filter</button>
   {% if q or department_id or status != 'active' %}
   <a class="retail-btn secondary" href="/staff">✖ Clear</a>
   {% endif %}
@@ -51,7 +50,7 @@
 <table class="retail-table">
   <thead><tr>
     <th>Staff</th><th>Department</th><th>Phone</th><th>Salary</th>
-    <th>Aaj</th><th class="num">Bacha Advance</th><th>Action</th>
+    <th>Today</th><th class="num">Outstanding Advance</th><th>Action</th>
   </tr></thead>
   <tbody>
   {% for s in staff %}
@@ -60,21 +59,21 @@
         {% if not s.is_active %}<br><span class="pill pill-off">Inactive</span>{% endif %}</td>
       <td>{{ s.department_name or '—' }}</td>
       <td>{% if s.phone %}<a href="tel:{{ s.phone }}">{{ s.phone }}</a>{% else %}—{% endif %}</td>
-      <td>{% if s.salary_type == 'DAILY' %}₹{{ '%.0f'|format(s.daily_wage or 0) }}/din
-          {% else %}₹{{ '%.0f'|format(s.monthly_salary or 0) }}/mahina{% endif %}
-        {% if s.overtime_rate and s.overtime_rate > 0 %}<br><small>OT ₹{{ '%.0f'|format(s.overtime_rate) }}/ghanta</small>{% endif %}</td>
+      <td>{% if s.salary_type == 'DAILY' %}₹{{ '%.0f'|format(s.daily_wage or 0) }}/day
+          {% else %}₹{{ '%.0f'|format(s.monthly_salary or 0) }}/month{% endif %}
+        {% if s.overtime_rate and s.overtime_rate > 0 %}<br><small>OT ₹{{ '%.0f'|format(s.overtime_rate) }}/hour</small>{% endif %}</td>
       <td>{% if s.today_status %}
             <span class="pill pill-{{ s.today_status|lower }}">{{ status_labels[s.today_status] }}</span>
-            {% if s.today_overtime and s.today_overtime > 0 %}<br><small>OT {{ s.today_overtime }} ghante</small>{% endif %}
-          {% else %}<span class="pill pill-none">Mark nahi hua</span>{% endif %}</td>
+            {% if s.today_overtime and s.today_overtime > 0 %}<br><small>OT {{ s.today_overtime }} hours</small>{% endif %}
+          {% else %}<span class="pill pill-none">Not marked</span>{% endif %}</td>
       <td class="num">{% if s.advance_outstanding and s.advance_outstanding > 0 %}
             <b>₹{{ '%.0f'|format(s.advance_outstanding) }}</b>{% else %}—{% endif %}</td>
       <td><div class="row-actions">
         <a class="retail-btn secondary small" href="/staff/{{ s.id }}/edit">✏️ Edit</a>
         <form method="post" action="/staff/{{ s.id }}/toggle"
-              onsubmit="return confirm('{{ s.name }} ko {{ 'inactive' if s.is_active else 'active' }} kar dein?')">
+              onsubmit="return confirm('Make {{ s.name }} {{ 'inactive' if s.is_active else 'active' }}?')">
           <button class="retail-btn small {% if s.is_active %}danger{% else %}secondary{% endif %}" type="submit">
-            {{ '🚫 Inactive Karo' if s.is_active else '✅ Active Karo' }}</button>
+            {{ '🚫 Make Inactive' if s.is_active else '✅ Make Active' }}</button>
         </form>
       </div></td>
     </tr>
@@ -84,8 +83,8 @@
 </div>
 {% else %}
 <div class="empty">
-  <p>😕 Is filter mein koi staff nahi mila.</p>
-  <p><a class="retail-btn" href="/staff/new">➕ Pehla Staff Add Karo</a></p>
+  <p>😕 No staff match this filter.</p>
+  <p><a class="retail-btn" href="/staff/new">➕ Add First Staff</a></p>
 </div>
 {% endif %}
 {% endblock %}

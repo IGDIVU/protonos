@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,14 +23,13 @@
 
   <main class="retail-wrap">
   <div class="page-hero"><h1>📥 Purchase Entry (GRN)</h1>
-  <p>Distributor list se supplier chuno, item search karke ek-ek add karo —
-  saare items ek saath load nahi hote.</p></div>
+  <p>Select a supplier, then search and add items one by one.</p></div>
   <div id="grnMsg" class="retail-flash" hidden></div>
 
   {% if not suppliers %}
   <div class="add-form" style="display:block;margin:1rem;">
-    <b>Pehle distributor banao, phir purchase bill bharo.</b>
-    <a href="/masters-pro/suppliers/new" class="btn-sm" style="margin-left:1rem;">DistMaster — Naya Distributor</a>
+    <b>Create a distributor first, then enter the purchase bill.</b>
+    <a href="/masters-pro/suppliers/new" class="btn-sm" style="margin-left:1rem;">DistMaster — New Distributor</a>
   </div>
   {% endif %}
 
@@ -44,7 +43,7 @@
           <option value="RETURN">Return</option>
         </select></label>
       <label>Dist. Code
-        <input type="text" id="distCode" placeholder="Code se dhundho…"></label>
+        <input type="text" id="distCode" placeholder="Search by code…"></label>
       <label>Parcel No <input type="text" id="parcelNo"></label>
       <label>Tax
         <select id="taxMode">
@@ -59,7 +58,7 @@
         </select></label>
       <label>More Options
         <select id="moreOptions">
-          <option value="">— Chuno —</option>
+          <option value="">— Select —</option>
           <option value="puradj">PurAdj (Purchase Return)</option>
           <option value="barcode">Barcode Labels</option>
           <option value="distview">Dist View</option>
@@ -74,7 +73,7 @@
     <div class="form-grid" style="margin-top:.7rem;">
       <label>Dist Name
         <div style="display:flex;gap:.4rem;">
-          <input type="text" id="distName" placeholder="Naam type karo / list kholo" style="flex:1;">
+          <input type="text" id="distName" placeholder="Type name / open list" style="flex:1;">
           <button type="button" class="retail-btn small" id="distListBtn">📋 List</button>
         </div>
         <input type="hidden" id="supplierId">
@@ -122,7 +121,7 @@
   <div id="distPopup" class="popup-overlay" hidden>
     <div class="side-card popup-card wide">
       <h2>📋 Distributor List</h2>
-      <input type="search" id="distSearch" placeholder="Naam ya code se dhundho…"
+      <input type="search" id="distSearch" placeholder="Search by name or code…"
              style="width:100%;padding:.7rem;margin-bottom:.7rem;">
       <div id="distList"></div>
       <div id="distDetail" style="margin-top:.7rem;"></div>
@@ -142,16 +141,16 @@
   <!-- ============ ITEM SEARCH + GRID ============ -->
   <section class="add-form" style="display:block;margin:1rem 0;">
     <div style="display:flex;gap:.7rem;flex-wrap:wrap;align-items:end;">
-      <label style="flex:1;min-width:min(240px,100%);">🔍 Item Search — naam/code/alias type karo, select karte hi grid mein add
+      <label style="flex:1;min-width:min(240px,100%);">🔍 Item Search (name / code / alias)
         <div class="item-picker" data-item-picker id="grnPicker">
-          <input type="search" class="item-search-input" placeholder="Item ka naam type karo…" autocomplete="off">
+          <input type="search" class="item-search-input" placeholder="Type item name…" autocomplete="off">
           <input type="hidden" name="item_id">
           <div class="item-results" hidden></div>
         </div>
       </label>
       <label id="catFilterWrap" hidden>Cat Filter
         <select id="catFilter">
-          <option value="">Sab Category</option>
+          <option value="">All Categories</option>
           {% for c in categories %}<option>{{ c }}</option>{% endfor %}
         </select></label>
     </div>
@@ -166,14 +165,14 @@
       </tr></thead>
       <tbody>
         <tr id="emptyRow"><td class="empty-cell" colspan="15" style="text-align:center;opacity:.7;">
-          Abhi koi item nahi — upar search karke ek-ek add karo</td></tr>
+          No items yet — search above to add one by one</td></tr>
       </tbody>
     </table>
   </div>
 
   <!-- ============ PURCHASE HISTORY ============ -->
   <section style="margin-top:1.2rem;">
-    <h2>🕘 Purchase History <small id="historyFor">(item select karne par last 10 transactions)</small></h2>
+    <h2>🕘 Purchase History <small id="historyFor">(last 10 for selected item)</small></h2>
     <div class="table-scroll">
     <table class="indent-table scroll-table" id="historyTable">
       <thead><tr><th>Tran No</th><th>TranDate</th><th>SupplierName</th>
@@ -203,7 +202,7 @@
       <label>Total FQ <input type="text" id="fTotalFq" readonly value="0"></label>
     </div>
     <label style="display:block;margin-top:.7rem;">Narration
-      <input type="text" id="narration" placeholder="Bill ke baare mein note"></label>
+      <input type="text" id="narration" placeholder="Note about this bill"></label>
     <div id="taxDetails" style="margin-top:.7rem;"></div>
   </section>
 
@@ -275,7 +274,7 @@ function renderDistList(filter) {
   const list = SUPPLIERS.filter(s =>
     !q || s.name.toLowerCase().includes(q) || (s.code || '').toLowerCase().includes(q));
   $('distList').innerHTML = list.length ? '' :
-    '<p>Koi distributor nahi mila — DistMaster se naya banao.</p>';
+    '<p>No distributor found — create one in DistMaster.</p>';
   list.forEach(sup => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -314,11 +313,11 @@ $('distCode').addEventListener('change', e => {
   const q = e.target.value.trim().toLowerCase();
   const sup = SUPPLIERS.find(s => (s.code || '').toLowerCase() === q);
   if (sup) selectSupplier(sup);
-  else if (q) showMsg('Is code ka distributor nahi mila — List se chuno', true);
+  else if (q) showMsg('No distributor for this code — select from List', true);
 });
 $('distViewBtn').onclick = () => {
   const sup = SUPPLIERS.find(s => s.id == $('supplierId').value);
-  if (!sup) return showMsg('Pehle distributor chuno', true);
+  if (!sup) return showMsg('Select a distributor first', true);
   showMsg(`Distributor: ${sup.name} (${sup.code || '-'}) · ${sup.address || '-'} · ` +
           `Phone ${sup.phone || '-'} · Area ${sup.area || '-'} · GST ${sup.gst_no || '-'} · Type ${sup.location_type}`);
 };
@@ -368,7 +367,7 @@ function addRow(it) {
     <td class="cell-tax" data-label="Tax%"><input type="number" class="tax-input" min="0" max="100" step="0.01" style="width:65px;"></td>
     <td class="cell-tstk tstk" data-label="Tstk"></td>
     <td class="cell-amount line-amount" data-label="Amount" style="font-weight:700;">0.00</td>
-    <td class="cell-delete"><button type="button" class="retail-btn small danger" aria-label="Item hatao">✕</button></td>`;
+    <td class="cell-delete"><button type="button" class="retail-btn small danger" aria-label="Remove item">✕</button></td>`;
   tr.querySelector('.code-input').value = it.code || '';
   tr.querySelector('.item-name').textContent = it.name;
   tr.querySelector('.item-hsn').textContent = it.hsn ? 'HSN/SAC: ' + it.hsn : '';
@@ -422,8 +421,8 @@ $('catFilter').addEventListener('change', async e => {
   const items = await window.searchItems('').catch(() => []);
   const res = await fetch('/api/items/search?cat=' + encodeURIComponent(cat))
     .then(r => r.json()).catch(() => ({items: []}));
-  if (!res.items.length) return showMsg(cat + ' category mein koi item nahi mila', true);
-  showMsg(cat + ' ke ' + res.items.length + ' item mile — pehla add kar diya, baaki search se add karo');
+  if (!res.items.length) return showMsg('No item found in ' + cat + ' category', true);
+  showMsg(res.items.length + ' item(s) in ' + cat + ' — first added, search to add the rest');
   const it = res.items[0];
   addRow({...it, qty: 1, rate: it.purchase_price, tax_percent: it.gst_percent});
 });
@@ -431,7 +430,7 @@ $('showCatBtn').onclick = () => {
   document.querySelectorAll('.cat-col').forEach(td => td.hidden = !td.hidden);
 };
 $('aliasBtn').onclick = () =>
-  showMsg('AliasName se bhi search chalta hai — item ka doosra naam search box mein type karo, item mil jayega. Alias Item Master mein set hota hai.');
+  showMsg('Search also matches AliasName (set in Item Master). Type the alias in the search box.');
 $('getHsnBtn').onclick = () => {
   let filled = 0;
   document.querySelectorAll('#billItems tbody tr[data-item]').forEach(tr => {
@@ -440,12 +439,12 @@ $('getHsnBtn').onclick = () => {
       filled++;
     }
   });
-  showMsg(filled ? filled + ' item ka HSN/SAC dikha diya' :
-    'Grid mein item add karo, HSN/SAC naam ke neeche dikhega', !filled);
+  showMsg(filled ? 'HSN/SAC shown for ' + filled + ' item(s)' :
+    'Add an item to the grid; HSN/SAC appears under its name', !filled);
 };
 $('repeatRowBtn').onclick = () => {
   const rows = document.querySelectorAll('#billItems tbody tr[data-item]');
-  if (!rows.length) return showMsg('Pehle ek item add karo, phir Repeat Row chalega', true);
+  if (!rows.length) return showMsg('Add an item first, then use Repeat Row', true);
   const last = rows[rows.length - 1];
   const clone = last.cloneNode(true);
   clone.querySelector('button').onclick = () => {
@@ -453,17 +452,17 @@ $('repeatRowBtn').onclick = () => {
   };
   document.querySelector('#billItems tbody').appendChild(clone);
   renumber(); hasChanges = true; updateTotals();
-  showMsg('Row repeat ho gayi — qty/rate badal lo. Note: ek item bill mein ek hi baar save hoga, isliye qty ek hi row mein rakho.');
+  showMsg('Row repeated — edit qty/rate. Keep each item in one row; it saves only once.');
 };
 
 /* ---------- Purchase History ---------- */
 async function loadHistory(itemId, name) {
-  $('historyFor').textContent = '— ' + name + ' ke last 10 transactions';
+  $('historyFor').textContent = '— last 10 transactions for ' + name;
   const res = await fetch('/store/grn/history?item_id=' + itemId)
     .then(r => r.json()).catch(() => ({rows: []}));
   const tbody = document.querySelector('#historyTable tbody');
   if (!res.rows.length) {
-    tbody.innerHTML = '<tr><td colspan="14" style="text-align:center;">Is item ki pehle koi purchase nahi hai</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="14" style="text-align:center;">No previous purchase for this item</td></tr>';
     return;
   }
   tbody.innerHTML = res.rows.map(r =>
@@ -600,32 +599,32 @@ function collectPayload(isTemp) {
 }
 async function saveGrn(isTemp, printAfter) {
   const payload = collectPayload(isTemp);
-  if (!payload.supplier_id) return showMsg('Distributor list se supplier chuno', true);
-  if (!payload.invoice_no) return showMsg('Invoice No daalo', true);
-  if (!payload.items.length) return showMsg('Kam se kam ek item add karo — search karke', true);
+  if (!payload.supplier_id) return showMsg('Select a supplier from the distributor list', true);
+  if (!payload.invoice_no) return showMsg('Enter Invoice No', true);
+  if (!payload.items.length) return showMsg('Add at least one item — search to add', true);
   try {
     const res = await fetch('/store/grn/new', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     }).then(r => r.json());
-    if (!res.ok) return showMsg(res.error || 'Purchase save nahi hua', true);
+    if (!res.ok) return showMsg(res.error || 'Purchase not saved', true);
     hasChanges = false;
     lastSavedGrnId = res.grn_id;
     if (isTemp) {
       editingGrnId = res.grn_id;
-      showMsg('⏸️ TempSave ho gaya — GRN #' + res.grn_id +
-              '. Stock abhi nahi badha. Load Temp se wapas khol sakte ho.');
+      showMsg('⏸️ TempSave done — GRN #' + res.grn_id +
+              '. Stock not increased yet. Reopen with Load Temp.');
       return;
     }
-    showMsg('✅ Purchase save ho gaya — GRN #' + res.grn_id +
-            ', Invoice Total ₹' + res.totals.invoice_amount + '. Stock badh gaya.');
+    showMsg('✅ Purchase saved — GRN #' + res.grn_id +
+            ', Invoice Total ₹' + res.totals.invoice_amount + '. Stock increased.');
     if (printAfter) {
       setTimeout(() => location.href = '/store/grn/' + res.grn_id + '?print=1', 700);
     } else {
       setTimeout(() => location.href = '/store/grn/' + res.grn_id, 900);
     }
   } catch (e) {
-    showMsg('Purchase save nahi hua — connection check karo', true);
+    showMsg('Purchase not saved — check your connection', true);
   }
 }
 $('saveBtn').onclick = () => saveGrn(false, false);
@@ -635,7 +634,7 @@ $('printBtn').onclick = () => {
   else saveGrn(false, true);
 };
 $('clearBtn').onclick = () => {
-  if (!confirm('Screen clear kar dein? Bhara hua bill hat jayega.')) return;
+  if (!confirm('Clear screen? The entered bill will be removed.')) return;
   location.href = '/store/grn/new';
 };
 $('refreshBtn').onclick = () => location.reload();
@@ -645,14 +644,14 @@ $('toggleHeaderBtn').onclick = () => {
 };
 $('billDiscBtn').onclick = () => {
   $('discountPercent').focus(); $('discountPercent').select();
-  showMsg('Bill Disc % yahan daalo — Scheme/Cash Discount alag fields mein hain');
+  showMsg('Enter Bill Disc % here — Scheme/Cash Discount have separate fields');
 };
 $('taxInclusiveBtn').onclick = () => {
   $('taxMode').value = $('taxMode').value === 'INCLUSIVE' ? 'EXCLUSIVE' : 'INCLUSIVE';
   updateTotals();
   showMsg('Tax mode: ' + ($('taxMode').value === 'INCLUSIVE'
-    ? 'Tax Inclusive — rate mein GST shamil maana jayega'
-    : 'Tax Exclusive — GST rate ke upar lagega'));
+    ? 'Tax Inclusive — rate includes GST'
+    : 'Tax Exclusive — GST added on rate'));
 };
 
 /* ---------- Load Old / Temp / RN / Edit ---------- */
@@ -661,7 +660,7 @@ async function openLoad(kind, title) {
   const res = await fetch('/store/grn/list-json?kind=' + kind)
     .then(r => r.json()).catch(() => ({rows: []}));
   const box = $('loadList');
-  box.innerHTML = res.rows.length ? '' : '<p>Kuch nahi mila.</p>';
+  box.innerHTML = res.rows.length ? '' : '<p>Nothing found.</p>';
   res.rows.forEach(r => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'item-result';
@@ -673,7 +672,7 @@ async function openLoad(kind, title) {
       $('loadPopup').hidden = true; $('loadPopup').style.display = 'none';
       if (kind === 'rn') {
         showMsg('Return Note #' + r.id + ' (' + r.supplier + ', ₹' + r.amount +
-                ') — PurAdj se return entry dekho/banao.');
+                ') — view/create the return entry in PurAdj.');
         setTimeout(() => location.href = '/store/purchase-return', 900);
       } else {
         loadGrn(r.id, kind === 'old');
@@ -686,7 +685,7 @@ async function openLoad(kind, title) {
 async function loadGrn(grnId, asEdit) {
   const res = await fetch('/store/grn/' + grnId + '/json')
     .then(r => r.json()).catch(() => ({ok: false}));
-  if (!res.ok) return showMsg(res.error || 'GRN load nahi hua', true);
+  if (!res.ok) return showMsg(res.error || 'GRN not loaded', true);
   const g = res.grn;
   editingGrnId = asEdit || g.is_temp ? g.id : null;
   const sup = SUPPLIERS.find(s => s.id == g.supplier_id);
@@ -715,14 +714,14 @@ async function loadGrn(grnId, asEdit) {
   hasChanges = false;
   updateTotals();
   showMsg((g.is_temp ? '⏸️ Temp GRN #' : '📂 GRN #') + g.id +
-          ' load ho gaya' + (editingGrnId
-            ? ' — Save karne par yahi bill update hoga, stock delta se adjust hoga.'
-            : ' — naya bill banega.'));
+          ' loaded' + (editingGrnId
+            ? ' — Save updates this bill; stock adjusts by the difference.'
+            : ' — a new bill will be created.'));
 }
 $('loadOldBtn').onclick = () => openLoad('old', '📂 Load Old Purchase');
 $('loadTempBtn').onclick = () => openLoad('temp', '⏸️ Load Temp');
 $('loadRnBtn').onclick = () => openLoad('rn', '↩️ Load RN (Return Note)');
-$('editBtn').onclick = () => openLoad('old', '✏️ Edit — purana GRN chuno');
+$('editBtn').onclick = () => openLoad('old', '✏️ Edit — select an old GRN');
 $('loadCloseBtn').onclick = () => {
   $('loadPopup').hidden = true; $('loadPopup').style.display = 'none';
 };
@@ -733,7 +732,7 @@ $('excelFile').addEventListener('change', async e => {
   if (!file) return;
   const text = await file.text();
   const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (lines.length < 2) return showMsg('Excel/CSV file khali hai', true);
+  if (lines.length < 2) return showMsg('Excel/CSV file is empty', true);
   const head = lines[0].split(',').map(h => h.trim().toLowerCase());
   const idx = name => head.findIndex(h => h.includes(name));
   const iName = Math.max(idx('name'), idx('item'));
@@ -752,8 +751,8 @@ $('excelFile').addEventListener('change', async e => {
             tax_percent: it.gst_percent});
     added++;
   }
-  showMsg('📥 Excel se ' + added + ' item add hue' +
-          (missed.length ? '. Nahi mile: ' + missed.join(', ') : ''),
+  showMsg('📥 ' + added + ' item(s) added from Excel' +
+          (missed.length ? '. Not found: ' + missed.join(', ') : ''),
           !!missed.length);
   e.target.value = '';
 });

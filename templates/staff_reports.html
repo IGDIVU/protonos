@@ -4,7 +4,6 @@
 <div class="staff-hero">
   <p class="dash-eyebrow">Staff Reports</p>
   <h1>📊 {{ month_name }} {{ year }} — Salary + Performance</h1>
-  <p>Har staff ki attendance %, salary cost aur net dena — mahina-dar-mahina kul kharcha neeche.</p>
 </div>
 
 <form class="retail-form inline wide" method="get" action="/staff/reports">
@@ -15,15 +14,15 @@
       {% endfor %}
     </select></label>
   <label>Year <input type="number" name="year" value="{{ year }}" min="2000" max="2100" style="width:110px"></label>
-  <button class="retail-btn" type="submit">Report Dekho</button>
+  <button class="retail-btn" type="submit">Show Report</button>
   <a class="retail-btn secondary" href="/staff/reports?month={{ month }}&year={{ year }}&format=csv">⬇️ CSV Download</a>
 </form>
 
 <section class="staff-grid" aria-label="Report summary">
   <div class="staff-stat"><small>👥 Active Staff</small><b>{{ totals.staff }}</b></div>
   <div class="staff-stat"><small>💰 Salary Cost (gross + OT)</small><b>₹{{ '%.0f'|format(totals.cost) }}</b></div>
-  <div class="staff-stat"><small>🧾 Net Dena Hai</small><b>₹{{ '%.0f'|format(totals.net) }}</b></div>
-  <div class="staff-stat warn"><small>💸 Kul Bacha Advance</small><b>₹{{ '%.0f'|format(totals.advance_outstanding) }}</b></div>
+  <div class="staff-stat"><small>🧾 Net Payable</small><b>₹{{ '%.0f'|format(totals.net) }}</b></div>
+  <div class="staff-stat warn"><small>💸 Total Outstanding Advance</small><b>₹{{ '%.0f'|format(totals.advance_outstanding) }}</b></div>
 </section>
 
 <h2 class="staff-section">🏆 Staff Performance — {{ month_name }} {{ year }}</h2>
@@ -45,30 +44,30 @@
       <td class="num">{{ r.present_days }}</td>
       <td class="num">{{ r.absent_days }}</td>
       <td class="num">{{ r.half_days }} / {{ r.leave_days }}</td>
-      <td class="num">{{ r.overtime_hours }} ghante</td>
+      <td class="num">{{ r.overtime_hours }} hours</td>
       <td class="num"><b>{{ r.attendance_percent }}%</b></td>
       <td class="num">₹{{ '%.0f'|format(r.salary_cost) }}</td>
       <td class="num"><b>₹{{ '%.0f'|format(r.net_payable) }}</b></td>
       <td>{% if r.slip_status == 'PAID' %}<span class="pill pill-paid">PAID ✅</span>
           {% elif r.slip_status == 'DRAFT' %}<span class="pill pill-draft">DRAFT</span>
-          {% else %}<span class="pill pill-none">Slip nahi bani</span>{% endif %}</td>
+          {% else %}<span class="pill pill-none">No slip</span>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
 {% else %}
-<div class="empty"><p>😕 Koi staff record nahi hai.</p></div>
+<div class="empty"><p>😕 No staff records.</p></div>
 {% endif %}
 
-<h2 class="staff-section">🗓️ Mahina-dar-Mahina Salary Kharcha</h2>
+<h2 class="staff-section">🗓️ Monthly Salary Cost</h2>
 {% if monthly %}
 <div class="retail-table-wrap">
 <table class="retail-table">
   <thead><tr>
-    <th>Mahina</th><th class="num">Slips</th><th class="num">Kul Cost</th>
-    <th class="num">Advance Kata</th><th class="num">Net Dena Tha</th>
-    <th class="num">Paid Ho Gaya</th><th class="num">Baki Hai</th><th></th>
+    <th>Month</th><th class="num">Slips</th><th class="num">Total Cost</th>
+    <th class="num">Advance Deducted</th><th class="num">Net Payable</th>
+    <th class="num">Paid</th><th class="num">Pending</th><th></th>
   </tr></thead>
   <tbody>
   {% for m in monthly %}
@@ -83,14 +82,13 @@
         <b>₹{{ '%.0f'|format(m.pending_net) }}</b>{% else %}
         <span class="pill pill-paid">Clear ✅</span>{% endif %}</td>
       <td><a class="retail-btn secondary small"
-             href="/staff/salary?month={{ m.period_month }}&year={{ m.period_year }}">Slips Dekho</a></td>
+             href="/staff/salary?month={{ m.period_month }}&year={{ m.period_year }}">View Slips</a></td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
 {% else %}
-<div class="empty"><p>Abhi tak koi salary slip nahi bani.
-  <a href="/staff/salary">Pehli salary banao →</a></p></div>
+<div class="empty"><p>No salary slips yet. <a href="/staff/salary">Create the first salary →</a></p></div>
 {% endif %}
 {% endblock %}

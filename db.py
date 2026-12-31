@@ -53,9 +53,9 @@ CODE_COLUMNS = {"code", "hsn_code"}
 
 def _code_target(table, column):
     if table not in CODE_TABLES and table != "gst_masters":
-        raise ValueError(f"Code series is table par nahi hai: {table}")
+        raise ValueError(f"Code series is not available for this table: {table}")
     if column not in CODE_COLUMNS:
-        raise ValueError(f"Code column galat hai: {column}")
+        raise ValueError(f"Invalid code column: {column}")
     return table, column
 
 
@@ -93,8 +93,8 @@ def resolve_master_code(cur, table, company_id, raw_code, column="code",
     if cur.fetchone():
         nxt = next_master_code(cur, table, company_id, column)
         raise ValueError(
-            f"Code {code} pehle se hai — agla khali code {nxt} hai, "
-            f"wo use karo ya code khali chhod do, khud bhar jayega")
+            f"Code {code} already exists — the next available code is {nxt}. "
+            f"Use it, or leave the code blank to fill it automatically.")
     return code
 
 

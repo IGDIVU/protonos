@@ -2,36 +2,35 @@
 {% block title %}Coupons{% endblock %}
 {% block content %}
 <div class="acc-hero"><p class="acc-eyebrow">CRM</p><h1>🎟️ Coupons</h1>
-<p>Offer code banao — percent ya flat, minimum bill aur max discount ke saath.</p></div>
+</div>
 
 <div class="acc-two">
 <form method="post" class="retail-form">
-  <h2>Naya Coupon</h2>
-  <label>Code<input name="code" required placeholder="jaise: WELCOME10" style="text-transform:uppercase"></label>
-  <label>Title<input name="title" placeholder="jaise: Naye customer ke liye 10% off"></label>
+  <h2>New Coupon</h2>
+  <label>Code<input name="code" required placeholder="e.g. WELCOME10" style="text-transform:uppercase"></label>
+  <label>Title<input name="title" placeholder="e.g. 10% off for new customers"></label>
   <label>Discount Type
     <select name="discount_type"><option value="PERCENT">Percent (%)</option>
     <option value="FLAT">Flat (₹)</option></select></label>
   <label>Discount Value<input type="number" name="discount_value" step="0.01" min="0.01" required></label>
   <label>Minimum Bill (₹)<input type="number" name="min_bill" step="0.01" min="0" value="0"></label>
-  <label>Max Discount (₹, percent par cap)<input type="number" name="max_discount" step="0.01" min="0" value="0"></label>
+  <label>Max Discount (₹, cap for percent)<input type="number" name="max_discount" step="0.01" min="0" value="0"></label>
   <label>Valid From<input type="date" name="valid_from"></label>
   <label>Valid To<input type="date" name="valid_to"></label>
   <label>Usage Limit (0 = unlimited)<input type="number" name="usage_limit" min="0" value="0"></label>
-  <button class="retail-btn">Coupon Banao 🎟️</button>
+  <button class="retail-btn">Create Coupon 🎟️</button>
 </form>
 
 <form class="retail-form" id="coupon-check">
-  <h2>Coupon Check Karo</h2>
+  <h2>Check Coupon</h2>
   <label>Code<input id="check-code" placeholder="WELCOME10" style="text-transform:uppercase"></label>
   <label>Bill Amount (₹)<input id="check-amount" type="number" step="0.01" min="0"></label>
-  <button type="button" class="retail-btn secondary" id="check-btn">Check Karo</button>
-  <p class="retail-note" id="check-result">Billing par lagane se pehle yahan test kar lo.
-  Check karne se usage count nahi badhta.</p>
+  <button type="button" class="retail-btn secondary" id="check-btn">Check</button>
+  <p class="retail-note" id="check-result">Testing here does not increase the usage count.</p>
 </form>
 </div>
 
-<h2>Saare Coupons</h2>
+<h2>All Coupons</h2>
 <div class="retail-table-wrap"><table class="retail-table">
 <thead><tr><th>Code</th><th>Title</th><th>Discount</th><th class="acc-num">Min Bill</th>
 <th class="acc-num">Max Disc</th><th>Validity</th><th>Used / Limit</th><th>Status</th><th></th></tr></thead>
@@ -43,18 +42,18 @@
   <td class="acc-num">{{ '₹%.0f'|format(c.max_discount) if c.max_discount else '-' }}</td>
   <td>{{ c.valid_from or '…' }} → {{ c.valid_to or '…' }}</td>
   <td>{{ c.used_count or 0 }} / {{ c.usage_limit or '∞' }}</td>
-  <td><span class="acc-badge {{ 'on' if c.is_active else 'off' }}">{{ 'CHALU' if c.is_active else 'BAND' }}</span></td>
+  <td><span class="acc-badge {{ 'on' if c.is_active else 'off' }}">{{ 'ACTIVE' if c.is_active else 'INACTIVE' }}</span></td>
   <td><form method="post"><input type="hidden" name="action" value="toggle">
       <input type="hidden" name="coupon_id" value="{{ c.id }}">
-      <button class="retail-btn small secondary">{{ 'Band Karo' if c.is_active else 'Chalu Karo' }}</button></form></td></tr>
-{% else %}<tr><td colspan="9">Abhi koi coupon nahi hai. Upar se pehla banao.</td></tr>{% endfor %}
+      <button class="retail-btn small secondary">{{ 'Deactivate' if c.is_active else 'Activate' }}</button></form></td></tr>
+{% else %}<tr><td colspan="9">No coupons yet. Create the first one above.</td></tr>{% endfor %}
 </tbody></table></div>
 {% endblock %}
 {% block scripts %}
 <script>
 document.getElementById('check-btn').addEventListener('click', async function () {
   var out = document.getElementById('check-result');
-  out.textContent = 'Check ho raha hai…';
+  out.textContent = 'Checking…';
   try {
     var res = await fetch('{{ url_for("accounts.coupon_validate") }}', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -64,8 +63,8 @@ document.getElementById('check-btn').addEventListener('click', async function ()
     var data = await res.json();
     out.textContent = data.valid
       ? '✅ ' + data.message + ' Final amount: ₹' + data.final_amount.toFixed(2)
-      : '❌ ' + (data.message || 'Coupon nahi laga.');
-  } catch (e) { out.textContent = '❌ Check nahi ho paya, dobara try karo.'; }
+      : '❌ ' + (data.message || 'Coupon not applied.');
+  } catch (e) { out.textContent = '❌ Check failed. Please try again.'; }
 });
 </script>
 {% endblock %}

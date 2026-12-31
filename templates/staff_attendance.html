@@ -2,39 +2,39 @@
 {% block title %}Attendance{% endblock %}
 {% block content %}
 <div class="staff-hero">
-  <p class="dash-eyebrow">Roz ki Attendance</p>
-  <h1>🗓️ Attendance Lagao</h1>
-  <p>{{ att_date.strftime('%A, %d-%m-%Y') }} — saare staff ki ek saath attendance mark karo, phir Save dabao.</p>
+  <p class="dash-eyebrow">Daily Attendance</p>
+  <h1>🗓️ Mark Attendance</h1>
+  <p>{{ att_date.strftime('%A, %d-%m-%Y') }}</p>
 </div>
 
 <form class="retail-form inline wide" method="get" action="/staff/attendance">
-  <label>📅 Date chuno
+  <label>📅 Date
     <input type="date" name="att_date" value="{{ att_date.isoformat() }}" max="{{ today.isoformat() }}">
   </label>
-  <button class="retail-btn" type="submit">Us Din ki Attendance Dekho</button>
-  <a class="retail-btn secondary" href="/staff/attendance">Aaj</a>
+  <button class="retail-btn" type="submit">Show Attendance</button>
+  <a class="retail-btn secondary" href="/staff/attendance">Today</a>
 </form>
 
-<section class="staff-grid" aria-label="Is din ka summary">
-  <div class="staff-stat"><small>👥 Kul Active Staff</small><b>{{ rows|length }}</b></div>
+<section class="staff-grid" aria-label="Summary for this day">
+  <div class="staff-stat"><small>👥 Active Staff</small><b>{{ rows|length }}</b></div>
   <div class="staff-stat"><small>✅ Present</small><b>{{ summary.PRESENT }}</b></div>
   <div class="staff-stat warn"><small>❌ Absent</small><b>{{ summary.ABSENT }}</b></div>
   <div class="staff-stat"><small>🌗 Half / 🏖️ Leave</small><b>{{ summary.HALF }} / {{ summary.LEAVE }}</b></div>
-  <div class="staff-stat warn"><small>⏳ Mark Nahi Hua</small><b>{{ summary.not_marked }}</b></div>
+  <div class="staff-stat warn"><small>⏳ Not Marked</small><b>{{ summary.not_marked }}</b></div>
 </section>
 
 {% if rows %}
 <form method="post" action="/staff/attendance">
   <input type="hidden" name="att_date" value="{{ att_date.isoformat() }}">
   <div class="staff-actions">
-    <button class="retail-btn secondary" type="button" onclick="sabPresent()">✅ Sabko Present Karo</button>
-    <button class="retail-btn" type="submit">💾 Attendance Save Karo</button>
+    <button class="retail-btn secondary" type="button" onclick="sabPresent()">✅ Mark All Present</button>
+    <button class="retail-btn" type="submit">💾 Save Attendance</button>
   </div>
   <div class="retail-table-wrap">
   <table class="retail-table">
     <thead><tr>
       <th>Staff</th><th>Status *</th><th>Check-In</th><th>Check-Out</th>
-      <th>Overtime (ghante)</th><th>Remarks</th>
+      <th>Overtime (hours)</th><th>Remarks</th>
     </tr></thead>
     <tbody>
     {% for r in rows %}
@@ -45,7 +45,7 @@
           <input type="hidden" name="staff_id" value="{{ r.id }}"></td>
         <td>
           <select class="att-select status-select" name="status_{{ r.id }}" aria-label="{{ r.name }} status">
-            <option value="SKIP" {% if not r.status %}selected{% endif %}>— Mark mat karo —</option>
+            <option value="SKIP" {% if not r.status %}selected{% endif %}>— Do not mark —</option>
             {% for st in ['PRESENT','ABSENT','HALF','LEAVE'] %}
             <option value="{{ st }}" {% if r.status == st %}selected{% endif %}>{{ status_labels[st] }}</option>
             {% endfor %}
@@ -65,19 +65,17 @@
     </tbody>
   </table>
   </div>
-  <p class="retail-note">📌 Leave <b>paid</b> maani jayegi (salary nahi kategi).
-    Absent/Leave par overtime apne aap 0 ho jayega. Pehle se mark ki hui
-    attendance dobara save karne par update ho jayegi, duplicate nahi banegi.</p>
+  <p class="retail-note">📌 Leave is <b>paid</b>. Overtime is set to 0 for Absent/Leave. Saving again updates the same day — no duplicates.</p>
   <div class="staff-actions">
-    <button class="retail-btn" type="submit">💾 Attendance Save Karo</button>
+    <button class="retail-btn" type="submit">💾 Save Attendance</button>
     <a class="retail-btn secondary" href="/staff/attendance/report?month={{ att_date.month }}&year={{ att_date.year }}">
-      📋 Is Mahine ki Report</a>
+      📋 This Month's Report</a>
   </div>
 </form>
 {% else %}
 <div class="empty">
-  <p>😕 Koi active staff nahi hai. Pehle staff add karo, phir attendance lagegi.</p>
-  {% if user.role == 'admin' %}<p><a class="retail-btn" href="/staff/new">➕ Staff Add Karo</a></p>{% endif %}
+  <p>😕 No active staff. Add staff first, then mark attendance.</p>
+  {% if user.role == 'admin' %}<p><a class="retail-btn" href="/staff/new">➕ Add Staff</a></p>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

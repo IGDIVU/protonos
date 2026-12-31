@@ -58,13 +58,13 @@ def settings():
                 row = cur.fetchone()
                 if not row or not check_password_hash(
                         row[0], request.form.get("password", "")):
-                    raise ValueError("Password galat hai, PIN nahi badla.")
+                    raise ValueError("Wrong password; PIN not changed.")
                 if request.form.get("new_pin") != request.form.get("confirm_pin"):
-                    raise ValueError("Dono baar PIN ek jaisa daalo.")
+                    raise ValueError("Enter the same PIN both times.")
                 set_user_pin(cur, user["company_id"], user["id"],
                              request.form.get("new_pin", ""))
                 conn.commit()
-                flash("PIN set ho gaya. Ab Company + PIN se login kar sakte ho.")
+                flash("PIN set. You can now log in with Company + PIN.")
             elif action == "company" and user and user["role"] == "admin":
                 cur.execute(
                     """UPDATE companies SET brand_name=%s, announcement=%s,
@@ -77,9 +77,9 @@ def settings():
                      request.form.get("contact_email", "").strip() or None,
                      user["company_id"]))
                 conn.commit()
-                flash("Company settings save ho gayi.")
+                flash("Company settings saved.")
             else:
-                flash("Ye kaam yahan se nahi hoga.")
+                flash("This action is not available here.")
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
         finally:

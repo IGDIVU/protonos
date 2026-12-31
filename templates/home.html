@@ -32,7 +32,7 @@
 
   {% if role not in ['store'] %}
   <div class="dept-dropdown" id="deptDropdown">
-    <div class="selected"><span id="selectedDeptName">Department चुनें</span></div>
+    <div class="selected"><span id="selectedDeptName">Select Department</span></div>
     <span class="arrow">▼</span>
     <div class="dept-menu" id="deptMenu">
       {% for d in departments %}
@@ -43,7 +43,7 @@
   {% endif %}
 
   <div class="cat-tabs" id="typeTabs">
-    <button class="cat-tab active" data-type="STORE">🚚 Store Mang (Stock Transfer (Issue))</button>
+    <button class="cat-tab active" data-type="STORE">🚚 Store Request (Stock Transfer (Issue))</button>
     <button class="cat-tab" data-type="VEG">🥬 Veg Order</button>
   </div>
 
@@ -173,7 +173,7 @@
       modal.innerHTML = `
         <div style="background:var(--card);border-radius:16px;padding:1.2rem;max-width:500px;width:100%;max-height:80vh;display:flex;flex-direction:column;">
           <h3 style="margin-bottom:.8rem;">📋 ${catName} — Manual Copy</h3>
-          <p style="font-size:.85rem;color:var(--muted);margin-bottom:.8rem;">Text select karo (long-press) aur copy karo:</p>
+          <p style="font-size:.85rem;color:var(--muted);margin-bottom:.8rem;">Select text (long-press) and copy:</p>
           <textarea style="flex:1;min-height:200px;padding:.8rem;border:1.5px solid #e5e7eb;border-radius:10px;font-family:monospace;font-size:.85rem;" readonly></textarea>
           <button style="margin-top:.8rem;padding:.7rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;" onclick="this.parentElement.parentElement.remove()">Close</button>
         </div>`;
@@ -221,8 +221,8 @@
 
     function renderIndents(rows) {
       const el = document.getElementById('deptContent');
-      let html = `<h3>Date: ${selectedDate} — ${currentType === 'VEG' ? 'Veg Order' : 'Store Mang'}</h3>`;
-      if (!rows.length) html += `<p class="empty">No ${currentType === 'VEG' ? 'Veg Order' : 'Store Mang'} for this date.</p>`;
+      let html = `<h3>Date: ${selectedDate} — ${currentType === 'VEG' ? 'Veg Order' : 'Store Request'}</h3>`;
+      if (!rows.length) html += `<p class="empty">No ${currentType === 'VEG' ? 'Veg Order' : 'Store Request'} for this date.</p>`;
       else {
         html += `<ul class="indent-list">`;
         rows.forEach(r => {
@@ -234,9 +234,9 @@
     }
 
     document.getElementById('newIndentBtn').addEventListener('click', () => {
-      if (ROLE !== 'store' && !currentDept) return alert('Pehle department select karein');
+      if (ROLE !== 'store' && !currentDept) return alert('Select a department first');
       if (currentType === 'VEG') {
-        if (ROLE === 'store') return alert('Store se veg indent nahi banta, kitchen se banta hai');
+        if (ROLE === 'store') return alert('Veg indent is created by the kitchen, not Store');
         location.href = `/indent/veg?dept=${currentDept}&date=${selectedDate}`;
       } else {
         const deptParam = currentDept || STORE_DEPT_ID;

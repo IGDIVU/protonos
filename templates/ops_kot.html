@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KOT - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -45,7 +45,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button type="button" data-theme-toggle class="nav-theme">🌙</button>
 <a href="/logout">Logout</a></header>
 <main class="ops-wrap">
-<div class="ops-hero"><h1>🍽️ KOT — Kitchen Order</h1><p>Table ya department ke liye order, phir ek click mein bill</p></div>
+<div class="ops-hero"><h1>🍽️ KOT — Kitchen Order</h1></div>
 
 <nav class="ops-nav">
 {% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
@@ -59,25 +59,25 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 
 <form class="ops-form" method="post" id="kot-form">
 <div class="ops-line">
-<label>Table<select name="table_id"><option value="">— Takeaway / koi nahi —</option>
+<label>Table<select name="table_id"><option value="">— Takeaway / none —</option>
 {% for t in tables %}<option value="{{ t.id }}">{{ t.name }} ({{ t.status }})</option>{% endfor %}</select></label>
-<label>Department<select name="department_id"><option value="">— chuno —</option>
+<label>Department<select name="department_id"><option value="">— select —</option>
 {% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></label>
 <label>Type<select name="order_type"><option>DINE_IN</option><option>TAKEAWAY</option><option>DELIVERY</option></select></label>
-<label>Remarks<input name="remarks" placeholder="Kam mirchi..."></label></div>
+<label>Remarks<input name="remarks" placeholder="Less spicy..."></label></div>
 <div id="kot-lines">
 <div class="ops-line kot-line">
 <label>Item<select name="item_id"><option value="">— item —</option>
 {% for i in items %}<option value="{{ i.id }}" data-price="{{ i.selling_price }}">{{ i.name }} (₹{{ i.selling_price }}, stock {{ i.stock }})</option>{% endfor %}</select></label>
-<label>ya Recipe<select name="recipe_id"><option value="">— recipe —</option>
+<label>or Recipe<select name="recipe_id"><option value="">— recipe —</option>
 {% for r in recipes %}<option value="{{ r.id }}" data-price="{{ r.selling_price }}">{{ r.name }} (₹{{ r.selling_price }})</option>{% endfor %}</select></label>
 <label>Qty<input name="qty" type="number" step="any" min="0" value="1"></label>
-<label>Rate (khaali = master price)<input name="rate" type="number" step="any" min="0"></label>
+<label>Rate (blank = master price)<input name="rate" type="number" step="any" min="0"></label>
 </div></div>
 <div><button type="button" class="btn secondary small" onclick="addLine()">+ Line</button>
-<button class="btn">KOT Banao</button></div></form>
+<button class="btn">Create KOT</button></div></form>
 <p>{% for s in statuses %}<a class="btn secondary small" href="/ops/kot?status={{ s }}">{{ s }}</a> {% endfor %}
-<a class="btn secondary small" href="/ops/kot">Sab</a></p>
+<a class="btn secondary small" href="/ops/kot">All</a></p>
 {% for k in kots %}
 <div class="ops-card" style="margin-bottom:.8rem">
 <span class="badge b-{{ k.status }}">{{ k.status }}</span>
@@ -93,10 +93,10 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 {% endfor %}
 {% if not k.bill_id and k.status!='CANCELLED' %}
 <form method="post" action="/ops/kot/{{ k.id }}/bill" style="display:inline">
-<button class="btn small">🧾 Bill Banao (stock auto-deduct)</button></form>
-{% elif k.bill_id %}<a class="btn small secondary" href="/ops/billing">Bill #{{ k.bill_id }} dekho</a>{% endif %}
+<button class="btn small">🧾 Create Bill (stock auto-deduct)</button></form>
+{% elif k.bill_id %}<a class="btn small secondary" href="/ops/billing">View Bill #{{ k.bill_id }}</a>{% endif %}
 </div>
-{% else %}<p>Is status ka koi KOT nahi hai.</p>{% endfor %}
+{% else %}<p>No KOTs with this status.</p>{% endfor %}
 
 </main>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>

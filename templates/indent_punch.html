@@ -10,9 +10,9 @@
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="{% if role == 'store' or role == 'veg' %}{% if role == 'veg' %}/home{% else %}/store/indent{% endif %}{% else %}/home{% endif %}">← Back</a><b>{{ dept_name }} — {% if indent_type == 'VEG' %}Veg Order{% elif role == 'veg' %}Store Order{% else %}Store Mang{% endif %}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
+  <header class="topbar"><a href="{% if role == 'store' or role == 'veg' %}{% if role == 'veg' %}/home{% else %}/store/indent{% endif %}{% else %}/home{% endif %}">← Back</a><b>{{ dept_name }} — {% if indent_type == 'VEG' %}Veg Order{% elif role == 'veg' %}Store Order{% else %}Store Request{% endif %}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
   <div class="indent-header" style="margin:1rem">
-    <p><b>Mang Date:</b> {{ indent_date }}</p>
+    <p><b>Request Date:</b> {{ indent_date }}</p>
     <p><b>Status:</b> <span class="status {{ status_class }}">{{ status }}</span></p>
     {% if is_locked %}<p>This date already has an indent. <a href="/indent/{{ indent_id }}">Open existing indent</a></p>{% endif %}
   </div>
@@ -67,9 +67,9 @@
 
   <div class="modal" id="confirmModal">
     <div class="modal-card">
-      <h3>Selected Items — {% if indent_type == 'VEG' %}Veg Order{% elif role == 'veg' %}Store Order{% else %}Store Mang{% endif %}</h3>
+      <h3>Selected Items — {% if indent_type == 'VEG' %}Veg Order{% elif role == 'veg' %}Store Order{% else %}Store Request{% endif %}</h3>
       <ul id="selectedList"></ul>
-      <button id="finalConfirm">Confirm Mang</button>
+      <button id="finalConfirm">Confirm Request</button>
       <button id="cancelConfirm">Cancel</button>
     </div>
   </div>
@@ -104,7 +104,7 @@
           const q = parseFloat(r.querySelector('.qty').value);
           if (q > 0) sel.push({ id: r.dataset.id, name: r.querySelector('.item-name').innerText, qty: q, unit: r.dataset.unit });
         });
-        if (!sel.length) return alert('Koi item select karein');
+        if (!sel.length) return alert('Select at least one item');
         document.getElementById('selectedList').innerHTML = sel.map(s => `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`).join('');
         document.getElementById('confirmModal').style.display = 'flex';
         document.getElementById('finalConfirm').onclick = () => submitIndent(sel);
@@ -121,7 +121,7 @@
       })
       .then(r => r.json())
       .then(res => { if (res.ok) location.href = res.redirect || '/home'; else alert(res.error || 'Error'); })
-      .catch(() => alert('Mang save nahi hui. Check your connection and try again.'));
+      .catch(() => alert('Request not saved. Check your connection and try again.'));
     }
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});

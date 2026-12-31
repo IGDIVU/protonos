@@ -699,7 +699,7 @@ def add_department():
             cur.execute("INSERT INTO departments (company_id, code, name) VALUES (%s,%s,%s)",
                         (user["company_id"], code, name))
             conn.commit()
-            flash(f"Department (Customer) ban gaya — code {code}")
+            flash(f"Department (Customer) created — code {code}")
         except Exception as exc:
             conn.rollback()
             flash(friendly_error(exc))
@@ -896,7 +896,7 @@ def add_user():
                                WHERE company_id=%s AND is_active=TRUE""",
                             (user["company_id"],))
                 if cur.fetchone()[0] >= limit_row[0]:
-                    flash("User limit poori ho gayi hai. Membership upgrade karo.")
+                    flash("User limit reached. Upgrade your membership.")
                     cur.close(); conn.close()
                     return redirect(url_for("admin_users"))
             cur.execute("INSERT INTO users (company_id, user_id, password_hash, full_name, role) VALUES (%s,%s,%s,%s,%s) RETURNING id",
@@ -908,7 +908,7 @@ def add_user():
             if pin:
                 set_user_pin(cur, user["company_id"], new_id, pin)
             conn.commit()
-            flash(f"User {uid} ban gaya." + (" PIN login bhi set hai." if pin else ""))
+            flash(f"User {uid} created." + (" PIN login is also set." if pin else ""))
         except Exception as e:
             conn.rollback()
             flash(friendly_error(e))
@@ -944,7 +944,7 @@ def edit_user(uid):
             if pin:
                 set_user_pin(cur, user["company_id"], uid, pin)
             conn.commit()
-            flash("User save ho gaya." + (" PIN bhi set ho gaya." if pin else ""))
+            flash("User saved." + (" PIN is also set." if pin else ""))
         except Exception as e:
             conn.rollback()
             flash(friendly_error(e))
@@ -1217,7 +1217,7 @@ def stock_count():
     if not isinstance(data, dict):
         return jsonify({"ok": False, "error": "Invalid request"}), 400
     if not isinstance(data.get("items"), list) or not data["items"]:
-        return jsonify({"ok": False, "error": "Kam se kam ek item ka count bharo"}), 400
+        return jsonify({"ok": False, "error": "Enter a count for at least one item"}), 400
     action = str(data.get("action", "approve")).lower()
     if action not in ("preview", "approve"):
         return jsonify({"ok": False, "error": "Invalid action"}), 400
@@ -1226,9 +1226,9 @@ def stock_count():
             raise ValueError("Invalid stock count item")
         entries = [(int(it["id"]), _decimal(it.get("qty"), "quantity")) for it in data["items"]]
         if any(qty < 0 for _, qty in entries):
-            raise ValueError("Stock quantity negative nahi ho sakti")
+            raise ValueError("Stock quantity cannot be negative")
         if len({item_id for item_id, _ in entries}) != len(entries):
-            raise ValueError("Ek item count mein ek hi baar aayega")
+            raise ValueError("An item can appear only once in a count")
     except (KeyError, TypeError, ValueError) as exc:
         return jsonify({"ok": False, "error": friendly_error(exc)}), 400
     conn = get_db()
@@ -1652,7 +1652,7 @@ def store_suppliers():
             flash("Supplier created")
         except Exception as exc:
             conn.rollback()
-            flash("Supplier nahi bana: " + friendly_error(exc))
+            flash("Supplier not created: " + friendly_error(exc))
         finally:
             cur.close()
             conn.close()
@@ -1703,18 +1703,18 @@ def grn_new():
             edit_grn_id = int(edit_grn_id) if edit_grn_id else None
             supplier_id = int(data.get("supplier_id"))
             if not invoice_no:
-                raise ValueError("Supplier invoice number daalo")
+                raise ValueError("Enter the supplier invoice number")
             grn_date = date.fromisoformat(data.get("grn_date") or date.today().isoformat())
             invoice_date = date.fromisoformat(data.get("invoice_date") or date.today().isoformat())
             purchase_type = str(data.get("purchase_type", "CREDIT")).upper()
             if purchase_type not in ("CASH", "CREDIT"):
-                raise ValueError("Pur. Type CASH ya CREDIT chuno")
+                raise ValueError("Select Pur. Type CASH or CREDIT")
             tax_mode = str(data.get("tax_mode", "EXCLUSIVE")).upper()
             if tax_mode not in ("EXCLUSIVE", "INCLUSIVE"):
-                raise ValueError("Tax Exclusive/Inclusive chuno")
+                raise ValueError("Select Tax Exclusive/Inclusive")
             raw_items = data.get("items")
             if not isinstance(raw_items, list) or not raw_items:
-                raise ValueError("Kam se kam ek item add karo — search karke")
+                raise ValueError("Add at least one item — search to add")
             if any(not isinstance(item, dict) for item in raw_items):
                 raise ValueError("Invalid bill item")
             # Tax Inclusive: rate mein GST shamil hai, pehle alag karo
@@ -1735,7 +1735,7 @@ def grn_new():
             rate_deductions = _decimal(data.get("rate_deductions"),
                                        "rate deductions", Decimal("0"))
             if min(scheme_discount, cash_discount, rate_deductions) < 0:
-                raise ValueError("Deduction/discount negative nahi hoga")
+                raise ValueError("Deduction/discount cannot be negative")
             header_flat = (_decimal(data.get("bill_discount_amount"),
                                     "bill discount", Decimal("0"))
                            + scheme_discount + cash_discount)
@@ -1745,7 +1745,7 @@ def grn_new():
             # Rate deductions tax ke baad ghatega, phir round-off
             pre_round = totals["invoice_amount"] - rate_deductions
             if pre_round < 0:
-                raise ValueError("Rate deductions invoice amount se zyada hai")
+                raise ValueError("Rate deductions exceed the invoice amount")
             rounded = pre_round.quantize(Decimal("1"),
                                          rounding=ROUND_HALF_UP)
             totals["round_off"] = _money(rounded - pre_round)
@@ -1755,7 +1755,7 @@ def grn_new():
             totals["cash_discount"] = _money(cash_discount)
             item_ids = [int(item["id"]) for item in totals["items"]]
             if len(set(item_ids)) != len(item_ids):
-                raise ValueError("Ek item bill mein ek hi baar aayega — qty badhao")
+                raise ValueError("An item can appear only once in a bill — increase its qty")
         except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
             conn.close()
             return jsonify({"ok": False, "error": friendly_error(exc)}), 400
@@ -1766,12 +1766,12 @@ def grn_new():
         supplier = cur.fetchone()
         if not supplier:
             conn.close()
-            return jsonify({"ok": False, "error": "Distributor list se supplier chuno"}), 400
+            return jsonify({"ok": False, "error": "Select a supplier from the distributor list"}), 400
         cur.execute("""SELECT id FROM items WHERE company_id=%s AND is_active=TRUE
                        AND id = ANY(%s)""", (user["company_id"], item_ids))
         if {row[0] for row in cur.fetchall()} != set(item_ids):
             conn.close()
-            return jsonify({"ok": False, "error": "Bill mein galat item hai"}), 400
+            return jsonify({"ok": False, "error": "Invalid item in bill"}), 400
         cur.execute("""SELECT 1 FROM grn WHERE company_id=%s AND supplier_id=%s
                        AND invoice_no=%s AND COALESCE(is_temp,FALSE)=FALSE
                        AND (%s IS NULL OR id<>%s)""",
@@ -1779,7 +1779,7 @@ def grn_new():
                      edit_grn_id, edit_grn_id))
         if cur.fetchone() and not is_temp:
             conn.close()
-            return jsonify({"ok": False, "error": "Ye supplier invoice pehle se recorded hai"}), 409
+            return jsonify({"ok": False, "error": "This supplier invoice is already recorded"}), 409
 
         gst_number = str(data.get("gst_number", supplier[2] or "")).strip() or None
         header = {
@@ -1800,7 +1800,7 @@ def grn_new():
                 row = cur.fetchone()
                 if not row:
                     conn.close()
-                    return jsonify({"ok": False, "error": "GRN nahi mila"}), 404
+                    return jsonify({"ok": False, "error": "GRN not found"}), 404
                 old_was_temp = bool(row[0])
                 cur.execute("""SELECT item_id,SUM(qty+COALESCE(free_qty,0))
                                FROM grn_items WHERE grn_id=%s GROUP BY item_id""",
@@ -1950,7 +1950,7 @@ def grn_new():
             conn.commit()
         except UniqueViolation:
             conn.rollback()
-            return jsonify({"ok": False, "error": "Ye supplier invoice pehle se recorded hai"}), 409
+            return jsonify({"ok": False, "error": "This supplier invoice is already recorded"}), 409
         except Exception as exc:
             conn.rollback()
             return jsonify({"ok": False, "error": friendly_error(exc)}), 500
@@ -2101,7 +2101,7 @@ def grn_load_json(grn_id):
     row = cur.fetchone()
     if not row:
         cur.close(); conn.close()
-        return jsonify({"ok": False, "error": "GRN nahi mila"}), 404
+        return jsonify({"ok": False, "error": "GRN not found"}), 404
     keys = ["id", "grn_date", "invoice_date", "supplier_id", "invoice_no",
             "gst_number", "purchase_type", "freight", "remarks", "grn_type",
             "parcel_no", "tax_mode", "formula_id", "dist_code",
@@ -3004,9 +3004,9 @@ def indent_issue(iid):
 @app.errorhandler(404)
 def not_found(_err):
     if request.path.startswith("/api/"):
-        return jsonify({"ok": False, "error": "Ye page nahi mila"}), 404
+        return jsonify({"ok": False, "error": "Page not found"}), 404
     return render_template("error.html", code=404,
-                           message="Ye page nahi mila. Dashboard se sahi option chuno."), 404
+                           message="Page not found. Choose an option from the Dashboard."), 404
 
 
 @app.errorhandler(500)
@@ -3015,9 +3015,9 @@ def server_error(_err):
     app.logger.exception("500 error on %s %s", request.method, request.path)
     if request.path.startswith("/api/"):
         return jsonify({"ok": False,
-                        "error": "Kuch gadbad ho gayi. Dobara try karo."}), 500
+                        "error": "Something went wrong. Try again."}), 500
     return render_template("error.html", code=500,
-                           message="Kuch gadbad ho gayi. Thodi der baad dobara try karo."), 500
+                           message="Something went wrong. Try again in a while."), 500
 
 
 if __name__ == "__main__":

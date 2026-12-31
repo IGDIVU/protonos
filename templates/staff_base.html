@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -78,7 +78,7 @@
       {% if user.role == 'admin' %}
       <a href="/staff" class="{% if request.path == '/staff' %}active{% endif %}">👥 Staff</a>
       {% endif %}
-      <a href="/staff/attendance" class="{% if request.path == '/staff/attendance' %}active{% endif %}">🗓️ Attendance Lagao</a>
+      <a href="/staff/attendance" class="{% if request.path == '/staff/attendance' %}active{% endif %}">🗓️ Mark Attendance</a>
       <a href="/staff/attendance/report" class="{% if request.path == '/staff/attendance/report' %}active{% endif %}">📋 Attendance Report</a>
       {% if user.role == 'admin' %}
       <a href="/staff/advance" class="{% if request.path == '/staff/advance' %}active{% endif %}">💸 Advance</a>

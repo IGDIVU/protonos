@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Purchase Orders - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -45,7 +45,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button type="button" data-theme-toggle class="nav-theme">🌙</button>
 <a href="/logout">Logout</a></header>
 <main class="ops-wrap">
-<div class="ops-hero"><h1>📋 Purchase Order</h1><p>Supplier ko order, approval, phir GRN receive</p></div>
+<div class="ops-hero"><h1>📋 Purchase Order</h1></div>
 
 <nav class="ops-nav">
 {% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
@@ -60,7 +60,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <form class="ops-form" method="post">
 <input type="hidden" name="action" value="create">
 <div class="ops-line">
-<label>Supplier<select name="supplier_id" required><option value="">— chuno —</option>
+<label>Supplier<select name="supplier_id" required><option value="">— select —</option>
 {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
 <label>Expected date<input name="expected_date" type="date"></label>
 <label>Remarks<input name="remarks"></label></div>
@@ -72,7 +72,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <label>GST%<input name="tax_percent" type="number" step="any" min="0" value="0"></label>
 </div></div>
 <div><button type="button" class="btn secondary small" onclick="addLine()">+ Line</button>
-<button class="btn">PO Draft Banao</button>
+<button class="btn">Create PO Draft</button>
 <a class="btn secondary" href="/ops/po/suggest">🔔 Reorder suggestion</a></div></form>
 <div class="ops-table-wrap"><table class="ops-table">
 <tr><th>PO</th><th>Date</th><th>Supplier</th><th>Status</th><th>Total</th><th>Expected</th><th></th></tr>
@@ -87,7 +87,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <form method="post" style="display:inline"><input type="hidden" name="action" value="cancel">
 <input type="hidden" name="po_id" value="{{ p.id }}"><button class="btn small danger">Cancel</button></form>{% endif %}
 </td></tr>
-{% else %}<tr><td colspan="7">Abhi koi PO nahi</td></tr>{% endfor %}
+{% else %}<tr><td colspan="7">No purchase orders yet</td></tr>{% endfor %}
 </table></div>
 
 </main>

@@ -45,6 +45,6 @@ function renderIndents(rows) {
 }
 
 document.getElementById('newIndentBtn').addEventListener('click', () => {
-  if (!currentDept) return alert('Pehle department select karein');
+  if (!currentDept) return alert('Please select a department first.');
   location.href = `/indent/new?dept=${currentDept}&type=VEG`;
 });

@@ -8,10 +8,10 @@
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
-<h2>Aaj ka Day-End Summary</h2>
+<h2>Today's Day-End Summary</h2>
 <div class="retail-table-wrap"><table class="indent-table"><thead><tr><th>Tender</th><th>Bills</th><th>Total</th></tr></thead>
 <tbody>{% for d in day_end %}<tr><td>{{ d.tender }}</td><td>{{ d.count }}</td><td>₹{{ d.total }}</td></tr>
-{% else %}<tr><td colspan="3">Aaj koi final sale bill nahi</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<tr><td colspan="3">No final sale bills today</td></tr>{% endfor %}</tbody></table></div>
 <form method="post" class="retail-form"><h2>Cash Hand Over</h2>
 <label>Amount<input name="amount" type="number" step="0.01" min="0" required></label>
 <label>Received By<input name="received_by"></label>

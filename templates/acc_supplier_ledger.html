@@ -4,10 +4,10 @@
 <div class="acc-hero"><p class="acc-eyebrow">Accounts</p><h1>🏭 Supplier Ledger</h1>
 <p>Outstanding = Opening + GRN Total − Returns − Payments.</p></div>
 <section class="summary-grid">
-  <div class="summary-card warn"><small>Kul Dena Bacha</small><b>₹{{ "%.2f"|format(total_due) }}</b></div>
+  <div class="summary-card warn"><small>Total Payable</small><b>₹{{ "%.2f"|format(total_due) }}</b></div>
   <div class="summary-card"><small>Suppliers</small><b>{{ suppliers|length }}</b></div>
 </section>
-<p><a class="retail-btn" href="{{ url_for('accounts.supplier_payment') }}">💳 Payment Entry Karo</a>
+<p><a class="retail-btn" href="{{ url_for('accounts.supplier_payment') }}">💳 Record Payment</a>
 <a class="retail-btn secondary" href="?format=csv">⬇ CSV Export</a></p>
 <div class="retail-table-wrap"><table class="retail-table">
 <thead><tr><th>Supplier</th><th>Phone</th><th class="acc-num">Opening</th><th class="acc-num">GRN Total</th>
@@ -23,7 +23,7 @@
   <td class="acc-num">{{ "%.2f"|format(s.payment_total) }}</td>
   <td class="acc-num"><b>₹{{ "%.2f"|format(s.outstanding) }}</b></td>
   <td><a class="retail-btn small secondary" href="{{ url_for('accounts.supplier_payment', supplier_id=s.id) }}">Pay</a></td></tr>
-{% else %}<tr><td colspan="8">Abhi koi supplier nahi hai. Pehle supplier master banao.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="8">No suppliers yet. Create a supplier in the master first.</td></tr>{% endfor %}
 </tbody></table></div>
-<p class="retail-note">Note: Sirf wahi GRN gine jate hain jinke saath supplier master juda hai.</p>
+<p class="retail-note">Note: Only GRNs linked to a supplier master are counted.</p>
 {% endblock %}

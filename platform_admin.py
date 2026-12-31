@@ -77,7 +77,7 @@ def company_access_error(company):
     if not company:
         return "Company not found"
     if company.get("is_blocked"):
-        return "Company account blocked hai. Admin se sampark karein."
+        return "This company account is blocked. Please contact the admin."
     end = company.get("membership_end")
     if end:
         if isinstance(end, str):
@@ -86,7 +86,7 @@ def company_access_error(company):
             except ValueError:
                 end = None
         if end and end < date.today():
-            return "Membership khatm ho gayi hai. Renew karne ke liye admin se sampark karein."
+            return "Membership has expired. Please contact the admin to renew."
     return None
 
 
@@ -191,7 +191,7 @@ def company_create():
     admin_uid = request.form.get("admin_user_id", "").strip() or "admin"
     admin_pwd = request.form.get("admin_password", "")
     if not code or not name or len(admin_pwd) < 6:
-        flash("Company code, name aur admin password (min 6) zaroori hai")
+        flash("Company code, name and admin password (minimum 6 characters) are required.")
         return redirect(url_for("platform.master_dashboard"))
     conn = get_db(); cur = conn.cursor()
     try:
@@ -238,7 +238,7 @@ def company_create():
             set_user_pin(cur, cid, admin_id, admin_pin)
         _audit_master(cur, "CREATE", "companies", cid, f"{code} {name}")
         conn.commit()
-        flash(f"Company {name} ({code}) ban gayi. Admin login: {code} / {admin_uid}")
+        flash(f"Company {name} ({code}) created. Admin login: {code} / {admin_uid}")
     except Exception as exc:
         conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
@@ -257,20 +257,20 @@ def company_edit(cid):
             if action == "block":
                 cur.execute("UPDATE companies SET is_blocked=TRUE WHERE id=%s", (cid,))
                 _audit_master(cur, "BLOCK", "companies", cid)
-                flash("Company block ho gayi — uske users login nahi kar payenge")
+                flash("Company blocked — its users cannot log in.")
             elif action == "unblock":
                 cur.execute("UPDATE companies SET is_blocked=FALSE WHERE id=%s", (cid,))
                 _audit_master(cur, "UNBLOCK", "companies", cid)
-                flash("Company unblock ho gayi")
+                flash("Company unblocked.")
             elif action == "delete":
                 confirm = request.form.get("confirm_code", "").strip().upper()
                 cur.execute("SELECT code FROM companies WHERE id=%s", (cid,))
                 row = cur.fetchone()
                 if not row or confirm != row[0]:
-                    raise ValueError("Delete ke liye company code sahi type karo")
+                    raise ValueError("Type the company code correctly to delete.")
                 _audit_master(cur, "DELETE", "companies", cid, row[0])
                 cur.execute("DELETE FROM companies WHERE id=%s", (cid,))
-                flash("Company delete ho gayi")
+                flash("Company deleted.")
                 conn.commit(); cur.close(); conn.close()
                 return redirect(url_for("platform.master_dashboard"))
             elif action == "membership":
@@ -289,14 +289,14 @@ def company_edit(cid):
                              request.form.get("amount") or 0,
                              request.form.get("note", "").strip() or None))
                 _audit_master(cur, "MEMBERSHIP", "companies", cid, request.form.get("plan", ""))
-                flash("Membership update ho gayi")
+                flash("Membership updated.")
             elif action == "set_pin":
                 from pin_auth import set_user_pin
                 target_pk = int(request.form.get("user_pk") or 0)
                 set_user_pin(cur, cid, target_pk,
                              request.form.get("pin", "").strip())
                 _audit_master(cur, "SET_PIN", "users", target_pk)
-                flash("User ka PIN set ho gaya — Company + PIN se login hoga")
+                flash("User PIN set — they can now log in with Company + PIN.")
             elif action == "features":
                 for key in ALL_FEATURES:
                     cur.execute("""INSERT INTO company_features (company_id,feature_key,is_enabled)
@@ -305,7 +305,7 @@ def company_edit(cid):
                                    DO UPDATE SET is_enabled=EXCLUDED.is_enabled, updated_at=NOW()""",
                                 (cid, key, bool(request.form.get(f"feat_{key}"))))
                 _audit_master(cur, "FEATURES", "companies", cid)
-                flash("Feature switches save ho gaye")
+                flash("Feature switches saved.")
             else:
                 cur.execute("""UPDATE companies SET name=%s,brand_name=%s,brand_color=%s,
                                announcement=%s,city=%s,contact_email=%s,contact_phone=%s,
@@ -319,7 +319,7 @@ def company_edit(cid):
                              request.form.get("contact_phone", "").strip() or None,
                              request.form.get("gst_no", "").strip() or None, cid))
                 _audit_master(cur, "UPDATE", "companies", cid)
-                flash("Company details save ho gayi")
+                flash("Company details saved.")
             conn.commit()
         except (ValueError, TypeError) as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -372,5 +372,5 @@ def master_settings():
                     (key, request.form.get(key, "").strip()))
     _audit_master(cur, "SETTINGS", "system_settings", None)
     conn.commit(); cur.close(); conn.close()
-    flash("System settings save ho gayi")
+    flash("System settings saved.")
     return redirect(url_for("platform.master_dashboard"))

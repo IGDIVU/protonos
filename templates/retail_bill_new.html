@@ -15,12 +15,12 @@
 <option value="QUOTATION">Quotation</option><option value="RETURN">Sales Return</option></select></label>
 <label>Department (Customer)<select name="department_id"><option value="">Walk-in / Counter</option>
 {% for c in customers %}<option value="{{ c.id }}">{{ c.name }} {{ c.phone or '' }}</option>{% endfor %}</select></label>
-<label>Naam (walk-in)<input name="customer_name"></label>
+<label>Name (walk-in)<input name="customer_name"></label>
 
 <div id="lines">
 <div class="retail-line sale-line">
 <div class="item-picker" data-item-picker>
-<input type="search" class="item-search-input" placeholder="🔍 Item search karo…" autocomplete="off">
+<input type="search" class="item-search-input" placeholder="🔍 Search item…" autocomplete="off">
 <input type="hidden" name="item_id">
 <div class="item-results" hidden></div>
 </div>
@@ -32,10 +32,10 @@
 <div class="live-stock" aria-live="polite"></div>
 </div></div>
 <button type="button" class="retail-btn small" onclick="addLine()">+ Add Item</button>
-<label class="retail-check overstock-confirm" id="overstockBox" hidden><input type="checkbox" name="confirm_overstock" value="1"> ⚠️ Stock se zyada sale hai — phir bhi sale karo (confirm)</label>
+<label class="retail-check overstock-confirm" id="overstockBox" hidden><input type="checkbox" name="confirm_overstock" value="1"> ⚠️ Selling more than stock — confirm to continue</label>
 <div class="sale-total" id="saleTotal">Total: ₹0</div>
 <label>Tender / Payment<select name="tender_mode">{% for t in tenders %}<option>{{ t }}</option>{% endfor %}</select></label>
-<label>Tender Amount (customer ne kitna diya)<input name="tender_amount" type="number" step="0.01" min="0"></label>
+<label>Tender Amount (amount given by customer)<input name="tender_amount" type="number" step="0.01" min="0"></label>
 <label>Remarks<input name="remarks"></label>
 <button class="retail-btn" name="action" value="final" type="submit">Save Bill</button>
 <button class="retail-btn secondary" name="action" value="hold" type="submit">Hold Bill</button>

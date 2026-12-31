@@ -7,7 +7,7 @@
 <header class="topbar"><a href="/masters-pro/{{ kind }}">← {{ meta.title }}</a><b>{{ meta.icon }} {{ meta.title }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button><a href="/logout">Logout</a></header>
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
-<div class="mode-banner">(Mode - {{ 'edit' if rid else 'new' }}) : {{ 'Editing record' if rid else 'Creating new record' }}</div>
+<div class="mode-banner">{{ 'Editing record' if rid else 'New record' }}</div>
 <form method="post" enctype="multipart/form-data" class="retail-form" id="masterForm">
 <div class="master-tabs" role="tablist">
 {% for tab, fields in meta.tabs %}
@@ -24,7 +24,7 @@
 <label>{{ f.label }}{% if f.required %} *{% endif %}
 {% if f.type == 'select' %}
 <select name="{{ f.name }}" {% if f.required %}required{% endif %}>
-<option value="">— chuno —</option>
+<option value="">— select —</option>
 {% for val, lab in (lookups.get(f.name) or f.options or []) %}
 <option value="{{ val }}" {% if (record.get(f.name)|string) == (val|string) or (not record.get(f.name) and f.default == val) %}selected{% endif %}>{{ lab }}</option>
 {% endfor %}
@@ -38,7 +38,6 @@
 {% if record.get(f.name) %}<img src="{{ record.get(f.name) }}" alt="Item image" width="100" height="100" style="object-fit:cover;border-radius:8px">
 <input type="hidden" name="{{ f.name }}_existing" value="{{ record.get(f.name) }}">{% endif %}
 <input name="{{ f.name }}" type="file" accept="image/*">
-<small>100x100 pixel mein save hogi</small>
 {% elif f.type == 'number' %}
 <input name="{{ f.name }}" type="number" step="0.01" min="0"
   value="{{ record.get(f.name) if record.get(f.name) is not none else (f.default or '') }}"
@@ -61,7 +60,7 @@
 <button class="retail-btn" type="reset" data-fkey="clear">Clear (F7)</button>
 <a class="retail-btn" href="/masters-pro/{{ kind }}" data-fkey="close">Close (F12)</a>
 {% if rid %}
-<form method="post" action="/masters-pro/{{ kind }}/{{ rid }}/delete" onsubmit="return confirm('Record band (inactive) kar dein?')">
+<form method="post" action="/masters-pro/{{ kind }}/{{ rid }}/delete" onsubmit="return confirm('Make this record inactive?')">
 <button class="retail-btn danger" type="submit">Delete (F10)</button></form>
 {% endif %}
 </div>

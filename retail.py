@@ -92,8 +92,8 @@ def require_admin(perm=None):
 
 def forbidden():
     """Friendly 403 — chhupana hi nahi, route par rok."""
-    flash("Ye option sirf Admin/Owner ke liye hai. "
-          "Roz ka kaam dashboard se karo, setting admin se karwao.")
+    flash("This option is for Admin/Owner only. "
+          "Use the dashboard for daily work; ask an admin for settings.")
     return redirect(url_for("home"))
 
 
@@ -125,8 +125,8 @@ def move_stock(cur, user, item_id, qty_change, ref_type, ref_id, remarks):
                     (item_id, user["company_id"]))
         row = cur.fetchone()
         item_name = row[0] if row else f"Item {item_id}"
-        warning = (f"⚠️ Stock kam hai: {item_name} ka stock {new_qty} ho gaya hai "
-                   f"(negative). GRN/Opening stock check kar lo.")
+        warning = (f"⚠️ Low stock: {item_name} stock is now {new_qty} "
+                   f"(negative). Check GRN/Opening stock.")
     cur.execute("UPDATE stock SET qty=%s, updated_at=NOW() WHERE company_id=%s AND item_id=%s",
                 (new_qty, user["company_id"], item_id))
     cur.execute("""INSERT INTO stock_ledger
@@ -143,19 +143,19 @@ def validate_company_refs(cur, user, item_ids=(), supplier_id=None, customer_id=
         cur.execute("""SELECT id FROM items WHERE company_id=%s AND is_active=TRUE
                        AND id=ANY(%s)""", (user["company_id"], ids))
         if {r[0] for r in cur.fetchall()} != set(ids):
-            raise ValueError("Item is company ka nahi hai")
+            raise ValueError("Item does not belong to this company")
     if supplier_id:
         cur.execute("SELECT 1 FROM suppliers WHERE id=%s AND company_id=%s",
                     (supplier_id, user["company_id"]))
         if not cur.fetchone():
-            raise ValueError("Supplier is company ka nahi hai")
+            raise ValueError("Supplier does not belong to this company")
     if customer_id:
         # Customer = Department ek hi master (purane customer_id wale
         # records migration mein department se map ho chuke hain).
         cur.execute("SELECT 1 FROM departments WHERE id=%s AND company_id=%s",
                     (customer_id, user["company_id"]))
         if not cur.fetchone():
-            raise ValueError("Department (Customer) is company ka nahi hai")
+            raise ValueError("Department (Customer) does not belong to this company")
 
 
 def calculate_bill_totals(items):
@@ -345,9 +345,9 @@ def master_list(kind):
                 if required and not raw:
                     raise ValueError(f"{label} is required")
                 if name == "gst_no" and raw and not GST_RE.match(raw.upper()):
-                    raise ValueError("GST number format galat hai (15 character)")
+                    raise ValueError("Invalid GST number format (15 characters)")
                 if name == "phone" and raw and not re.fullmatch(r"[0-9+\- ]{10,15}", raw):
-                    raise ValueError("Phone number sahi daalo")
+                    raise ValueError("Enter a valid phone number")
                 cols.append(name)
                 values.append(dec(raw, label) if ftype == "number" and raw else (raw or None))
             # Code khali = auto agla number; duplicate = friendly error
@@ -417,9 +417,9 @@ def item_master_save(iid):
                 ("gst_percent", "mrp", "selling_price", "purchase_price",
                  "reorder_min", "reorder_max")}
         if any(v < 0 for v in vals.values()):
-            raise ValueError("Price/qty negative nahi ho sakta")
+            raise ValueError("Price/qty cannot be negative")
         if vals["gst_percent"] > 100:
-            raise ValueError("GST % 0-100 ke beech rakho")
+            raise ValueError("GST % must be between 0–100")
     except ValueError as exc:
         flash(friendly_error(exc)); return redirect("/masters-pro/items")
     conn = get_db(); cur = conn.cursor()
@@ -459,7 +459,7 @@ def supplier_extra(sid):
         try:
             credit_days = int(request.form.get("credit_days") or 0)
             if credit_days < 0:
-                raise ValueError("Credit days negative nahi")
+                raise ValueError("Credit days cannot be negative")
         except ValueError as exc:
             flash(friendly_error(exc)); cur.close(); conn.close()
             return redirect(url_for("retail.supplier_extra", sid=sid))
@@ -493,7 +493,7 @@ def purchase_return():
         try:
             lines = parse_lines(request.form)
             if not lines:
-                raise ValueError("Kam se kam ek item daalo")
+                raise ValueError("Add at least one item")
             totals = calculate_bill_totals(lines)
             return_type = request.form.get("return_type", "PURCHASE").upper()
             if return_type not in ("PURCHASE", "EXPIRY"):
@@ -585,7 +585,7 @@ def stock_adjustment():
             item_id = int(request.form["item_id"])
             qty = dec(request.form.get("qty"), "qty")
             if qty == 0:
-                raise ValueError("Qty zero nahi ho sakti")
+                raise ValueError("Qty cannot be zero")
             if adj_type == "WASTAGE":
                 qty = -abs(qty)
             if adj_type == "OPENING":
@@ -705,7 +705,7 @@ def billing_new():
         try:
             lines = parse_lines(request.form)
             if not lines:
-                raise ValueError("Kam se kam ek item daalo")
+                raise ValueError("Add at least one item")
             totals = calculate_bill_totals(lines)
             bill_type = request.form.get("bill_type", "SALE").upper()
             if bill_type not in ("SALE", "QUOTATION", "RETURN"):
@@ -737,8 +737,8 @@ def billing_new():
                         f"{x['name']}: stock {x['stock']}, sale qty {x['qty']}"
                         for x in shortages)
                     raise ValueError(
-                        "Stock se zyada sale ho rahi hai — " + detail +
-                        ". Phir bhi sale karni hai to confirm tick karo.")
+                        "Selling more than available stock — " + detail +
+                        ". Tick confirm to continue anyway.")
             cur.execute("""INSERT INTO sales_bills
                            (company_id,bill_type,department_id,customer_name,status,gross_amount,
                             discount_amount,gst_amount,round_off,total_amount,tender_mode,
@@ -838,7 +838,7 @@ def billing_finalize(bill_id):
                 (bill_id, user["company_id"]))
     row = cur.fetchone()
     if not row or row[0] != "HOLD":
-        cur.close(); conn.close(); flash("Sirf HOLD bill finalize hota hai")
+        cur.close(); conn.close(); flash("Only a HOLD bill can be finalized")
         return redirect(url_for("retail.billing_home"))
     cur.execute("SELECT item_id,qty FROM sales_bill_items WHERE bill_id=%s", (bill_id,))
     warnings = []
@@ -850,7 +850,7 @@ def billing_finalize(bill_id):
     cur.execute("UPDATE sales_bills SET status='FINAL' WHERE id=%s", (bill_id,))
     audit(cur, user, "FINALIZE", "sales_bills", bill_id)
     conn.commit(); cur.close(); conn.close()
-    flash("Bill final ho gaya. " + " ".join(warnings))
+    flash("Bill finalized. " + " ".join(warnings))
     return redirect(url_for("retail.billing_view", bill_id=bill_id))
 
 
@@ -865,7 +865,7 @@ def cash_handover():
         try:
             amount = dec(request.form.get("amount"), "amount")
             if amount < 0:
-                raise ValueError("Amount negative nahi")
+                raise ValueError("Amount cannot be negative")
             cur.execute("""INSERT INTO cash_handovers
                            (company_id,amount,handed_by,received_by,remarks)
                            VALUES (%s,%s,%s,%s,%s) RETURNING id""",
@@ -944,9 +944,9 @@ def _issue_pending_indent(cur, user, doc_id):
                 (doc_id, user["company_id"]))
     row = cur.fetchone()
     if not row:
-        raise ValueError("Indent nahi mila")
+        raise ValueError("Indent not found")
     if row[0] not in ("PENDING", "AUTHORIZED", "FINAL"):
-        raise ValueError("Ye indent pehle se issue ho chuka hai")
+        raise ValueError("This indent has already been issued")
     cur.execute("SELECT name FROM departments WHERE id=%s AND company_id=%s",
                 (row[1], user["company_id"]))
     dept_name = (cur.fetchone() or ["Department"])[0]
@@ -1026,18 +1026,18 @@ def _save_transfer_bill(cur, user, form, bill_id=None):
     """
     dept_raw = form.get("department_id") or ""
     if not dept_raw:
-        raise ValueError("Customer (department) chuno — list se select karo")
+        raise ValueError("Select a Department (Customer) from the list")
     department_id = int(dept_raw)
     cur.execute("""SELECT name,COALESCE(outstanding,0) FROM departments
                    WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                 (department_id, user["company_id"]))
     dept_row = cur.fetchone()
     if not dept_row:
-        raise ValueError("Department is company ka nahi hai")
+        raise ValueError("Department does not belong to this company")
     dept_name, dept_outstanding = dept_row[0], Decimal(str(dept_row[1] or 0))
     lines = parse_lines(form)
     if not lines:
-        raise ValueError("Kam se kam ek item daalo — Enter dabakar search karo")
+        raise ValueError("Add at least one item — press Enter to search")
     totals = calculate_bill_totals(lines)
     validate_company_refs(cur, user, [l["item_id"] for l in lines])
 
@@ -1047,14 +1047,14 @@ def _save_transfer_bill(cur, user, form, bill_id=None):
     try:
         bill_date = date.fromisoformat(bill_date)
     except ValueError:
-        raise ValueError("Date sahi daalo")
+        raise ValueError("Enter a valid date")
     counter_name = (form.get("counter_name") or "Main Counter").strip()[:60]
     shipping = (form.get("shipping_details") or "").strip() or None
 
     # Cash discount (header) — total se ghatega
     cash_disc_pct = dec(form.get("cash_discount_percent"), "cash discount")
     if not (0 <= cash_disc_pct <= 100):
-        raise ValueError("Cash discount 0-100% ke beech rakho")
+        raise ValueError("Cash discount must be between 0–100%")
     cash_disc_amt = money(totals["total_amount"] * cash_disc_pct / Decimal("100"))
     net_total = money(totals["total_amount"] - cash_disc_amt)
 
@@ -1067,11 +1067,11 @@ def _save_transfer_bill(cur, user, form, bill_id=None):
     surcharge = dec(form.get("surcharge_amount"), "surcharge")
     advance = dec(form.get("advance_amount"), "advance")
     if surcharge < 0 or advance < 0:
-        raise ValueError("Surcharge/advance negative nahi hoga")
+        raise ValueError("Surcharge/advance cannot be negative")
     payable = money(net_total + surcharge)
     tender_amount = dec(form.get("tender_amount"), "tender", str(payable))
     if tender_amount < 0:
-        raise ValueError("Tender amount negative nahi hoga")
+        raise ValueError("Tender amount cannot be negative")
     change = money(tender_amount + advance - payable)
     if change < 0:
         change = Decimal("0")
@@ -1087,7 +1087,7 @@ def _save_transfer_bill(cur, user, form, bill_id=None):
                     (bill_id, user["company_id"]))
         row = cur.fetchone()
         if not row:
-            raise ValueError("Bill nahi mila")
+            raise ValueError("Bill not found")
         old_status, old_dept_id = row[0], row[1]
         cur.execute("""SELECT item_id,SUM(qty) FROM sales_bill_items
                        WHERE bill_id=%s GROUP BY item_id""", (bill_id,))
@@ -1113,8 +1113,8 @@ def _save_transfer_bill(cur, user, form, bill_id=None):
                 f"{x['name']}: stock {x['stock']}, qty {x['qty']}"
                 for x in shortages)
             raise ValueError(
-                "Stock se zyada ja raha hai — " + detail +
-                ". Phir bhi karna hai to confirm tick karo.")
+                "Issuing more than available stock — " + detail +
+                ". Tick confirm to continue anyway.")
 
     values = (department_id, dept_name, status, bill_date,
               totals["gross_amount"],
@@ -1201,7 +1201,7 @@ def _save_transfer_bill(cur, user, form, bill_id=None):
         # Final bill ko hold karna matlab stock wapas
         for iid, q in old_lines.items():
             move_stock(cur, user, iid, q, "TRANSFER_EDIT", bill_id,
-                       f"Bill #{bill_id} hold — stock wapas")
+                       f"Bill #{bill_id} held — stock returned")
 
     # Credit par department outstanding badhega (jo paisa baki raha)
     if status == "FINAL" and tender_mode == "CREDIT":
@@ -1237,12 +1237,12 @@ def stock_transfer():
                 cur, user, request.form)
             conn.commit()
             if status == "HOLD":
-                flash(f"Bill hold ho gaya — TRF-{bill_id:05d} ({dept_name}). "
-                      "Recall se wapas khol sakte ho.")
+                flash(f"Bill held — TRF-{bill_id:05d} ({dept_name}). "
+                      "Reopen it from Recall.")
                 cur.close(); conn.close()
                 return redirect(url_for("retail.stock_transfer"))
-            flash(f"{TRANSFER_LABEL} ho gaya — {dept_name} ko ₹{payable} ka "
-                  f"stock diya (TRF-{bill_id:05d}). " + " ".join(warnings))
+            flash(f"{TRANSFER_LABEL} done — ₹{payable} of stock issued to {dept_name} "
+                  f"(TRF-{bill_id:05d}). " + " ".join(warnings))
             cur.close(); conn.close()
             if request.form.get("print"):
                 return redirect(url_for("retail.billing_view",
@@ -1285,7 +1285,7 @@ def transfer_quick_add_department():
     data = request.get_json(silent=True) or {}
     name = str(data.get("name", "")).strip()
     if not name:
-        return jsonify({"ok": False, "error": "Department ka naam daalo"}), 400
+        return jsonify({"ok": False, "error": "Enter a department name"}), 400
     conn = get_db(); cur = conn.cursor()
     try:
         cur.execute("""SELECT id FROM departments WHERE company_id=%s
@@ -1293,7 +1293,7 @@ def transfer_quick_add_department():
                     (user["company_id"], name))
         if cur.fetchone():
             return jsonify({"ok": False,
-                            "error": "Ye department pehle se hai"}), 409
+                            "error": "This department already exists"}), 409
         auto_code = resolve_master_code(
             cur, "departments", user["company_id"], data.get("code", ""))
         cur.execute("""INSERT INTO departments
@@ -1438,7 +1438,7 @@ def transfer_bill_edit(bill_id):
             bid, dept_name, payable, warnings, status = _save_transfer_bill(
                 cur, user, request.form, bill_id=bill_id)
             conn.commit()
-            flash(f"Bill edit ho gaya — {dept_name}, ₹{payable} ({status}). "
+            flash(f"Bill updated — {dept_name}, ₹{payable} ({status}). "
                   + " ".join(warnings))
             cur.close(); conn.close()
             return redirect(url_for("retail.billing_view", bill_id=bid))
@@ -1505,7 +1505,7 @@ def sale_issue_indent(doc_id):
     try:
         warnings = _issue_pending_indent(cur, user, doc_id)
         conn.commit()
-        flash(f"{TRANSFER_LABEL} #{doc_id} ho gaya — department ko stock mil gaya. "
+        flash(f"{TRANSFER_LABEL} #{doc_id} done — stock issued to the department. "
               + " ".join(warnings))
     except (ValueError, TypeError) as exc:
         conn.rollback(); flash(friendly_error(exc))
@@ -1806,7 +1806,7 @@ def unified_doc_totals(lines):
     for line in lines:
         qty = dec(line.get("qty"), "qty"); rate = dec(line.get("rate"), "rate")
         if qty <= 0 or rate < 0:
-            raise ValueError("Qty positive aur rate negative nahi hona chahiye")
+            raise ValueError("Qty must be positive and rate cannot be negative")
         amount = money(qty * rate); total += amount
         out.append({**line, "qty": qty, "rate": rate, "amount": amount})
     return out, money(total)
@@ -1832,10 +1832,10 @@ def unified_doc():
                            AND is_active=TRUE""", (department_id, user["company_id"]))
             dept = cur.fetchone()
             if not dept:
-                raise ValueError("Department is company ka nahi hai")
+                raise ValueError("Department does not belong to this company")
             lines = parse_lines(request.form)
             if not lines:
-                raise ValueError("Kam se kam ek item daalo")
+                raise ValueError("Add at least one item")
             lines, total = unified_doc_totals(lines)
             validate_company_refs(cur, user, [l["item_id"] for l in lines])
             doc_date = request.form.get("doc_date") or date.today().isoformat()
@@ -1876,11 +1876,11 @@ def unified_doc():
                   f"Indent total {total} status {status}")
             conn.commit()
             if status == "ISSUED":
-                flash(f"{TRANSFER_LABEL} #{doc_id} ho gaya (₹{total}). "
+                flash(f"{TRANSFER_LABEL} #{doc_id} done (₹{total}). "
                       + " ".join(warnings))
             else:
-                flash(f"Mang #{doc_id} save ho gayi (₹{total}). "
-                      f"Neeche list se Issue Karo dabao. " + " ".join(warnings))
+                flash(f"Indent #{doc_id} saved (₹{total}). "
+                      f"Use Issue in the list below. " + " ".join(warnings))
         except (ValueError, TypeError, KeyError) as exc:
             conn.rollback(); flash(friendly_error(exc))
         cur.close(); conn.close()
@@ -1911,7 +1911,7 @@ def unified_issue(doc_id):
     try:
         warnings = _issue_pending_indent(cur, user, doc_id)
         conn.commit()
-        flash(f"{TRANSFER_LABEL} #{doc_id} ho gaya. " + " ".join(warnings))
+        flash(f"{TRANSFER_LABEL} #{doc_id} done. " + " ".join(warnings))
     except (ValueError, TypeError) as exc:
         conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
@@ -1920,7 +1920,7 @@ def unified_issue(doc_id):
 
 # ---------------- Extra reports (Boss ki list + screenshots) ----------------
 REPORTS.update({
-    "date-wise-stock": ("Date-wise Stock (kisi date par stock)",
+    "date-wise-stock": ("Date-wise Stock",
         """WITH later AS (SELECT item_id,SUM(qty_change) AS ch FROM stock_ledger
              WHERE company_id=%s AND created_at >= (%s::date + INTERVAL '1 day')
              GROUP BY item_id)
@@ -1932,7 +1932,7 @@ REPORTS.update({
            LEFT JOIN later l ON l.item_id=i.id
            WHERE i.company_id=%s AND i.is_active=TRUE ORDER BY i.category NULLS LAST,i.name""",
         ["Item", "Category", "Unit", "Stock on Date", "Purchase Rate", "Value"]),
-    "item-list-price": ("Item List with Price (sab kuch)",
+    "item-list-price": ("Item List with Price",
         """SELECT i.name,i.item_type,i.category,i.unit,i.hsn_code,i.gst_percent,i.mrp,
                   i.selling_price,i.purchase_price,i.avg_cost,i.barcode,
                   COALESCE(s.qty,0),i.reorder_min,i.last_grn_date
@@ -1988,7 +1988,7 @@ REPORTS.update({
              AND COALESCE(outstanding,0)<>0
            ORDER BY outstanding DESC""",
         ["Code", "Department (Customer)", "Phone", "Credit Limit", "Outstanding"]),
-    "day-book": ("Day Book (sab movement ek jagah)",
+    "day-book": ("Day Book",
         """SELECT sl.created_at::date,i.name,sl.ref_type,sl.qty_change,
                   COALESCE(sl.amount,0),sl.balance_after,sl.remarks
            FROM stock_ledger sl JOIN items i ON i.id=sl.item_id
@@ -2043,7 +2043,7 @@ def hidden_feature(key):
     if not user:
         return redirect(url_for("home"))
     if not _feature_or_404(user, key):
-        return "Ye feature abhi band hai. Master admin se on karwao.", 404
+        return "This feature is currently off. Ask the master admin to enable it.", 404
     conn = get_db(); cur = conn.cursor()
     rows, note = [], ""
     if request.method == "POST":
@@ -2058,7 +2058,7 @@ def hidden_feature(key):
                     validate_company_refs(cur, user, [line["item_id"]])
                     cur.execute("INSERT INTO recipe_items (recipe_id,item_id,qty) VALUES (%s,%s,%s)",
                                 (rid, line["item_id"], dec(line["qty"], "qty")))
-                note = "Recipe save ho gayi"
+                note = "Recipe saved"
             elif key == "loyalty":
                 cid = int(request.form["customer_id"])
                 validate_company_refs(cur, user, customer_id=cid)
@@ -2071,7 +2071,7 @@ def hidden_feature(key):
                                WHERE id=%s AND company_id=%s""",
                             (int(request.form.get("points") or 0), cid,
                              user["company_id"]))
-                note = "Points add ho gaye"
+                note = "Points added"
             elif key == "aggregator_orders":
                 cur.execute("""INSERT INTO aggregator_orders
                                (company_id,platform,order_no,amount,status)
@@ -2080,13 +2080,13 @@ def hidden_feature(key):
                              request.form.get("order_no", "").strip(),
                              dec(request.form.get("amount"), "amount"),
                              request.form.get("status", "NEW")))
-                note = "Order save ho gaya"
+                note = "Order saved"
             elif key == "whatsapp_reports":
                 cur.execute("""INSERT INTO message_queue (company_id,recipient,message)
                                VALUES (%s,%s,%s)""",
                             (user["company_id"], request.form.get("recipient", "").strip(),
                              request.form.get("message", "").strip()))
-                note = "Message queue mein gaya (provider connect hone par jayega)"
+                note = "Message queued (sent once the provider is connected)"
             elif key == "ai_invoice_scan":
                 cur.execute("""INSERT INTO invoice_scan_drafts
                                (company_id,supplier_name,invoice_no,amount,raw_text,created_by)
@@ -2095,7 +2095,7 @@ def hidden_feature(key):
                              request.form.get("invoice_no", "").strip(),
                              dec(request.form.get("amount"), "amount"),
                              request.form.get("raw_text", "").strip(), user["id"]))
-                note = "Scan draft save ho gaya — GRN banane se pehle check karo"
+                note = "Scan draft saved — check it before creating the GRN"
             audit(cur, user, "CREATE", key, None, note)
             conn.commit(); flash(note or "Saved")
         except (ValueError, TypeError, KeyError) as exc:

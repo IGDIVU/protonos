@@ -15,7 +15,7 @@
 <label>Name <input name="name" value="{{ company.name }}"></label>
 <label>Brand Name <input name="brand_name" value="{{ company.brand_name or '' }}"></label>
 <label>Brand Color <input type="color" name="brand_color" value="{{ company.brand_color or '#6366f1' }}"></label>
-<label>Announcement (dashboard par dikhega) <input name="announcement" value="{{ company.announcement or '' }}"></label>
+<label>Announcement (shown on dashboard) <input name="announcement" value="{{ company.announcement or '' }}"></label>
 <label>City <input name="city" value="{{ company.city or '' }}"></label>
 <label>Email <input name="contact_email" value="{{ company.email or '' }}"></label>
 <label>Phone <input name="contact_phone" value="{{ company.phone or '' }}"></label>
@@ -26,7 +26,7 @@
 <form method="POST" class="retail-form wide"><input type="hidden" name="action" value="membership">
 <label>Plan <select name="plan">{% for p in plans %}<option {% if p==company.plan %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
 <label>Start <input type="date" name="membership_start" value="{{ company.start or '' }}"></label>
-<label>End (khali = no expiry) <input type="date" name="membership_end" value="{{ company.end or '' }}"></label>
+<label>End (blank = no expiry) <input type="date" name="membership_end" value="{{ company.end or '' }}"></label>
 <label>User Limit (0 = unlimited) <input type="number" name="user_limit" value="{{ company.user_limit or 0 }}"></label>
 <label>Amount <input type="number" step="any" name="amount"></label>
 <label>Note <input name="note"></label>
@@ -43,9 +43,9 @@
 
 <h2>Users + PIN Login</h2>
 <div class="retail-table-wrap"><table class="retail-table">
-<tr><th>User ID</th><th>Name</th><th>Role</th><th>Active</th><th>PIN</th><th>Naya PIN Set Karo</th></tr>
+<tr><th>User ID</th><th>Name</th><th>Role</th><th>Active</th><th>PIN</th><th>Set New PIN</th></tr>
 {% for u in company_users %}<tr><td>{{ u.user_id }}</td><td>{{ u.name or '' }}</td><td>{{ u.role }}</td>
-<td>{{ 'Active' if u.active else 'Band' }}</td><td>{{ 'Set hai' if u.has_pin else 'Nahi hai' }}</td>
+<td>{{ 'Active' if u.active else 'Inactive' }}</td><td>{{ 'Set' if u.has_pin else 'Not set' }}</td>
 <td><form method="POST" class="pin-set-form"><input type="hidden" name="action" value="set_pin">
 <input type="hidden" name="user_pk" value="{{ u.id }}">
 <input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4-digit" required>
@@ -54,13 +54,13 @@
 
 <h2>Block / Unblock</h2>
 <form method="POST" class="retail-form">
-{% if company.is_blocked %}<input type="hidden" name="action" value="unblock"><button class="retail-btn">Unblock Karo</button>
-{% else %}<input type="hidden" name="action" value="block"><button class="retail-btn danger">Block Karo (login band)</button>{% endif %}
+{% if company.is_blocked %}<input type="hidden" name="action" value="unblock"><button class="retail-btn">Unblock</button>
+{% else %}<input type="hidden" name="action" value="block"><button class="retail-btn danger">Block (login disabled)</button>{% endif %}
 </form>
 
 <h2>Delete Company</h2>
 <form method="POST" class="retail-form"><input type="hidden" name="action" value="delete">
-<label>Confirm ke liye company code type karo: {{ company.code }} <input name="confirm_code" required></label>
-<button class="retail-btn danger">Company Delete Karo</button></form>
+<label>Type the company code to confirm: {{ company.code }} <input name="confirm_code" required></label>
+<button class="retail-btn danger">Delete Company</button></form>
 </main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body></html>

@@ -20,7 +20,7 @@ class TransferScreenTests(unittest.TestCase):
                        "Cash Discount", "View Bills", "Clear Screen",
                        "Reprint Bill", "Recall", "Hold Bill", "Tender",
                        "Credit Sale", "RRN", "Surcharge", "Tender Amount",
-                       "Change", "Save [No Print]", "Pending Mang",
+                       "Change", "Save [No Print]", "Pending Requests",
                        "Stock Transfer (Issue)",
                        "data-item-picker", "SalesMan", "Dis%"):
             self.assertIn(marker, body, marker)
@@ -89,7 +89,7 @@ class DashboardRedesignTests(unittest.TestCase):
             self.assertNotIn("top-tools", body, tpl)
             self.assertNotIn("bottom-nav", body, tpl)
             self.assertIn("trendChart", body, tpl)
-            self.assertIn("Aaj ka Stock Transfer (Issue)", body, tpl)
+            self.assertIn("Today's Stock Transfer (Issue)", body, tpl)
 
     def test_dashboard_colours_are_variables(self):
         css = read("static/css/style.css")

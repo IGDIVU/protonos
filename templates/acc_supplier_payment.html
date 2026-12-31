@@ -2,12 +2,12 @@
 {% block title %}Supplier Payment{% endblock %}
 {% block content %}
 <div class="acc-hero"><p class="acc-eyebrow">Accounts</p><h1>💳 Supplier Payment</h1>
-<p>Payment sabse purane unpaid GRN se pehle katega (FIFO). Zyada diya to advance mein rahega.</p></div>
+<p>Payments are applied to the oldest unpaid GRN first (FIFO). Any excess stays as advance.</p></div>
 
 <form method="post" class="retail-form wide">
   <label>Supplier
     <select name="supplier_id" required>
-      <option value="">— supplier chuno —</option>
+      <option value="">— select supplier —</option>
       {% for s in suppliers %}
       <option value="{{ s.id }}" {% if preselect==s.id|string %}selected{% endif %}>
         {{ s.name }} — due ₹{{ "%.2f"|format(s.outstanding) }}</option>
@@ -19,7 +19,7 @@
     <select name="payment_mode">{% for m in modes %}<option {% if m=='BANK' %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
   <label>Reference (UTR / cheque no)<input name="reference"></label>
   <label>Remarks<input name="remarks"></label>
-  <button class="retail-btn">Payment Save Karo ✅</button>
+  <button class="retail-btn">Payment Save ✅</button>
 </form>
 
 <h2>Recent Payments</h2>
@@ -30,6 +30,6 @@
   <td>{{ p.payment_date }}</td><td>{{ p.supplier_name or '-' }}</td>
   <td class="acc-num">₹{{ "%.2f"|format(p.amount) }}</td><td>{{ p.payment_mode }}</td>
   <td>{{ p.reference or '-' }}</td><td>{{ p.remarks or '-' }}</td></tr>
-{% else %}<tr><td colspan="6">Abhi koi payment entry nahi hai.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="6">No payment entries yet.</td></tr>{% endfor %}
 </tbody></table></div>
 {% endblock %}

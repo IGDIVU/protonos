@@ -58,7 +58,7 @@ def calculate_salary(salary_type="MONTHLY", monthly_salary=0, daily_wage=0,
     """
     salary_type = str(salary_type or "MONTHLY").upper()
     if salary_type not in ("MONTHLY", "DAILY"):
-        raise ValueError("Salary type MONTHLY ya DAILY hona chahiye.")
+        raise ValueError("Salary type must be MONTHLY or DAILY.")
     monthly_salary = dec(monthly_salary, "monthly salary")
     daily_wage = dec(daily_wage, "daily wage")
     present = dec(present_days, "present days")
@@ -71,7 +71,7 @@ def calculate_salary(salary_type="MONTHLY", monthly_salary=0, daily_wage=0,
     other = dec(other_deduction, "other deduction")
     days_in_month = int(days_in_month)
     if not 28 <= days_in_month <= 31:
-        raise ValueError("Mahine ke din 28 se 31 ke beech hone chahiye.")
+        raise ValueError("Days in month must be between 28 and 31.")
     for label, value in (("Monthly salary", monthly_salary),
                          ("Daily wage", daily_wage),
                          ("Present days", present), ("Absent days", absent),
@@ -81,7 +81,7 @@ def calculate_salary(salary_type="MONTHLY", monthly_salary=0, daily_wage=0,
                          ("Advance", advance_out),
                          ("Other deduction", other)):
         if value < 0:
-            raise ValueError(f"{label} negative nahi ho sakta.")
+            raise ValueError(f"{label} cannot be negative.")
 
     payable_days = present + half * Decimal("0.5") + leave
     if salary_type == "MONTHLY":
@@ -126,9 +126,9 @@ def _num(form, field, label):
     try:
         value = dec(form.get(field), label)
     except ValueError:
-        raise ValueError(f"{label} sahi number mein daalo.")
+        raise ValueError(f"Enter {label} as a valid number.")
     if value < 0:
-        raise ValueError(f"{label} negative nahi ho sakta.")
+        raise ValueError(f"{label} cannot be negative.")
     return value
 
 
@@ -136,12 +136,12 @@ def _parse_date(value, label="Date", required=False):
     value = (value or "").strip()
     if not value:
         if required:
-            raise ValueError(f"{label} daalna zaroori hai.")
+            raise ValueError(f"{label} is required.")
         return None
     try:
         return datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError:
-        raise ValueError(f"{label} sahi format mein daalo (YYYY-MM-DD).")
+        raise ValueError(f"Enter {label} in YYYY-MM-DD format.")
 
 
 def _parse_time(value, label):
@@ -151,7 +151,7 @@ def _parse_time(value, label):
     try:
         return datetime.strptime(value, "%H:%M").time()
     except ValueError:
-        raise ValueError(f"{label} sahi time mein daalo.")
+        raise ValueError(f"Enter {label} as a valid time.")
 
 
 def _month_year(source):
@@ -160,9 +160,9 @@ def _month_year(source):
         month = int(source.get("month") or today.month)
         year = int(source.get("year") or today.year)
     except (TypeError, ValueError):
-        raise ValueError("Month/year sahi number mein chuno.")
+        raise ValueError("Select month/year as valid numbers.")
     if not 1 <= month <= 12 or not 2000 <= year <= 2100:
-        raise ValueError("Month 1-12 aur year sahi chuno.")
+        raise ValueError("Select a month from 1–12 and a valid year.")
     return month, year
 
 
@@ -187,7 +187,7 @@ def _validate_ref(cur, company_id, table, ref_id, label):
     cur.execute(f"SELECT 1 FROM {table} WHERE id=%s AND company_id=%s",
                 (ref_id, company_id))
     if not cur.fetchone():
-        raise ValueError(f"{label} is company ka nahi hai.")
+        raise ValueError(f"{label} does not belong to this company.")
     return ref_id
 
 
@@ -296,24 +296,24 @@ def staff_list():
 def _staff_form_data(form):
     name = (form.get("name") or "").strip()
     if not name:
-        raise ValueError("Staff ka naam daalna zaroori hai.")
+        raise ValueError("Staff name is required.")
     if len(name) > 150:
-        raise ValueError("Naam bahut lamba hai (150 akshar tak rakho).")
+        raise ValueError("Name is too long (keep it within 150 characters).")
     salary_type = (form.get("salary_type") or "MONTHLY").upper()
     if salary_type not in ("MONTHLY", "DAILY"):
-        raise ValueError("Salary type MONTHLY ya DAILY chuno.")
+        raise ValueError("Select salary type MONTHLY or DAILY.")
     monthly = _num(form, "monthly_salary", "Monthly salary")
     daily = _num(form, "daily_wage", "Daily wage")
     if salary_type == "MONTHLY" and monthly <= 0:
-        raise ValueError("Monthly salary 0 se zyada daalo (ya salary type DAILY chuno).")
+        raise ValueError("Enter a monthly salary above 0 (or select DAILY salary type).")
     if salary_type == "DAILY" and daily <= 0:
-        raise ValueError("Daily wage 0 se zyada daalo (ya salary type MONTHLY chuno).")
+        raise ValueError("Enter a daily wage above 0 (or select MONTHLY salary type).")
     phone = (form.get("phone") or "").strip() or None
     if phone and not PHONE_RE.match(phone):
-        raise ValueError("Phone number sahi daalo (10 digit wala).")
+        raise ValueError("Enter a valid 10-digit phone number.")
     ifsc = ((form.get("bank_ifsc") or "").strip().upper()) or None
     if ifsc and not IFSC_RE.match(ifsc):
-        raise ValueError("Bank IFSC sahi daalo (jaise SBIN0123456).")
+        raise ValueError("Enter a valid bank IFSC (e.g. SBIN0123456).")
     dept_raw = (form.get("department_id") or "").strip()
     user_raw = (form.get("user_id") or "").strip()
     return {
@@ -365,7 +365,7 @@ def staff_new():
                 audit(cur, user, "CREATE", "staff", staff_id,
                       f"Staff add: {data['name']} ({data['salary_type']})")
                 conn.commit()
-                flash(f"✅ {data['name']} staff mein add ho gaya.")
+                flash(f"✅ {data['name']} added to staff.")
                 return redirect(url_for("staff.staff_list"))
             except Exception as exc:
                 conn.rollback()
@@ -422,7 +422,7 @@ def staff_edit(staff_id):
                 audit(cur, user, "UPDATE", "staff", staff_id,
                       f"Staff edit: {data['name']}")
                 conn.commit()
-                flash(f"✅ {data['name']} ki jaankari update ho gayi.")
+                flash(f"✅ {data['name']}'s details updated.")
                 return redirect(url_for("staff.staff_list"))
             except Exception as exc:
                 conn.rollback()
@@ -452,7 +452,7 @@ def staff_toggle(staff_id):
         audit(cur, user, "UPDATE", "staff", staff_id,
               f"Staff {'active' if row[1] else 'inactive'}: {row[0]}")
         conn.commit()
-        flash(f"✅ {row[0]} ab {'active' if row[1] else 'inactive'} hai.")
+        flash(f"✅ {row[0]} is now {'active' if row[1] else 'inactive'}.")
     except Exception as exc:
         conn.rollback()
         if getattr(exc, "code", None) == 404:
@@ -476,7 +476,7 @@ def attendance():
         flash(str(exc), "error")
         att_date = date.today()
     if att_date > date.today():
-        flash("Aane wale din ki attendance abhi nahi lag sakti.", "error")
+        flash("Attendance cannot be marked for a future date.", "error")
         att_date = date.today()
 
     conn = get_db(); cur = conn.cursor()
@@ -492,11 +492,11 @@ def attendance():
                     if status in ("", "SKIP"):
                         continue
                     if status not in STATUSES:
-                        raise ValueError("Attendance status sahi chuno.")
+                        raise ValueError("Select a valid attendance status.")
                     overtime = _num(request.form, f"overtime_{sid}",
                                     "Overtime hours")
                     if overtime > 24:
-                        raise ValueError("Overtime ek din mein 24 ghante se zyada nahi.")
+                        raise ValueError("Overtime cannot exceed 24 hours in a day.")
                     if status in ("ABSENT", "LEAVE"):
                         overtime = Decimal("0")
                     check_in = _parse_time(request.form.get(f"check_in_{sid}"),
@@ -504,7 +504,7 @@ def attendance():
                     check_out = _parse_time(request.form.get(f"check_out_{sid}"),
                                             "Check-out time")
                     if check_in and check_out and check_out <= check_in:
-                        raise ValueError("Check-out time check-in ke baad ka hona chahiye.")
+                        raise ValueError("Check-out time must be after check-in time.")
                     remarks = (request.form.get(f"remarks_{sid}") or "").strip()[:255] or None
                     # Staff isi company ka hai — INSERT..SELECT se pakka check
                     cur.execute("""
@@ -521,11 +521,11 @@ def attendance():
                          overtime, remarks, user["id"], sid, user["company_id"]))
                     marked += cur.rowcount
                 if not marked:
-                    raise ValueError("Kisi ki attendance select nahi hui — status chuno.")
+                    raise ValueError("No attendance selected — choose a status.")
                 audit(cur, user, "UPDATE", "attendance", None,
-                      f"{att_date} attendance: {marked} staff mark hue")
+                      f"{att_date} attendance: {marked} staff marked")
                 conn.commit()
-                flash(f"✅ {att_date.strftime('%d-%m-%Y')} ki attendance save ho gayi "
+                flash(f"✅ Attendance for {att_date.strftime('%d-%m-%Y')} saved "
                       f"({marked} staff).")
                 return redirect(url_for("staff.attendance",
                                         att_date=att_date.isoformat()))
@@ -595,14 +595,14 @@ def advance():
             try:
                 staff_raw = (request.form.get("staff_id") or "").strip()
                 if not staff_raw.isdigit():
-                    raise ValueError("Staff chuno jise advance diya hai.")
+                    raise ValueError("Select the staff member who received the advance.")
                 amount = _num(request.form, "amount", "Advance amount")
                 if amount <= 0:
-                    raise ValueError("Advance amount 0 se zyada daalo.")
+                    raise ValueError("Enter an advance amount above 0.")
                 adv_date = _parse_date(request.form.get("advance_date"),
                                        "Advance date") or date.today()
                 if adv_date > date.today():
-                    raise ValueError("Advance date aaj se aage ki nahi ho sakti.")
+                    raise ValueError("Advance date cannot be in the future.")
                 remarks = (request.form.get("remarks") or "").strip()[:255] or None
                 cur.execute("""
                     INSERT INTO salary_advances (company_id,staff_id,advance_date,
@@ -614,12 +614,12 @@ def advance():
                      int(staff_raw), user["company_id"]))
                 row = cur.fetchone()
                 if not row:
-                    raise ValueError("Staff nahi mila ya inactive hai.")
+                    raise ValueError("Staff not found or inactive.")
                 audit(cur, user, "CREATE", "salary_advance", row[0],
-                      f"Advance ₹{amount} staff #{staff_raw} ko")
+                      f"Advance ₹{amount} to staff #{staff_raw}")
                 conn.commit()
-                flash(f"✅ ₹{amount} advance entry ho gayi. Salary slip mein "
-                      "khud kat jayega.")
+                flash(f"✅ Advance of ₹{amount} recorded. It will be deducted "
+                      "from the salary slip automatically.")
                 return redirect(url_for("staff.advance"))
             except Exception as exc:
                 conn.rollback()
@@ -677,7 +677,7 @@ def salary():
                 # Active staff + jinki is mahine attendance hai (inactive bhi)
                 rows = [r for r in rows if r["is_active"] or dec(r["marked_days"]) > 0]
                 if not rows:
-                    raise ValueError("Pehle staff add karo, phir salary banao.")
+                    raise ValueError("Add staff first, then create salary.")
                 cur.execute("""SELECT staff_id, status, other_deduction
                                FROM salary_slips
                                WHERE company_id=%s AND period_month=%s
@@ -731,22 +731,22 @@ def salary():
                          calc["gross_amount"], calc["overtime_amount"],
                          calc["advance_deduction"], calc["other_deduction"],
                          calc["net_payable"],
-                         "Leave paid maani gayi hai", user["id"]))
+                         "Leave is paid", user["id"]))
                     if old:
                         updated += 1
                     else:
                         made += 1
                 audit(cur, user, "CREATE", "salary_slip", None,
-                      f"{MONTH_NAMES[month]} {year} salary: {made} nayi, "
+                      f"{MONTH_NAMES[month]} {year} salary: {made} new, "
                       f"{updated} update, {skipped_paid} paid skip")
                 conn.commit()
-                msg = (f"✅ {MONTH_NAMES[month]} {year} ki salary taiyaar: "
-                       f"{made} nayi slip, {updated} update.")
+                msg = (f"✅ {MONTH_NAMES[month]} {year} salary ready: "
+                       f"{made} new slips, {updated} updated.")
                 if skipped_paid:
-                    msg += f" {skipped_paid} slip pehle se PAID thi, chhui nahi."
+                    msg += f" {skipped_paid} slips were already PAID and were not changed."
                 if no_attendance:
-                    msg += (f" ⚠️ {no_attendance} staff ki attendance hi nahi hai "
-                            "— unki slip ₹0 bani hai, pehle attendance bharo.")
+                    msg += (f" ⚠️ {no_attendance} staff have no attendance "
+                            "— their slips are ₹0; mark attendance first.")
                 flash(msg)
                 return redirect(url_for("staff.salary", month=month, year=year))
             except Exception as exc:
@@ -827,13 +827,13 @@ def salary_pay(slip_id):
     try:
         slip = _slip_or_404(cur, user, slip_id, for_update=True)
         if slip["status"] == "PAID":
-            flash("Ye slip pehle se PAID hai, dobara pay nahi hogi.", "error")
+            flash("This slip is already PAID and cannot be paid again.", "error")
             return redirect(url_for("staff.salary_slip", slip_id=slip_id))
         paid_date = _parse_date(request.form.get("paid_date"),
                                 "Payment date") or date.today()
         mode = (request.form.get("payment_mode") or "CASH").upper()
         if mode not in PAYMENT_MODES:
-            raise ValueError("Payment mode sahi chuno (Cash/Bank/UPI/Cheque).")
+            raise ValueError("Select a valid payment mode (Cash/Bank/UPI/Cheque).")
         remarks = (request.form.get("remarks") or "").strip()[:255] or slip["remarks"]
         cur.execute("""UPDATE salary_slips SET status='PAID', paid_date=%s,
                        payment_mode=%s, remarks=%s
@@ -863,9 +863,9 @@ def salary_pay(slip_id):
               f"Salary PAID {slip['staff_name']} ₹{slip['net_payable']} "
               f"({mode}), advance recovered ₹{recovered_now}")
         conn.commit()
-        flash(f"✅ {slip['staff_name']} ki salary PAID mark ho gayi "
+        flash(f"✅ {slip['staff_name']}'s salary marked PAID "
               f"(₹{slip['net_payable']}, {mode})."
-              + (f" Advance ₹{recovered_now} kat gaya." if recovered_now else ""))
+              + (f" Advance ₹{recovered_now} recovered." if recovered_now else ""))
     except Exception as exc:
         conn.rollback()
         if getattr(exc, "code", None) == 404:
@@ -885,20 +885,20 @@ def salary_deduction(slip_id):
     try:
         slip = _slip_or_404(cur, user, slip_id, for_update=True)
         if slip["status"] == "PAID":
-            raise ValueError("PAID slip mein deduction nahi badal sakta.")
+            raise ValueError("Deduction cannot be changed on a PAID slip.")
         other = _num(request.form, "other_deduction", "Other deduction")
         net = (dec(slip["gross_amount"]) + dec(slip["overtime_amount"])
                - dec(slip["advance_deduction"]) - other)
         if net < 0:
-            raise ValueError("Deduction itna zyada hai ki net salary negative "
-                             "ho jayegi — kam daalo.")
+            raise ValueError("This deduction would make net salary negative "
+                             "— enter a smaller amount.")
         cur.execute("""UPDATE salary_slips SET other_deduction=%s, net_payable=%s
                        WHERE id=%s AND company_id=%s AND status='DRAFT'""",
                     (money(other), money(net), slip_id, user["company_id"]))
         audit(cur, user, "UPDATE", "salary_slip", slip_id,
               f"Other deduction ₹{money(other)} set ({slip['staff_name']})")
         conn.commit()
-        flash(f"✅ Deduction set ho gaya. Nayi net salary ₹{money(net)} hai.")
+        flash(f"✅ Deduction set. New net salary is ₹{money(net)}.")
     except Exception as exc:
         conn.rollback()
         if getattr(exc, "code", None) == 404:
@@ -958,7 +958,7 @@ def reports():
             ["Staff", "Role", "Department", "Present", "Absent", "Half",
              "Leave (paid)", "Overtime Hours", "Attendance %",
              "Salary Cost (gross+overtime)", "Net Payable", "Slip Status",
-             "Advance Bacha"],
+             "Outstanding Advance"],
             [[r["name"], r["role"] or "", r["department_name"] or "",
               r["present_days"], r["absent_days"], r["half_days"], r["leave_days"],
               r["overtime_hours"], r["attendance_percent"], r["salary_cost"],

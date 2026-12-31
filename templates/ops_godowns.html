@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Godowns - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -45,7 +45,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button type="button" data-theme-toggle class="nav-theme">🌙</button>
 <a href="/logout">Logout</a></header>
 <main class="ops-wrap">
-<div class="ops-hero"><h1>🏬 Godowns</h1><p>Multi-godown master — main store + baaki godown</p></div>
+<div class="ops-hero"><h1>🏬 Godowns</h1></div>
 
 <nav class="ops-nav">
 {% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
@@ -59,22 +59,22 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 
 <form class="ops-form inline" method="post">
 <input type="hidden" name="action" value="add">
-<label>Code (auto 1,2,3…)<input name="code" value="{{ next_code or '' }}" placeholder="Khali = auto"></label>
-<label>Godown naam<input name="name" required placeholder="Cold Store / Branch 2"></label>
+<label>Code (auto 1,2,3…)<input name="code" value="{{ next_code or '' }}" placeholder="Blank = auto"></label>
+<label>Godown Name<input name="name" required placeholder="Cold Store / Branch 2"></label>
 <label>Address<input name="address"></label>
 <label><input type="checkbox" name="is_main" value="1"> Main godown</label>
-<button class="btn">+ Godown Banao</button></form>
+<button class="btn">+ Add Godown</button></form>
 <div class="ops-grid">
 {% for g in godowns %}<div class="ops-card">
 {% if g.is_main %}<span class="badge b-APPROVED">MAIN</span>{% endif %}
-{% if not g.is_active %}<span class="badge b-CANCELLED">BAND</span>{% endif %}
+{% if not g.is_active %}<span class="badge b-CANCELLED">INACTIVE</span>{% endif %}
 <h3>{{ g.name }}</h3><small>{{ g.address or '' }}</small>
 <p><small>{{ g.item_count }} items · total qty {{ g.total_qty }}</small></p>
-<a class="btn small secondary" href="/ops/godown-stock?godown_id={{ g.id }}">Stock dekho</a>
+<a class="btn small secondary" href="/ops/godown-stock?godown_id={{ g.id }}">View Stock</a>
 <details><summary>Edit</summary>
 <form class="ops-form" method="post" style="box-shadow:none;border:none;padding:.6rem 0">
 <input type="hidden" name="action" value="edit"><input type="hidden" name="godown_id" value="{{ g.id }}">
-<label>Naam<input name="name" value="{{ g.name }}" required></label>
+<label>Name<input name="name" value="{{ g.name }}" required></label>
 <label>Address<input name="address" value="{{ g.address or '' }}"></label>
 <label><input type="checkbox" name="is_active" value="1" {% if g.is_active %}checked{% endif %}> Active</label>
 <button class="btn small">Save</button></form></details></div>

@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#6366f1">
 <title>PIN Login - PortionOS</title>
@@ -7,10 +7,10 @@
 </head><body class="login-body">
 <div class="login-card pin-card">
   <h2>🔐 PIN Login</h2>
-  <p class="login-sub">Bas Company aur 4-digit PIN — turant login</p>
+  <p class="login-sub">Company + 4-digit PIN only</p>
   {% with messages=get_flashed_messages() %}{% if messages %}<div class="error">{{ messages[0] }}</div>{% endif %}{% endwith %}
   <form method="POST" action="/login/pin" id="pinForm">
-    <input type="text" name="company" id="company" placeholder="Company Code ya Naam (jaise AMAR)"
+    <input type="text" name="company" id="company" placeholder="Company Code or Name (e.g. AMAR)"
            value="{{ company or '' }}" required autocomplete="organization">
     <div class="pin-dots" id="pinDots" aria-label="PIN">
       <span></span><span></span><span></span><span></span>
@@ -24,7 +24,7 @@
       <button type="button" data-digit="0">0</button>
       <button type="button" data-action="back" class="pin-soft">⌫</button>
     </div>
-    <button type="submit" id="pinSubmit" disabled>Login Karo</button>
+    <button type="submit" id="pinSubmit" disabled>Login</button>
   </form>
   <p class="login-links">
     <a href="/login">Normal Login (User ID + Password)</a><br>

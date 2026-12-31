@@ -42,7 +42,7 @@ def gst_tds_fields(state_required=True):
            ("UNREGISTERED", "Unregistered")], default="REGULAR"),
         F("gst_no", "GST No"),
         F("aadhar_no", "AADHAR No", masked=True,
-          hint="List mein masked dikhega, sirf aakhri 4 ank"),
+          hint="Shown masked in lists — last 4 digits only"),
         F("pan_no", "PAN No"),
         F("state", "State Name", required=state_required),
         F("location_type", "Location Type", "select", True,
@@ -62,7 +62,7 @@ MASTERS_PRO = {
         "list_cols": ["code", "name", "category", "unit", "selling_price", "mrp", "barcode"],
         "tabs": [
             ("Gen", [
-                F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"),
+                F("code", "Code (auto 1,2,3…)"),
                 F("name", "Name", required=True),
                 F("product_type", "Product Type", "select", True,
                   [("STANDARD", "Standard"), ("MATRIX", "Matrix"),
@@ -70,7 +70,7 @@ MASTERS_PRO = {
                 F("item_type", "Item Type", "select", True,
                   [("STORE", "Store"), ("VEG", "Veg")], default="STORE"),
                 F("category_id", "Category", "select", lookup="item_categories"),
-                F("category", "Category (purana naam)"),
+                F("category", "Category (legacy name)"),
                 F("manufacturer_id", "Manufacturer / Brand", "select", lookup="manufacturers"),
                 F("unit", "Unit", "select", True,
                   [(u, u) for u in ("PCS", "KG", "GM", "LTR", "ML", "BOX", "PACK", "ROLL", "DOZEN")],
@@ -155,7 +155,7 @@ MASTERS_PRO = {
                 F("repack_conversion", "Repack Conversion", "select",
                   options=[("GRAMS", "Grams"), ("KG", "KG"), ("ML", "ML"),
                            ("PCS", "Pcs")], default="GRAMS"),
-                F("repack_qty", "Repack Qty (parent se kitna banta hai)", "number"),
+                F("repack_qty", "Repack Qty (made from parent)", "number"),
             ]),
             ("Re-Order", [
                 F("reorder_min", "Fixed minimum stock", "number"),
@@ -198,7 +198,7 @@ MASTERS_PRO = {
         "list_cols": ["code", "name", "phone", "city", "gst_no", "activity_status"],
         "tabs": [
             ("Details", [
-                F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"),
+                F("code", "Code (auto 1,2,3…)"),
                 F("name", "Name", required=True),
                 F("address", "Address1"),
                 F("address2", "Address2"),
@@ -241,8 +241,7 @@ MASTERS_PRO = {
                       "gst_no", "credit_limit", "outstanding"],
         "tabs": [
             ("Details", [
-                F("code", "Code (auto 1,2,3…)",
-                  hint="Khali chhoda to agla number khud bhar jayega"),
+                F("code", "Code (auto 1,2,3…)"),
                 F("name", "Name", required=True),
                 F("dept_type", "Type", "select", True,
                   [("KITCHEN", "Kitchen"), ("STORE", "Store"),
@@ -282,7 +281,7 @@ MASTERS_PRO = {
             ("Credit", [
                 F("credit_limit", "Credit Limit", "number"),
                 F("credit_days", "Credit Days", "number"),
-                F("outstanding", "Outstanding (baki)", "number"),
+                F("outstanding", "Outstanding", "number"),
                 F("discount_percent", "Discount %", "number"),
                 F("price_level", "Price Level", "select",
                   options=[("RETAIL", "Retail"), ("WHOLESALE", "Wholesale"),
@@ -303,7 +302,7 @@ MASTERS_PRO = {
         "table": "item_categories", "title": "Category Master", "icon": "🗂️",
         "list_cols": ["code", "name", "parent_name", "gst_percent"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Name", required=True),
+            F("code", "Code (auto 1,2,3…)"), F("name", "Name", required=True),
             F("parent_name", "Parent Category"),
             F("gst_percent", "Default GST %", "number"),
             F("margin_percent", "Default Margin %", "number"),
@@ -315,7 +314,7 @@ MASTERS_PRO = {
         "table": "customer_categories", "title": "Customer Category Master", "icon": "👥",
         "list_cols": ["code", "name", "discount_percent", "credit_days"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Name", required=True),
+            F("code", "Code (auto 1,2,3…)"), F("name", "Name", required=True),
             F("discount_percent", "Discount %", "number"),
             F("credit_limit", "Default Credit Limit", "number"),
             F("credit_days", "Default Credit Days", "number"),
@@ -327,7 +326,7 @@ MASTERS_PRO = {
         "table": "distributor_categories", "title": "Distributor Category Master", "icon": "🚛",
         "list_cols": ["code", "name", "markup_percent", "credit_days"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Name", required=True),
+            F("code", "Code (auto 1,2,3…)"), F("name", "Name", required=True),
             F("markup_percent", "Category Markup %", "number"),
             F("discount_percent", "Discount %", "number"),
             F("credit_days", "Default Credit Days", "number"),
@@ -340,7 +339,7 @@ MASTERS_PRO = {
         "list_cols": ["code", "name", "phone", "city"],
         "tabs": [
             ("Details", [
-                F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Name", required=True),
+                F("code", "Code (auto 1,2,3…)"), F("name", "Name", required=True),
                 F("address", "Address"), F("city", "City"), F("state", "State"),
                 F("pincode", "Pincode"),
                 F("is_active", "Active", "checkbox", default="1"),
@@ -356,7 +355,7 @@ MASTERS_PRO = {
         "table": "areas", "title": "Area Master", "icon": "📍",
         "list_cols": ["code", "name", "city", "pincode", "delivery_charge"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Area", required=True),
+            F("code", "Code (auto 1,2,3…)"), F("name", "Area", required=True),
             F("city", "City"), F("state", "State"), F("pincode", "Pincode"),
             F("delivery_charge", "Delivery Charge", "number"),
             F("min_order", "Minimum Order ₹", "number"),
@@ -368,7 +367,7 @@ MASTERS_PRO = {
         "table": "tender_modes", "title": "Tender / Payment Modes", "icon": "💳",
         "list_cols": ["code", "name", "tender_type", "surcharge_percent"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Mode", required=True),
+            F("code", "Code (auto 1,2,3…)"), F("name", "Mode", required=True),
             F("tender_type", "Type", "select",
               options=[("CASH", "Cash"), ("UPI", "UPI"), ("CARD", "Card"),
                        ("CREDIT", "Credit"), ("WALLET", "Wallet")], default="CASH"),
@@ -380,7 +379,7 @@ MASTERS_PRO = {
         "table": "godowns", "title": "Godown Master", "icon": "🏬",
         "list_cols": ["code", "name", "city", "incharge_name", "is_main"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Name", required=True),
+            F("code", "Code (auto 1,2,3…)"), F("name", "Name", required=True),
             F("address", "Address"), F("city", "City"), F("state", "State"),
             F("pincode", "Pincode"), F("incharge_name", "Incharge"),
             F("incharge_phone", "Incharge Phone"),
@@ -392,7 +391,7 @@ MASTERS_PRO = {
         "table": "dining_tables", "title": "Table Master", "icon": "🪑",
         "list_cols": ["code", "name", "seats", "area", "status"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Table Name", required=True),
+            F("code", "Code (auto 1,2,3…)"), F("name", "Table Name", required=True),
             F("seats", "Seats", "number"), F("area", "Area / Section"),
             F("floor", "Floor"),
             F("status", "Status", "select",
@@ -406,7 +405,7 @@ MASTERS_PRO = {
         "list_cols": ["code", "name", "role", "phone", "monthly_salary"],
         "tabs": [
             ("Details", [
-                F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Name", required=True),
+                F("code", "Code (auto 1,2,3…)"), F("name", "Name", required=True),
                 F("role", "Role"), F("department_id", "Department", "select",
                   lookup="departments"),
                 F("phone", "Phone"), F("email", "Email", "email"),
@@ -431,7 +430,7 @@ MASTERS_PRO = {
         "table": "gst_masters", "title": "GST / HSN Master", "icon": "🧾",
         "list_cols": ["hsn_code", "description", "gst_percent", "cess_percent"],
         "tabs": [("Details", [
-            F("hsn_code", "HSN Code (auto series)", hint="Khali chhoda to agla number khud bhar jayega"),
+            F("hsn_code", "HSN Code (auto series)"),
             F("description", "Description"),
             F("gst_percent", "GST %", "number"),
             F("cess_percent", "Cess %", "number"),
@@ -442,8 +441,7 @@ MASTERS_PRO = {
         "table": "unit_conversions", "title": "Conversion Master", "icon": "🔁",
         "list_cols": ["code", "from_unit", "to_unit", "factor"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)",
-              hint="Khali chhoda to agla number khud bhar jayega"),
+            F("code", "Code (auto 1,2,3…)"),
             F("from_unit", "From Unit", required=True),
             F("to_unit", "To Unit", required=True),
             F("factor", "Conversion Factor", "number", True),
@@ -455,7 +453,7 @@ MASTERS_PRO = {
         "table": "salesmen", "title": "SalesMan Master", "icon": "🧑‍💼",
         "list_cols": ["code", "name", "phone", "commission_percent"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Name", required=True),
+            F("code", "Code (auto 1,2,3…)"), F("name", "Name", required=True),
             F("phone", "Phone"), F("email", "Email", "email"),
             F("area_id", "Area", "select", lookup="areas"),
             F("commission_percent", "Commission %", "number"),
@@ -467,7 +465,7 @@ MASTERS_PRO = {
         "table": "counters", "title": "Counter Master", "icon": "🖥️",
         "list_cols": ["code", "name", "counter_type", "location"],
         "tabs": [("Details", [
-            F("code", "Code (auto 1,2,3…)", hint="Khali chhoda to agla number khud bhar jayega"), F("name", "Name", required=True),
+            F("code", "Code (auto 1,2,3…)"), F("name", "Name", required=True),
             F("counter_type", "Type", "select",
               options=[("BILLING", "Billing"), ("STORE", "Store"),
                        ("KITCHEN", "Kitchen")], default="BILLING"),
@@ -528,38 +526,38 @@ def _parse_value(field, form, files):
                 img.save(buf, format="JPEG", quality=80)
                 return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
             except Exception:
-                raise ValueError("Image sahi nahi hai (JPG/PNG daalo)")
+                raise ValueError("Invalid image (upload JPG/PNG)")
         return form.get(name + "_existing") or None
     raw = (form.get(name) or "").strip()
     if field["required"] and not raw:
-        raise ValueError(f"{field['label']} zaroori hai")
+        raise ValueError(f"{field['label']} is required")
     if not raw:
         return None
     if ftype == "number":
         try:
             val = Decimal(raw)
         except InvalidOperation:
-            raise ValueError(f"{field['label']} number mein daalo")
+            raise ValueError(f"Enter {field['label']} as a number")
         if val < 0:
-            raise ValueError(f"{field['label']} negative nahi ho sakta")
+            raise ValueError(f"{field['label']} cannot be negative")
         return val
     if ftype == "date":
         try:
             return date.fromisoformat(raw)
         except ValueError:
-            raise ValueError(f"{field['label']} ki date sahi daalo")
+            raise ValueError(f"Enter a valid date for {field['label']}")
     if name == "gst_no" and not GST_RE.match(raw.upper()):
-        raise ValueError("GST number format galat hai (15 character)")
+        raise ValueError("Invalid GST number format (15 characters)")
     if name == "pan_no" and not PAN_RE.match(raw.upper()):
-        raise ValueError("PAN format galat hai (ABCDE1234F jaisa)")
+        raise ValueError("Invalid PAN format (like ABCDE1234F)")
     if name == "aadhar_no":
         digits = re.sub(r"\D", "", raw)
         if digits and len(digits) != 12:
-            raise ValueError("Aadhaar 12 ank ka hona chahiye")
+            raise ValueError("Aadhaar must be 12 digits")
         return digits or None
     if name in ("phone", "mobile", "alt_phone", "incharge_phone") and \
             not re.fullmatch(r"[0-9+\- ]{10,15}", raw):
-        raise ValueError(f"{field['label']} sahi daalo")
+        raise ValueError(f"Enter a valid {field['label']}")
     if field["lookup"]:
         return int(raw)
     return raw.upper() if name in ("gst_no", "pan_no", "code") else raw
@@ -606,7 +604,7 @@ def _save(kind, user, rid=None):
                 cur.execute(f"SELECT 1 FROM {table} WHERE id=%s AND company_id=%s",
                             (values[field["name"]], user["company_id"]))
                 if not cur.fetchone():
-                    raise ValueError(f"{field['label']} is company ka nahi hai")
+                    raise ValueError(f"{field['label']} does not belong to this company")
         # Code: khali = auto agla number, duplicate = friendly error
         code_col = _code_field(kind)
         if code_col:
@@ -618,14 +616,14 @@ def _save(kind, user, rid=None):
             cur.execute(f"SELECT id FROM {meta['table']} WHERE id=%s AND company_id=%s",
                         (rid, user["company_id"]))
             if not cur.fetchone():
-                raise ValueError("Record nahi mila")
+                raise ValueError("Record not found")
             cur.execute(
                 f"UPDATE {meta['table']} SET " +
                 ",".join(f"{c}=%s" for c in cols) +
                 " WHERE id=%s AND company_id=%s",
                 [values[c] for c in cols] + [rid, user["company_id"]])
             audit(cur, user, "UPDATE", meta["table"], rid, meta["title"])
-            msg = f"{meta['title']} update ho gaya"
+            msg = f"{meta['title']} updated"
         else:
             cur.execute(
                 f"INSERT INTO {meta['table']} (company_id,{','.join(cols)}) "
@@ -633,7 +631,7 @@ def _save(kind, user, rid=None):
                 [user["company_id"]] + [values[c] for c in cols])
             rid = cur.fetchone()[0]
             audit(cur, user, "CREATE", meta["table"], rid, meta["title"])
-            msg = f"{meta['title']}: naya record ban gaya"
+            msg = f"{meta['title']}: new record created"
         conn.commit()
         return rid, msg
     finally:
@@ -729,7 +727,7 @@ def master_pro_form(kind, rid=None):
                     f"WHERE id=%s AND company_id=%s", (rid, user["company_id"]))
         row = cur.fetchone(); cur.close(); conn.close()
         if not row:
-            flash("Record nahi mila")
+            flash("Record not found")
             return redirect(url_for("masters_pro.master_pro_list", kind=kind))
         record = dict(zip(cols, row))
     return _render_form(kind, meta, user, record, rid)
@@ -771,7 +769,7 @@ def master_pro_view(kind, rid):
                 f"WHERE id=%s AND company_id=%s", (rid, user["company_id"]))
     row = cur.fetchone(); cur.close(); conn.close()
     if not row:
-        return "Record nahi mila", 404
+        return "Record not found", 404
     record = dict(zip(cols, row))
     for f in all_fields(kind):
         if f["masked"]:
@@ -795,5 +793,5 @@ def master_pro_delete(kind, rid):
                 f"WHERE id=%s AND company_id=%s", (rid, user["company_id"]))
     audit(cur, user, "DELETE", meta["table"], rid, meta["title"])
     conn.commit(); cur.close(); conn.close()
-    flash(f"{meta['title']}: record band (inactive) kar diya")
+    flash(f"{meta['title']}: record made inactive")
     return redirect(url_for("masters_pro.master_pro_list", kind=kind))

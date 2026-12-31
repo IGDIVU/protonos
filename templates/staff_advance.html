@@ -4,13 +4,13 @@
 <div class="staff-hero">
   <p class="dash-eyebrow">Salary Advance</p>
   <h1>💸 Advance Entry</h1>
-  <p>Staff ko advance do — salary slip bante waqt bacha hua advance apne aap kat jayega.</p>
+  <p>Outstanding advance is deducted automatically when the salary slip is made.</p>
 </div>
 
 <section class="staff-grid" aria-label="Advance summary">
-  <div class="staff-stat warn"><small>💸 Kul Bacha Advance</small>
+  <div class="staff-stat warn"><small>💸 Total Outstanding Advance</small>
     <b>₹{{ '%.0f'|format(total_outstanding) }}</b></div>
-  <div class="staff-stat"><small>👥 Advance Wale Staff</small>
+  <div class="staff-stat"><small>👥 Staff with Advance</small>
     <b>{{ balances|selectattr('outstanding','gt',0)|list|length }}</b></div>
 </section>
 
@@ -19,31 +19,31 @@
   <div class="staff-form-grid">
     <label>Staff * 
       <select name="staff_id" required>
-        <option value="">— Staff chuno —</option>
+        <option value="">— select staff —</option>
         {% for s in staff %}
         <option value="{{ s.id }}">{{ s.name }}{% if s.role %} ({{ s.role }}){% endif %}</option>
         {% endfor %}
       </select></label>
     <label>Advance Amount (₹) *
       <input name="amount" type="number" min="1" step="0.01" inputmode="decimal" required
-             placeholder="Jaise: 2000"></label>
+             placeholder="e.g. 2000"></label>
     <label>Date <input name="advance_date" type="date" value="{{ today.isoformat() }}"
              max="{{ today.isoformat() }}"></label>
-    <label>Remarks <input name="remarks" maxlength="255" placeholder="Jaise: ghar ke kaam ke liye"></label>
+    <label>Remarks <input name="remarks" maxlength="255" placeholder="e.g. for household work"></label>
   </div>
-  <div><button class="retail-btn" type="submit">💸 Advance Entry Karo</button></div>
+  <div><button class="retail-btn" type="submit">💸 Save Advance</button></div>
 </form>
 {% else %}
-<div class="empty"><p>😕 Pehle staff add karo, phir advance entry hogi.</p>
-<p><a class="retail-btn" href="/staff/new">➕ Staff Add Karo</a></p></div>
+<div class="empty"><p>😕 Add staff first, then record an advance.</p>
+<p><a class="retail-btn" href="/staff/new">➕ Add Staff</a></p></div>
 {% endif %}
 
-<h2 class="staff-section">👥 Staff-wise Bacha Advance</h2>
+<h2 class="staff-section">👥 Outstanding Advance by Staff</h2>
 {% if balances %}
 <div class="retail-table-wrap">
 <table class="retail-table">
-  <thead><tr><th>Staff</th><th class="num">Kul Advance</th>
-    <th class="num">Kat Chuka</th><th class="num">Bacha Hai</th></tr></thead>
+  <thead><tr><th>Staff</th><th class="num">Total Advance</th>
+    <th class="num">Recovered</th><th class="num">Outstanding</th></tr></thead>
   <tbody>
   {% for b in balances %}
     <tr>
@@ -60,12 +60,12 @@
 </div>
 {% endif %}
 
-<h2 class="staff-section">🧾 Haal ki Advance Entries</h2>
+<h2 class="staff-section">🧾 Recent Advance Entries</h2>
 {% if advances %}
 <div class="retail-table-wrap">
 <table class="retail-table">
   <thead><tr><th>Date</th><th>Staff</th><th class="num">Amount</th>
-    <th class="num">Kat Chuka</th><th class="num">Bacha</th><th>Remarks</th></tr></thead>
+    <th class="num">Recovered</th><th class="num">Outstanding</th><th>Remarks</th></tr></thead>
   <tbody>
   {% for a in advances %}
     <tr>
@@ -82,6 +82,6 @@
 </table>
 </div>
 {% else %}
-<div class="empty"><p>Abhi tak koi advance entry nahi hai. 👍</p></div>
+<div class="empty"><p>No advance entries yet. 👍</p></div>
 {% endif %}
 {% endblock %}

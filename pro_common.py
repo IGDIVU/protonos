@@ -95,7 +95,7 @@ def require(roles=("admin", "store"), perm=None, module=None):
         finally:
             cur.close(); conn.close()
         if not enabled:
-            flash("Ye module is company ke liye band hai (master dashboard se on hoga).")
+            flash("This module is disabled for this company (it can be enabled from the master dashboard).")
             return None
     return user
 

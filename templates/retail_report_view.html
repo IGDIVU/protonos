@@ -21,5 +21,5 @@
 <div class="retail-table-wrap print-area"><table class="indent-table"><thead><tr>
 {% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>
 {% for row in rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>
-{% else %}<tr><td colspan="{{ headers|length }}">Is period mein data nahi hai</td></tr>{% endfor %}
-</tbody></table></div><p class="retail-note">{{ rows|length }} rows</p></main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>
+{% else %}<tr><td colspan="{{ headers|length }}">No data in this period</td></tr>{% endfor %}
+</main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script></body></html>

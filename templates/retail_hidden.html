@@ -9,7 +9,7 @@
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 {% if key=='recipe_costing' %}
 <form method="POST" class="retail-form wide">
-<label>Recipe / Dish naam <input name="name" required></label>
+<label>Recipe / Dish Name <input name="name" required></label>
 <label>Selling price <input type="number" step="any" name="selling_price"></label>
 <div id="lines"></div><button type="button" class="retail-btn" onclick="addLine()">+ Ingredient</button>
 <button class="retail-btn">Recipe Save</button></form>
@@ -20,7 +20,7 @@
 <script>function addLine(){document.getElementById('lines').appendChild(document.getElementById('line-tpl').content.cloneNode(true));}addLine();</script>
 {% elif key=='loyalty' %}
 <form method="POST" class="retail-form"><label>Customer <select name="customer_id">{% for c in customers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
-<label>Points add <input type="number" name="points" value="10"></label><button class="retail-btn">Points Do</button></form>
+<label>Points add <input type="number" name="points" value="10"></label><button class="retail-btn">Add Points</button></form>
 {% elif key=='aggregator_orders' %}
 <form method="POST" class="retail-form"><label>Platform <select name="platform"><option>SWIGGY</option><option>ZOMATO</option><option>OTHER</option></select></label>
 <label>Order No <input name="order_no" required></label><label>Amount <input type="number" step="any" name="amount"></label>
@@ -28,7 +28,7 @@
 <button class="retail-btn">Order Save</button></form>
 {% elif key=='whatsapp_reports' %}
 <form method="POST" class="retail-form"><label>Mobile number <input name="recipient" required></label>
-<label>Message <input name="message" required></label><button class="retail-btn">Queue Mein Daalo</button></form>
+<label>Message <input name="message" required></label><button class="retail-btn">Add to Queue</button></form>
 {% elif key=='ai_invoice_scan' %}
 <form method="POST" class="retail-form wide"><label>Supplier <input name="supplier_name"></label>
 <label>Invoice No <input name="invoice_no"></label><label>Amount <input type="number" step="any" name="amount"></label>
@@ -37,6 +37,6 @@
 {% if rows %}<div class="retail-table-wrap"><table class="retail-table">
 <tr>{% for k in rows[0].keys() %}<th>{{ k }}</th>{% endfor %}</tr>
 {% for r in rows %}<tr>{% for v in r.values() %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
-</table></div>{% else %}<p>Abhi koi record nahi hai.</p>{% endif %}
+</table></div>{% else %}<p>No records yet.</p>{% endif %}
 </main><script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>
 </body></html>

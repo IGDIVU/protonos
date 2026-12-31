@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stock Transfer (Issue) - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -19,19 +19,17 @@
   </nav>
 </header>
 <main class="retail-wrap sale-layout">
-{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash{% if 'zyada' in m or 'galat' in m %} danger{% endif %}">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash{% if 'exceed' in m.lower() or 'invalid' in m.lower() %} danger{% endif %}">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
 <section class="sale-main">
   <div class="page-hero"><h1>{% if edit_bill %}✏️ Bill Edit — {{ edit_bill.bill_no or edit_bill.id }}{% else %}🚚 Stock Transfer (Issue){% endif %}</h1>
-  <p>Department (Customer) ek hi list se chuno,
-  phir Enter dabakar item search karo aur grid mein add karo.
-  Save dabane par hi Tender popup khulega.</p></div>
+  <p>Select a Department (Customer), press Enter to search items. Tender opens only on Save.</p></div>
 
   <form method="post" class="retail-form wide" id="transferForm">
     <div class="form-grid">
       <label>Department (Customer)
         <select name="department_id" id="deptSelect" required>
-          <option value="">Department (Customer) list se chuno</option>
+          <option value="">Select from Department (Customer) list</option>
           {% for d in departments %}
           <option value="{{ d.id }}" {% if edit_bill and edit_bill.department_id == d.id %}selected{% endif %}>
             {{ d.name }}{% if d.code %} ({{ d.code }}){% endif %}</option>
@@ -55,11 +53,11 @@
     <div class="form-grid wide" style="margin-top:.8rem;">
       <fieldset class="side-card" style="margin:0;">
         <legend><b>👤 Department (Customer) Details</b></legend>
-        <div id="custDetails"><small>Department chunte hi details yahan aayengi.</small></div>
+        <div id="custDetails"><small>Details appear after selecting a department.</small></div>
       </fieldset>
       <fieldset class="side-card" style="margin:0;">
         <legend><b>🚚 Shipping Details</b></legend>
-        <label style="display:block;">Stock kahan bhejna hai
+        <label style="display:block;">Where to send stock
           <textarea name="shipping_details" id="shippingDetails" rows="3"
             placeholder="Department / location">{{ edit_bill.shipping_details if edit_bill else '' }}</textarea></label>
       </fieldset>
@@ -74,11 +72,11 @@
       <tbody id="lines"></tbody>
     </table>
     </div>
-    <button type="button" class="retail-btn secondary" onclick="addLine()">+ Item Add Karo</button>
+    <button type="button" class="retail-btn secondary" onclick="addLine()">+ Add Item</button>
 
     <label class="retail-check overstock-confirm" id="overstockBox" hidden>
       <input type="checkbox" name="confirm_overstock" value="1">
-      ⚠️ Stock se zyada ja raha hai — phir bhi transfer karo (confirm)
+      ⚠️ Transfer exceeds stock — transfer anyway (confirm)
     </label>
 
     <div class="sale-total" id="billTotals">
@@ -111,7 +109,7 @@
       {% if last_bill %}
       <a class="retail-btn secondary" href="/billing/{{ last_bill.id }}?print=1">🖨️ Reprint Bill ({{ last_bill.no }})</a>
       {% elif not edit_bill %}
-      <button type="button" class="retail-btn secondary" onclick="alert('Abhi koi bill nahi hai reprint ke liye — pehle ek bill save karo')">🖨️ Reprint Bill</button>
+      <button type="button" class="retail-btn secondary" onclick="alert('No bill to reprint yet — save a bill first')">🖨️ Reprint Bill</button>
       {% elif edit_bill %}
       <a class="retail-btn secondary" href="/billing/{{ edit_bill.id }}?print=1">🖨️ Reprint Bill</a>
       {% endif %}
@@ -161,7 +159,7 @@
     <h2>➕ Quick Add Department (Customer)</h2>
     <div class="form-grid">
       <label>Name <input id="qaName" required></label>
-      <label>Code (auto 1,2,3…) <input id="qaCode" placeholder="Khali chhodo, khud bhar jayega"></label>
+      <label>Code (auto 1,2,3…) <input id="qaCode" placeholder="Leave blank — auto-filled"></label>
       <label>Door/Flat <input id="qaDoor"></label>
       <label>Street <input id="qaStreet"></label>
       <label>Landmark <input id="qaLandmark"></label>
@@ -171,7 +169,7 @@
       <label>Shipping Address <input id="qaShipping"></label>
     </div>
     <div style="display:flex;gap:.6rem;margin-top:.8rem;">
-      <button type="button" class="retail-btn" id="qaSaveBtn">Department (Customer) Add Karo</button>
+      <button type="button" class="retail-btn" id="qaSaveBtn">Add Department (Customer)</button>
       <button type="button" class="retail-btn secondary" id="qaCancelBtn">Cancel</button>
     </div>
     <div id="qaMsg"></div>
@@ -180,10 +178,7 @@
 
 <aside class="sale-side">
   <div class="side-card">
-    <h2 id="pending-mang">📤 Stock Transfer (Issue) — Pending Mang</h2>
-    <p class="retail-note">Department ki pending mang yahan dikhti hai.
-    Ek click mein Stock Transfer (Issue) karo — department ko stock mil jayega.</p>
-    <h3>⏳ Pending Mang ({{ pendings|length }})</h3>
+    <h2 id="pending-mang">📤 Stock Transfer (Issue) — Pending Requests ({{ pendings|length }})</h2>
     {% if pendings %}
     {% for p in pendings %}
     <div class="pending-indent">
@@ -191,13 +186,13 @@
       <small>{{ p.date }} · {{ p.by }}{% if p.total %} · ₹{{ p.total }}{% endif %}</small>
       {% if p.items %}<br><small>{{ p.items }}</small>{% endif %}</div>
       <form method="POST" action="/store/transfer/indent/{{ p.id }}/issue"
-            onsubmit="return confirm('Stock Transfer (Issue) #{{ p.id }} kar dein? {{ p.dept }} ko stock mil jayega.');">
-        <button class="retail-btn small">Stock Transfer (Issue) Karo</button>
+            onsubmit="return confirm('Do Stock Transfer (Issue) #{{ p.id }}? {{ p.dept }} will receive the stock.');">
+        <button class="retail-btn small">Stock Transfer (Issue)</button>
       </form>
     </div>
     {% endfor %}
     {% else %}
-    <p class="retail-note">Koi pending mang nahi hai. 🎉</p>
+    <p class="retail-note">No pending requests. 🎉</p>
     {% endif %}
   </div>
 </aside>
@@ -208,7 +203,7 @@
   <td class="cell-code" data-label="Code"><input name="item_code" class="code-input" readonly style="width:80px;"></td>
   <td class="cell-item" data-label="Item">
     <div class="item-picker" data-item-picker>
-      <input type="search" class="item-search-input" placeholder="🔍 Item search — Enter dabao…" autocomplete="off">
+      <input type="search" class="item-search-input" placeholder="🔍 Item search — press Enter…" autocomplete="off">
       <input type="hidden" name="item_id">
       <div class="item-results" hidden></div>
     </div>
@@ -226,7 +221,7 @@
     </select>
     <input type="hidden" name="tax_percent" value="0">
   </td>
-  <td class="cell-delete"><button type="button" class="retail-btn small danger" aria-label="Item hatao"
+  <td class="cell-delete"><button type="button" class="retail-btn small danger" aria-label="Remove item"
         onclick="this.closest('.sale-line').remove();refreshBill();">✕</button></td>
 </tr>
 </template>
@@ -317,7 +312,7 @@ function showDeptDetails() {
   const dept = deptMap[document.getElementById('deptSelect').value];
   const box = document.getElementById('custDetails');
   if (!dept) {
-    box.innerHTML = '<small>Department chunte hi details yahan aayengi.</small>';
+    box.innerHTML = '<small>Details appear after selecting a department.</small>';
     return;
   }
   const rows = [
@@ -391,14 +386,14 @@ function tenderCalc() {
 
 function validateBill() {
   if (!document.getElementById('deptSelect').value) {
-    alert('Pehle Department (Customer) list se chuno');
+    alert('Select from the Department (Customer) list first');
     document.getElementById('deptSelect').focus();
     return false;
   }
   const anyItem = [...document.querySelectorAll('#lines input[name=item_id]')]
     .some(h => h.value);
   if (!anyItem) {
-    alert('Kam se kam ek item add karo — Enter dabakar search karo');
+    alert('Add at least one item — press Enter to search');
     return false;
   }
   return true;
@@ -426,7 +421,7 @@ document.getElementById('saveCashBtn').onclick = () => {
 };
 document.getElementById('holdBtn').onclick = () => submitBill('hold', false);
 document.getElementById('clearBtn').onclick = () => {
-  if (!confirm('Screen clear kar dein? Bhara hua bill hat jayega.')) return;
+  if (!confirm('Clear screen? The entered bill will be removed.')) return;
   window.location = '/store/transfer';
 };
 
@@ -455,7 +450,7 @@ document.getElementById('qaSaveBtn').onclick = async () => {
     body: JSON.stringify(payload),
   }).then(r => r.json()).catch(() => ({ok: false, error: 'Connection error'}));
   if (!res.ok) {
-    document.getElementById('qaMsg').textContent = '⚠️ ' + (res.error || 'Add nahi hua');
+    document.getElementById('qaMsg').textContent = '⚠️ ' + (res.error || 'Not added');
     return;
   }
   const d = res.department;

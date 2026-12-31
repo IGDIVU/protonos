@@ -67,7 +67,7 @@
       y.beginPath(); y.arc(W2 / 2, 88, 40, 0, 7); y.fill();
       y.globalCompositeOperation = 'source-over';
     } else {
-      legend = 'Abhi category data nahi hai.';
+      legend = 'No category data yet.';
     }
     var legendEl = document.getElementById('catLegend');
     if (legendEl) legendEl.innerHTML = legend;

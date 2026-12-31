@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stock Audit - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -45,7 +45,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button type="button" data-theme-toggle class="nav-theme">🌙</button>
 <a href="/logout">Logout</a></header>
 <main class="ops-wrap">
-<div class="ops-hero"><h1>📦 Stock Audit</h1><p>Physical ginti vs system stock — variance aur value ke saath</p></div>
+<div class="ops-hero"><h1>📦 Stock Audit</h1></div>
 
 <nav class="ops-nav">
 {% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
@@ -60,15 +60,15 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <form class="ops-form inline" method="post">
 <input type="hidden" name="action" value="create">
 <label>Remarks<input name="remarks" placeholder="Month-end audit"></label>
-<button class="btn">+ Naya Audit Shuru Karo</button></form>
+<button class="btn">+ Start New Audit</button></form>
 <div class="ops-table-wrap entry-grid-wrap"><table class="ops-table entry-grid">
 <tr><th>Audit</th><th>Date</th><th>Status</th><th>Difference items</th><th>Variance value</th><th>By</th><th></th></tr>
 {% for a in audits %}<tr><td data-label="Audit">#{{ a.id }}</td><td data-label="Date">{{ a.audit_date }}</td>
 <td data-label="Status"><span class="badge b-{{ a.status }}">{{ a.status }}</span></td>
 <td data-label="Difference items">{{ a.diff_items }}</td><td data-label="Variance value">₹{{ '%.2f'|format(a.variance_value or 0) }}</td>
 <td data-label="By">{{ a.created_name or '' }}</td>
-<td class="cell-action"><a class="btn small secondary" href="/ops/stock-audit?audit_id={{ a.id }}">Kholo</a></td></tr>
-{% else %}<tr><td class="empty-cell" colspan="7">Abhi koi audit nahi</td></tr>{% endfor %}
+<td class="cell-action"><a class="btn small secondary" href="/ops/stock-audit?audit_id={{ a.id }}">Open</a></td></tr>
+{% else %}<tr><td class="empty-cell" colspan="7">No audits yet</td></tr>{% endfor %}
 </table></div>
 {% if selected %}
 <h3>Audit #{{ selected.id }} — {{ selected.status }}</h3>
@@ -84,7 +84,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 </table></div>
 {% if selected.status!='APPROVED' %}
 <button class="btn secondary" name="action" value="save">💾 Physical Qty Save</button>
-<button class="btn" name="action" value="approve">✅ Approve + Stock Theek Karo</button>
+<button class="btn" name="action" value="approve">✅ Approve + Correct Stock</button>
 {% endif %}</form>
 {% endif %}
 

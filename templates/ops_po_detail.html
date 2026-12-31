@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PO Detail - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -62,7 +62,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <div><b>{{ po.expected_date or '—' }}</b><small>Expected</small></div></div>
 <form method="post" action="/ops/po/{{ po.id }}/receive">
 <div class="ops-table-wrap"><table class="ops-table">
-<tr><th>Item</th><th>Order qty</th><th>Received</th><th>Bacha</th><th>Rate</th><th>GST%</th><th>Ab receive</th></tr>
+<tr><th>Item</th><th>Order qty</th><th>Received</th><th>Remaining</th><th>Rate</th><th>GST%</th><th>Receive Now</th></tr>
 {% for l in lines %}<tr><td>{{ l.item_name }} <small>{{ l.unit }}</small></td>
 <td>{{ l.qty }}</td><td>{{ l.received_qty }}</td><td>{{ l.qty - l.received_qty }}</td>
 <td>₹{{ l.rate }}</td><td>{{ l.tax_percent }}</td>
@@ -72,11 +72,11 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 {% if po.status in ('APPROVED','PARTIAL') %}
 <div class="ops-form inline">
 <label>GRN date<input name="grn_date" type="date" value="{{ today }}"></label>
-<label>Supplier invoice no<input name="invoice_no" placeholder="khaali = auto"></label>
-<button class="btn">📥 Receive Karo (GRN + stock)</button></div>
-{% else %}<p>Receive ke liye PO pehle APPROVED hona chahiye (abhi {{ po.status }} hai).</p>{% endif %}
+<label>Supplier invoice no<input name="invoice_no" placeholder="blank = auto"></label>
+<button class="btn">📥 Receive (GRN + stock)</button></div>
+{% else %}<p>The PO must be APPROVED before receiving (current status: {{ po.status }}).</p>{% endif %}
 </form>
-{% if grns %}<h3>Is PO ke GRN</h3><div class="ops-table-wrap"><table class="ops-table">
+{% if grns %}<h3>GRNs for this PO</h3><div class="ops-table-wrap"><table class="ops-table">
 <tr><th>GRN</th><th>Date</th><th>Invoice</th><th>Amount</th><th>Payment</th></tr>
 {% for g in grns %}<tr><td>#{{ g.id }}</td><td>{{ g.grn_date }}</td><td>{{ g.invoice_no }}</td>
 <td>₹{{ g.invoice_amount }}</td><td>{{ g.payment_status }}</td></tr>{% endfor %}

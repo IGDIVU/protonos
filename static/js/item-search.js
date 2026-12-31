@@ -51,7 +51,7 @@
     function render(items) {
       current = items;
       if (!items.length) {
-        box.innerHTML = '<div class="item-result-empty">Kuch nahi mila — naam check karo ya Item Master mein add karo</div>';
+        box.innerHTML = '<div class="item-result-empty">No matches — check the name or add it in Item Master.</div>';
         box.hidden = false;
         return;
       }

@@ -8,7 +8,7 @@
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
-<p class="retail-note">Har item ki HSN, GST%, MRP, selling/purchase price, reorder level aur barcode yahan set karo. Selling price badalne par price history save hoti hai.</p>
+<p class="retail-note">Changing the selling price saves it to price history.</p>
 <div class="retail-table-wrap"><table class="indent-table"><thead><tr>
 <th>Item</th><th>HSN</th><th>GST%</th><th>MRP</th><th>Selling</th><th>Purchase</th><th>Reorder Min</th><th>Max</th><th>Barcode</th><th>Batch</th><th>Expiry</th><th></th>
 </tr></thead><tbody>

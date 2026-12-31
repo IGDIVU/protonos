@@ -10,23 +10,23 @@ log = logging.getLogger(__name__)
 
 _CONSTRAINT_MESSAGES = (
     (r"users.*user_id|users_company_user",
-     "Ye User ID is company mein pehle se hai. Dusri ID rakho."),
+     "This User ID already exists in this company. Choose a different ID."),
     (r"companies.*code",
-     "Ye Company Code pehle se hai. Dusra code rakho."),
+     "This Company Code already exists. Choose a different code."),
     (r"master_admins.*user_id",
-     "Ye Master ID pehle se hai."),
+     "This Master ID already exists."),
     (r"grn_supplier_invoice",
-     "Is supplier ka ye bill number pehle se entry hai."),
+     "This bill number is already entered for this supplier."),
     (r"stock.*company_id.*item_id|stock_company",
-     "Is item ka stock record pehle se hai."),
+     "A stock record already exists for this item."),
     (r"unique|duplicate key",
-     "Ye record pehle se hai — duplicate entry nahi hogi."),
+     "This record already exists — duplicate entry is not allowed."),
     (r"foreign key|violates foreign",
-     "Ye record kisi aur data se juda hai, isliye ye kaam nahi ho sakta."),
+     "This record is linked to other data, so this action cannot be completed."),
     (r"not-null|null value",
-     "Kuch zaroori jaankari khaali reh gayi hai. Saare zaroori box bharo."),
+     "Some required information is missing. Fill in all required fields."),
     (r"check constraint|invalid input|out of range",
-     "Daali gayi value sahi nahi hai. Check karke dobara try karo."),
+     "The value entered is not valid. Check it and try again."),
 )
 
 _DB_HINTS = ("duplicate key", "unique constraint", "foreign key",
@@ -44,9 +44,9 @@ def friendly_error(exc):
             return message
     if any(hint.lower() in low for hint in _DB_HINTS):
         log.exception("Database error (user ko generic message diya)")
-        return ("Kuch gadbad ho gayi, kaam save nahi hua. "
-                "Thodi der baad dobara try karo.")
+        return ("Something went wrong and the changes were not saved. "
+                "Please try again shortly.")
     if isinstance(exc, ValueError) and text:
         return text  # apne validation messages pehle se saaf hain
     log.exception("Unexpected error (user ko generic message diya)")
-    return "Kuch gadbad ho gayi. Dobara try karo, phir bhi na ho to admin ko batao."
+    return "Something went wrong. Try again, and contact the admin if it still fails."

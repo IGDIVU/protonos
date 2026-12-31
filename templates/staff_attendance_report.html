@@ -2,9 +2,8 @@
 {% block title %}Attendance Report{% endblock %}
 {% block content %}
 <div class="staff-hero">
-  <p class="dash-eyebrow">Mahine ki Attendance Report</p>
+  <p class="dash-eyebrow">Monthly Attendance Report</p>
   <h1>📋 {{ month_name }} {{ year }}</h1>
-  <p>Staff-wise present, absent, half, leave aur overtime — salary yahi se banti hai.</p>
 </div>
 
 <form class="retail-form inline wide" method="get" action="/staff/attendance/report">
@@ -15,15 +14,15 @@
       {% endfor %}
     </select></label>
   <label>Year <input type="number" name="year" value="{{ year }}" min="2000" max="2100" style="width:110px"></label>
-  <button class="retail-btn" type="submit">Report Dekho</button>
+  <button class="retail-btn" type="submit">Show Report</button>
   <a class="retail-btn secondary" href="/staff/attendance/report?month={{ month }}&year={{ year }}&format=csv">⬇️ CSV Download</a>
 </form>
 
-<section class="staff-grid" aria-label="Mahine ka kul">
-  <div class="staff-stat"><small>✅ Kul Present Din</small><b>{{ totals.present_days }}</b></div>
-  <div class="staff-stat warn"><small>❌ Kul Absent Din</small><b>{{ totals.absent_days }}</b></div>
+<section class="staff-grid" aria-label="Monthly totals">
+  <div class="staff-stat"><small>✅ Total Present Days</small><b>{{ totals.present_days }}</b></div>
+  <div class="staff-stat warn"><small>❌ Total Absent Days</small><b>{{ totals.absent_days }}</b></div>
   <div class="staff-stat"><small>🌗 Half / 🏖️ Leave</small><b>{{ totals.half_days }} / {{ totals.leave_days }}</b></div>
-  <div class="staff-stat"><small>⏰ Kul Overtime Ghante</small><b>{{ totals.overtime_hours }}</b></div>
+  <div class="staff-stat"><small>⏰ Total Overtime Hours</small><b>{{ totals.overtime_hours }}</b></div>
 </section>
 
 {% if rows %}
@@ -32,7 +31,7 @@
   <thead><tr>
     <th>Staff</th><th class="num">Present</th><th class="num">Absent</th>
     <th class="num">Half</th><th class="num">Leave (paid)</th>
-    <th class="num">Payable Din</th><th class="num">Overtime</th><th class="num">Attendance %</th>
+    <th class="num">Payable Days</th><th class="num">Overtime</th><th class="num">Attendance %</th>
   </tr></thead>
   <tbody>
   {% for r in rows %}
@@ -45,16 +44,15 @@
       <td class="num">{{ r.half_days }}</td>
       <td class="num">{{ r.leave_days }}</td>
       <td class="num"><b>{{ r.payable_days }}</b></td>
-      <td class="num">{{ r.overtime_hours }} ghante</td>
+      <td class="num">{{ r.overtime_hours }} hours</td>
       <td class="num"><b>{{ r.attendance_percent }}%</b></td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
-<p class="retail-note">📌 Payable din = Present + Half ka aadha + Leave (paid).
-  Attendance % = mark hue dinon mein se kitna kaam hua.</p>
+<p class="retail-note">📌 Payable days = Present + Half ÷ 2 + Leave (paid).</p>
 {% else %}
-<div class="empty"><p>😕 Is mahine ke liye koi staff record nahi hai.</p></div>
+<div class="empty"><p>😕 No staff records for this month.</p></div>
 {% endif %}
 {% endblock %}

@@ -2,7 +2,7 @@
 {% block title %}GST Summary{% endblock %}
 {% block content %}
 <div class="acc-hero"><p class="acc-eyebrow">Accounts</p><h1>🧾 GST Summary</h1>
-<p>GSTR-1 slab-wise (B2B/B2C) aur GSTR-3B net payable. CA ko bhejne se pehle ek baar check kar lena.</p></div>
+<p>Check the figures before sending them to your CA.</p></div>
 
 <form method="get" class="retail-form inline">
   <label>From<input type="date" name="from" value="{{ date_from }}"></label>
@@ -13,8 +13,8 @@
 </form>
 
 <section class="summary-grid">
-  <div class="summary-card"><small>Output GST (sale par)</small><b>₹{{ "%.2f"|format(gstr3b.output_gst) }}</b></div>
-  <div class="summary-card"><small>Input GST / ITC (purchase par)</small><b>₹{{ "%.2f"|format(gstr3b.input_gst) }}</b></div>
+  <div class="summary-card"><small>Output GST (on sales)</small><b>₹{{ "%.2f"|format(gstr3b.output_gst) }}</b></div>
+  <div class="summary-card"><small>Input GST / ITC (on purchases)</small><b>₹{{ "%.2f"|format(gstr3b.input_gst) }}</b></div>
   <div class="summary-card warn"><small>Net GST Payable</small><b>₹{{ "%.2f"|format(gstr3b.net_payable) }}</b></div>
   <div class="summary-card good"><small>ITC Carry Forward</small><b>₹{{ "%.2f"|format(gstr3b.itc_carry_forward) }}</b></div>
 </section>
@@ -22,7 +22,7 @@
 <h2>GSTR-1 Summary — Slab-wise ({{ bill_count }} bills)</h2>
 <div class="retail-table-wrap"><table class="retail-table">
 <thead><tr><th>Party</th><th>GST %</th><th>Bills</th><th class="acc-num">Taxable</th>
-<th class="acc-num">CGST</th><th class="acc-num">SGST</th><th class="acc-num">Kul GST</th><th class="acc-num">Invoice Total</th></tr></thead>
+<th class="acc-num">CGST</th><th class="acc-num">SGST</th><th class="acc-num">Total GST</th><th class="acc-num">Invoice Total</th></tr></thead>
 <tbody>
 {% for r in slab_rows %}<tr>
   <td><span class="acc-badge">{{ r.party_type }}</span></td><td>{{ r.tax_percent }}%</td>
@@ -32,7 +32,7 @@
   <td class="acc-num">{{ "%.2f"|format(r.sgst) }}</td>
   <td class="acc-num">{{ "%.2f"|format(r.tax_amount) }}</td>
   <td class="acc-num">{{ "%.2f"|format(r.total_amount) }}</td></tr>
-{% else %}<tr><td colspan="8">Is period mein item-wise sale bill nahi hai.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="8">No item-wise sale bills in this period.</td></tr>{% endfor %}
 </tbody></table></div>
 
 <h2>GSTR-3B Summary</h2>
@@ -41,12 +41,11 @@
 <tbody>
 <tr><td>Sale Taxable (ex-GST)</td><td class="acc-num">{{ "%.2f"|format(gstr3b.sale_taxable) }}</td></tr>
 <tr><td>Output GST</td><td class="acc-num">{{ "%.2f"|format(gstr3b.output_gst) }}</td></tr>
-<tr><td>Purchase Taxable (ex-GST, return ghata ke)</td><td class="acc-num">{{ "%.2f"|format(gstr3b.purchase_taxable) }}</td></tr>
-<tr><td>Input GST / ITC (return ghata ke)</td><td class="acc-num">{{ "%.2f"|format(gstr3b.input_gst) }}</td></tr>
+<tr><td>Purchase Taxable (ex-GST, after returns)</td><td class="acc-num">{{ "%.2f"|format(gstr3b.purchase_taxable) }}</td></tr>
+<tr><td>Input GST / ITC (after returns)</td><td class="acc-num">{{ "%.2f"|format(gstr3b.input_gst) }}</td></tr>
 <tr><td><b>Net GST Payable</b></td><td class="acc-num"><b>{{ "%.2f"|format(gstr3b.net_payable) }}</b></td></tr>
-<tr><td>ITC Carry Forward (agle mahine ke liye)</td><td class="acc-num">{{ "%.2f"|format(gstr3b.itc_carry_forward) }}</td></tr>
+<tr><td>ITC Carry Forward (to next month)</td><td class="acc-num">{{ "%.2f"|format(gstr3b.itc_carry_forward) }}</td></tr>
 </tbody></table></div>
-<p class="retail-note">Note: B2B wo customer jiska GST number master mein hai, baaki B2C.
-CGST/SGST aadha-aadha (intra-state) maana hai — customer ka state master mein nahi
-hai, isliye IGST alag nahi nikla. Slab summary item-wise bills se banti hai.</p>
+<p class="retail-note">Note: B2B = customer with a GST number in the master; others are B2C.
+CGST/SGST are split equally (intra-state); IGST is not shown separately.</p>
 {% endblock %}

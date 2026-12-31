@@ -17,128 +17,128 @@ from flask import (Blueprint, Response, flash, redirect, render_template,
 bp = Blueprint("public", __name__)
 
 SITE_NAME = "PortionOS"
-TAGLINE = "Restaurant store, stock aur staff — ek hi system mein"
+TAGLINE = "Restaurant store, stock and staff — in one system"
 
 FEATURES = [
     {"icon": "🚚", "title": "Stock Transfer (Issue)",
-     "text": "Store se department ko stock do — department hi customer hai. "
-             "Sale, issue, transfer aur indent ek hi flow, ek hi report."},
-    {"icon": "📥", "title": "Purchase / GRN Entry",
-     "text": "Supplier bill search karke item-by-item add karo. Batch, expiry, "
-             "free qty, scheme/cash discount, freight aur GST ke saath."},
+     "text": "Issue stock from the store to a Department (Customer). "
+             "Sale, issue, transfer and indent are one flow with one report."},
+    {"icon": "📥", "title": "Purchase Entry (GRN)",
+     "text": "Search the supplier bill and add items one by one, with batch, "
+             "expiry, free quantity, scheme/cash discount, freight and GST."},
     {"icon": "📦", "title": "Live Stock & Physical Count",
-     "text": "Har item ka live stock, low-stock alert, physical count mein "
-             "variance live dikhe — approve karte hi stock theek."},
-    {"icon": "🧾", "title": "Billing / POS + KOT",
-     "text": "Table-wise billing, KOT flow, split/merge bill, split payment, "
-             "hold/recall, reprint aur purana bill edit — stock khud adjust."},
+     "text": "Live stock for every item, low-stock alerts, and live variance "
+             "during physical counts — stock corrects on approval."},
+    {"icon": "🧾", "title": "Bill Entry / POS + KOT",
+     "text": "Table-wise billing, KOT flow, split/merge bills, split payments, "
+             "hold/recall, reprint and editing past bills — stock adjusts automatically."},
     {"icon": "👥", "title": "Staff, Attendance & Salary",
-     "text": "Staff master, bulk attendance, advance, salary calculation aur "
-             "printable salary slip — mahine ke aakhir ka kaam minutes mein."},
+     "text": "Staff master, bulk attendance, advances, salary calculation and "
+             "printable salary slips — month-end work in minutes."},
     {"icon": "🏢", "title": "Multi-Company + Master Login",
-     "text": "Kai companies ek system mein, har company ka data bilkul alag. "
-             "Master dashboard se company, membership aur feature switches."},
+     "text": "Multiple companies in one system, each company's data fully separate. "
+             "Manage companies, membership and feature switches from the master dashboard."},
     {"icon": "🔐", "title": "PIN Login",
-     "text": "Sirf company + 4-digit PIN. Staff ko lamba password yaad nahi "
-             "rakhna, galat PIN par auto-lock."},
+     "text": "Just company + 4-digit PIN. No long passwords for staff to remember, "
+             "with auto-lock after wrong PIN attempts."},
     {"icon": "📊", "title": "40+ Reports",
      "text": "Date-wise stock, department-wise issue, purchase history, "
-             "food-cost %, wastage, supplier/customer due — CSV aur print."},
+             "food-cost %, wastage and supplier/customer dues — CSV and print."},
     {"icon": "🧮", "title": "Accounts & GST",
-     "text": "Expense/income, cash book, P&L, GSTR summary aur Tally export. "
-             "Supplier aur customer ledger ek jagah."},
+     "text": "Expenses/income, cash book, P&L, GSTR summary and Tally export. "
+             "Supplier and customer ledgers in one place."},
 ]
 
 PLANS = [
-    {"name": "Starter", "price": "Custom quote", "note": "Ek outlet ke liye",
-     "points": ["Stock transfer + purchase + reports", "Department-wise issue",
-                "PIN login", "Mobile + PC dono par"]},
-    {"name": "Growth", "price": "Custom quote", "note": "Billing + staff ke saath",
-     "points": ["Starter ka sab kuch", "Billing/POS + KOT + tables",
+    {"name": "Starter", "price": "Custom quote", "note": "For a single outlet",
+     "points": ["Stock Transfer (Issue) + Purchase Entry (GRN) + reports",
+                "Department (Customer)-wise issue", "PIN login",
+                "Works on mobile and PC"]},
+    {"name": "Growth", "price": "Custom quote", "note": "With Bill Entry + staff",
+     "points": ["Everything in Starter", "Bill Entry/POS + KOT + tables",
                 "Staff, attendance, salary", "Accounts + GST + Tally export"],
      "featured": True},
     {"name": "Multi-Company", "price": "Custom quote",
-     "note": "Kai companies / outlets",
-     "points": ["Growth ka sab kuch", "Har company ka alag data",
+     "note": "Multiple companies / outlets",
+     "points": ["Everything in Growth", "Separate data for each company",
                 "Master dashboard + membership control",
                 "Per-company feature switches"]},
 ]
 
 FAQS = [
-    ("PortionOS kis ke liye hai?",
-     "Restaurant, hotel, cloud kitchen aur store owners/managers ke liye — "
-     "jahan store se kitchen/departments ko roz stock issue hota hai, "
-     "purchase aati hai aur hisaab rakhna padta hai."),
-    ("Department aur customer alag hain kya?",
-     "Nahi. PortionOS mein department hi customer hai — CHINES, INDIAN, "
-     "KITCHEN jaise departments ko hi stock transfer (issue) hota hai, "
-     "unhi ka outstanding aur report banta hai."),
-    ("Phone par chalega?",
-     "Haan, mobile-first design hai. Store manager phone se transfer, "
-     "purchase aur stock count kar sakta hai; PC par wahi data bade "
-     "screen par dikhta hai. App install (PWA) bhi ho sakta hai."),
-    ("Purana data / Excel se shuru kar sakte hain?",
-     "Haan. Items aur purchase Excel/CSV se load ho sakte hain, opening "
-     "stock daalkar turant kaam shuru ho sakta hai."),
-    ("Kai companies ek saath chal sakti hain?",
-     "Haan. Har company ka item list, stock aur users bilkul alag rehte "
-     "hain. Master login se sab companies ek jagah se manage hoti hain."),
-    ("Price kya hai?",
-     "Outlet aur modules ke hisaab se custom quote milta hai. Demo form "
-     "bharo, hum aapke kaam ke hisaab se sahi plan batayenge."),
+    ("Who is PortionOS for?",
+     "Restaurant, hotel, cloud kitchen and store owners/managers — where "
+     "stock is issued daily from the store to kitchens/departments, "
+     "purchases come in, and accounts must be kept."),
+    ("Are departments and customers different?",
+     "No. In PortionOS the Department (Customer) is the customer — "
+     "departments such as CHINES, INDIAN and KITCHEN receive Stock "
+     "Transfer (Issue), and their outstanding and reports are tracked."),
+    ("Does it work on a phone?",
+     "Yes, the design is mobile-first. A store manager can do transfers, "
+     "purchases and stock counts from a phone; the same data shows on a "
+     "PC. It can also be installed as an app (PWA)."),
+    ("Can we start from existing data / Excel?",
+     "Yes. Items and purchases can be loaded from Excel/CSV, and work can "
+     "start right away after adding opening stock."),
+    ("Can multiple companies run together?",
+     "Yes. Each company's item list, stock and users stay fully separate. "
+     "All companies are managed from one master login."),
+    ("What is the price?",
+     "Pricing is a custom quote based on outlets and modules. Fill in the "
+     "demo form and we will suggest the right plan for your work."),
 ]
 
 ARTICLES = [
     {"slug": "store-se-kitchen-stock-issue",
-     "title": "Store se kitchen ko stock issue: register se system tak",
+     "title": "Stock issue from store to kitchen: from register to system",
      "date": "2026-12-31",
-     "summary": "Roz ka issue register mein likhne se kya-kya chhoot jata hai, "
-                "aur ek hi transfer flow se report khud kaise banti hai.",
+     "summary": "What gets missed when daily issues are written in a register, "
+                "and how one transfer flow builds the report by itself.",
      "body": [
-         "Bahut si jagah store se kitchen ko samaan register mein likhkar "
-         "diya jata hai. Problem tab aati hai jab mahine ke aakhir mein "
-         "poochha jaye: kis department ko kitna gaya? Register ke panne "
-         "palatne padte hain, aur sale, issue, indent alag-alag naam se "
-         "likha ho to total kabhi milta hi nahi.",
-         "PortionOS mein ye sab ek hi cheez hai: Stock Transfer (Issue). "
-         "Department select karo, item search karke qty daalo, save karo — "
-         "stock ghat gaya, department ke naam record ban gaya, aur report "
-         "mein wahi entry date ke saath dikhne lagi.",
-         "Iska fayda sirf report nahi hai. Low stock pehle dikhta hai, "
-         "purchase ka order andaze se nahi data se banta hai, aur kis "
-         "department ka kharcha zyada hai ye saaf nazar aata hai."]},
+         "In many places, goods from the store to the kitchen are written in a "
+         "register. The problem comes at month-end: how much went to which "
+         "department? Pages have to be turned, and if sale, issue and indent "
+         "are written under different names, the total never matches.",
+         "In PortionOS all of this is one thing: Stock Transfer (Issue). "
+         "Select the Department (Customer), search the item, enter the "
+         "quantity and save — stock updates, the record is created in the "
+         "department's name, and the entry appears in the report with its date.",
+         "The benefit is not only the report. Low stock shows early, purchase "
+         "orders are made from data instead of guesswork, and it is clear "
+         "which department spends the most."]},
     {"slug": "physical-stock-count-variance",
-     "title": "Physical stock count mein variance ka matlab",
+     "title": "What variance in a physical stock count means",
      "date": "2026-12-31",
-     "summary": "System stock aur asal stock ka farak chori hi nahi hota — "
-                "count sahi tareeke se karne par asal wajah dikhti hai.",
+     "summary": "A gap between system stock and actual stock is not always "
+                "theft — counting the right way shows the real reason.",
      "body": [
-         "System mein 40 kg atta dikh raha hai, godown mein 36 kg hai. "
-         "Ye 4 kg ka farak wastage ho sakta hai, galat issue entry ho "
-         "sakti hai, ya bina likhe diya gaya samaan. Bina count ke ye "
-         "farak badhta rehta hai aur purchase ka hisaab bigad jata hai.",
-         "Sahi tareeka: saare items ka count ek saath bharo, variance "
-         "live dekho, bade farak wale items dobara check karo, phir "
-         "approve karo. Approve karte hi stock asal ke barabar ho jata "
-         "hai aur ledger mein wajah ke saath record reh jata hai.",
-         "PortionOS ka physical count bilkul aise hi chalta hai — 0 count "
-         "bhi ek asal jawab hai, woh ignore nahi hota."]},
+         "The system shows 40 kg of flour; the store has 36 kg. That 4 kg gap "
+         "could be wastage, a wrong issue entry, or goods given without "
+         "being recorded. Without counting, the gap keeps growing and "
+         "purchase accounts go wrong.",
+         "The right way: enter counts for all items together, watch the "
+         "variance live, recheck items with large gaps, then approve. On "
+         "approval, stock matches the actual count and the ledger keeps a "
+         "record with the reason.",
+         "The PortionOS physical count works exactly this way — a count of 0 "
+         "is also a real answer and is not ignored."]},
     {"slug": "staff-salary-attendance",
-     "title": "Attendance se salary slip tak, bina Excel jhanjhat",
+     "title": "From attendance to salary slip, without Excel hassle",
      "date": "2026-12-31",
-     "summary": "Present, absent, half-day, advance aur overtime — salary "
-                "ka hisaab haath se karne mein galti pakki hai.",
+     "summary": "Present, absent, half-day, advances and overtime — doing "
+                "salary calculations by hand is bound to cause mistakes.",
      "body": [
-         "Mahine ke aakhir mein har staff ki haziri ginna, advance kaatna, "
-         "overtime jodna — ye kaam Excel mein ghanton leta hai aur ek "
-         "galti par staff ka bharosa hil jata hai.",
-         "Agar attendance roz system mein lage, to salary calculation "
-         "khud ho jati hai: present days, half-day, leave, overtime, "
-         "advance auto-cut aur net payable. Slip print karke de do, "
-         "hisaab saaf.",
-         "PortionOS mein staff master, bulk attendance, advance entry aur "
-         "salary slip ek hi jagah hain — store ke kaam ke saath juda hua, "
-         "alag software nahi."]},
+         "At month-end, counting every staff member's attendance, deducting "
+         "advances and adding overtime takes hours in Excel — and one "
+         "mistake shakes staff trust.",
+         "If attendance is marked in the system daily, salary calculation "
+         "happens by itself: present days, half-days, leave, overtime, "
+         "advance deduction and net payable. Print the slip and hand it "
+         "over — accounts clear.",
+         "In PortionOS, the staff master, bulk attendance, advance entry and "
+         "salary slip are in one place — connected with store work, not "
+         "separate software."]},
 ]
 
 
@@ -181,40 +181,41 @@ def article(slug):
             return render_template("public_article.html",
                                    **_ctx("blog", article=art))
     return render_template("public_legal.html", **_ctx(
-        "404", heading="Page nahi mila",
-        paragraphs=["Ye page maujood nahi hai. Home par wapas jao."])), 404
+        "404", heading="Page not found",
+        paragraphs=["This page does not exist. Please return to Home."])), 404
 
 
 @bp.route("/privacy")
 def privacy():
     return render_template("public_legal.html", **_ctx(
         "privacy", heading="Privacy Policy", paragraphs=[
-            "PortionOS aapki company ka data (items, stock, bills, staff) "
-            "sirf aapke account ke liye rakhta hai. Har company ka data "
-            "doosri company se bilkul alag rehta hai.",
-            "Demo form mein di gayi jaankari (naam, phone, business) sirf "
-            "aapse sampark karne ke liye use hoti hai. Hum ye jaankari "
-            "kisi teesri party ko bechte nahi hain.",
-            "Password aur PIN hashed roop mein save hote hain — asal "
-            "password kahin plain text mein nahi rakha jata.",
-            "Apna data export ya delete karwana ho to demo/contact form se "
-            "batao, hum madad karenge."]))
+            "PortionOS keeps your company's data (items, stock, bills, staff) "
+            "only for your account. Each company's data stays fully "
+            "separate from other companies.",
+            "Details given in the demo form (name, phone, business) are used "
+            "only to contact you. We do not sell this information to any "
+            "third party.",
+            "Passwords and PINs are stored hashed — the actual password is "
+            "never kept in plain text.",
+            "To export or delete your data, contact us through the demo/contact "
+            "form and we will help."]))
 
 
 @bp.route("/terms")
 def terms():
     return render_template("public_legal.html", **_ctx(
         "terms", heading="Terms of Use", paragraphs=[
-            "PortionOS ek software service hai. Account ka sahi istemal, "
-            "apne users aur unke PIN/password ki suraksha aapki zimmedari hai.",
-            "Membership plan aur uski avadhi master dashboard se tay hoti "
-            "hai. Plan khatm ya account block hone par login band ho sakta "
-            "hai, data delete nahi hota.",
-            "Software 'jaisa hai' aadhar par diya jata hai. Hum data ki "
-            "suraksha aur backup ki poori koshish karte hain, phir bhi "
-            "samay-samay par apna data export karke rakhna samajhdari hai.",
-            "Galat istemal, doosri company ke data tak pahunchne ki koshish "
-            "ya system ko nuksan pahunchane par account band kiya ja sakta hai."]))
+            "PortionOS is a software service. Proper use of the account and the "
+            "security of your users and their PINs/passwords are your "
+            "responsibility.",
+            "The membership plan and its period are set from the master "
+            "dashboard. If the plan ends or the account is blocked, login "
+            "may stop; data is not deleted.",
+            "The software is provided on an 'as is' basis. We make every effort "
+            "to protect and back up data, but exporting your data from time "
+            "to time is still advisable.",
+            "Misuse, attempts to access another company's data, or harming the "
+            "system may lead to the account being closed."]))
 
 
 def _save_lead(name, phone, business, city, message):
@@ -253,14 +254,14 @@ def demo():
         city = request.form.get("city", "").strip()
         message = request.form.get("message", "").strip()
         if len(name) < 2 or len(phone) < 10:
-            flash("Naam aur sahi mobile number daalo, phir bhejo.")
+            flash("Enter your name and a valid mobile number, then send.")
             return render_template("public_demo.html", **_ctx(
                 "demo", form=request.form)), 400
         try:
             _save_lead(name[:150], phone[:30], business[:200],
                        city[:100], message[:2000])
         except Exception:
-            flash("Abhi form save nahi ho paya. Thodi der baad phir try karo.")
+            flash("The form could not be saved. Please try again shortly.")
             return render_template("public_demo.html", **_ctx(
                 "demo", form=request.form)), 503
         return redirect(url_for("public.demo", sent=1))

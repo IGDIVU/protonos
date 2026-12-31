@@ -28,8 +28,8 @@ function saleLineRefresh(row) {
   var over = qty > data.stock;
   box.className = 'live-stock' + (over ? ' over' : (left <= 0 && qty > 0 ? ' low' : ' ok'));
   box.textContent = 'Stock: ' + data.stock + ' ' + data.unit +
-    (qty > 0 ? ' · Transfer ke baad bachega: ' + left + ' ' + data.unit : '') +
-    (over ? ' ⚠️ Stock se zyada hai!' : '');
+    (qty > 0 ? ' · Left after transfer: ' + left + ' ' + data.unit : '') +
+    (over ? ' ⚠️ More than available stock!' : '');
   return over;
 }
 function refreshSale() {

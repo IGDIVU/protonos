@@ -54,7 +54,7 @@
 </main>
 <div class="no-print" style="margin:1rem;display:flex;gap:.6rem;flex-wrap:wrap;">
     <button class="retail-btn" onclick="window.print()">🖨️ Print</button>
-    <a class="retail-btn secondary" href="/store/grn/new">📥 Nayi Purchase Entry</a>
+    <a class="retail-btn secondary" href="/store/grn/new">📥 New Purchase Entry (GRN)</a>
   </div>
 {% if request.args.get("print") %}<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),400));</script>{% endif %}
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>

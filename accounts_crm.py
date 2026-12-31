@@ -71,9 +71,9 @@ def gst_breakdown(taxable_amount, gst_percent, inter_state=False):
     taxable = dec(taxable_amount, "taxable amount")
     percent = dec(gst_percent, "GST percent")
     if taxable < 0:
-        raise ValueError("Taxable amount negative nahi ho sakta.")
+        raise ValueError("Taxable amount cannot be negative.")
     if not Decimal("0") <= percent <= Decimal("100"):
-        raise ValueError("GST percent 0 se 100 ke beech hona chahiye.")
+        raise ValueError("GST percent must be between 0 and 100.")
     gst = money(taxable * percent / Decimal("100"))
     if inter_state:
         cgst = sgst = Decimal("0.00")
@@ -149,39 +149,39 @@ def coupon_discount(coupon, bill_amount, today=None):
               "final_amount": money(bill) if bill > 0 else Decimal("0.00"),
               "message": ""}
     if bill <= 0:
-        result["message"] = "Bill amount pehle daalo."
+        result["message"] = "Enter the bill amount first."
         return result
     if not coupon:
-        result["message"] = "Ye coupon code nahi mila."
+        result["message"] = "Coupon code not found."
         return result
     if not coupon.get("is_active", True):
-        result["message"] = "Ye coupon band hai."
+        result["message"] = "This coupon is inactive."
         return result
     today = _as_date(today) or date.today()
     valid_from, valid_to = _as_date(coupon.get("valid_from")), _as_date(coupon.get("valid_to"))
     if valid_from and today < valid_from:
-        result["message"] = f"Ye coupon {valid_from.isoformat()} se chalega."
+        result["message"] = f"This coupon is valid from {valid_from.isoformat()}."
         return result
     if valid_to and today > valid_to:
-        result["message"] = "Ye coupon expire ho gaya hai."
+        result["message"] = "This coupon has expired."
         return result
     min_bill = dec(coupon.get("min_bill"), "minimum bill")
     if bill < min_bill:
-        result["message"] = f"Is coupon ke liye kam se kam ₹{min_bill:.0f} ka bill chahiye."
+        result["message"] = f"This coupon needs a bill of at least ₹{min_bill:.0f}."
         return result
     usage_limit = int(coupon.get("usage_limit") or 0)
     if usage_limit and int(coupon.get("used_count") or 0) >= usage_limit:
-        result["message"] = "Is coupon ki limit poori ho gayi hai."
+        result["message"] = "This coupon has reached its usage limit."
         return result
     value = dec(coupon.get("discount_value"), "discount")
     if value <= 0:
-        result["message"] = "Coupon par discount set nahi hai."
+        result["message"] = "No discount is set on this coupon."
         return result
     if str(coupon.get("discount_type") or "PERCENT").upper() == "FLAT":
         discount = min(value, bill)
     else:
         if value > 100:
-            result["message"] = "Coupon percent galat set hai (100 se zyada)."
+            result["message"] = "Coupon percent is set incorrectly (above 100)."
             return result
         discount = bill * value / Decimal("100")
         max_discount = dec(coupon.get("max_discount"), "maximum discount")
@@ -190,7 +190,7 @@ def coupon_discount(coupon, bill_amount, today=None):
     discount = money(min(discount, bill))
     result.update(valid=True, discount=discount,
                   final_amount=money(bill - discount),
-                  message=f"Coupon lag gaya — ₹{discount:.2f} discount.")
+                  message=f"Coupon applied — ₹{discount:.2f} discount.")
     return result
 
 
@@ -226,7 +226,7 @@ def allocate_fifo(grns, amount):
     """
     remaining = money(dec(amount, "payment amount"))
     if remaining <= 0:
-        raise ValueError("Payment amount zero se zyada hona chahiye.")
+        raise ValueError("Payment amount must be above zero.")
     allocations = []
     for grn in grns or []:
         if remaining <= 0:
@@ -334,21 +334,21 @@ def _csv_response(headers, rows, filename):
 def _positive_amount(raw, field="amount"):
     amount = money(dec(raw, field))
     if amount <= 0:
-        raise ValueError(f"{field.capitalize()} zero se zyada hona chahiye.")
+        raise ValueError(f"{field.capitalize()} must be above zero.")
     return amount
 
 
 def _mode(raw, default="CASH"):
     mode = str(raw or default).strip().upper()
     if mode not in PAYMENT_MODES:
-        raise ValueError("Payment mode sahi chuno (Cash/UPI/Card/Bank).")
+        raise ValueError("Select a valid payment mode (Cash/UPI/Card/Bank).")
     return mode
 
 
 def _form_date(raw):
     parsed = _as_date(raw)
     if raw and not parsed:
-        raise ValueError("Date sahi daalo.")
+        raise ValueError("Enter a valid date.")
     return parsed or date.today()
 
 
@@ -382,7 +382,7 @@ def expenses():
             if request.form.get("action") == "category":
                 name = str(request.form.get("category_name") or "").strip()
                 if not name:
-                    raise ValueError("Category ka naam daalo.")
+                    raise ValueError("Enter a category name.")
                 code = resolve_master_code(cur, "expense_categories", cid,
                                            request.form.get("code", ""))
                 cur.execute("""INSERT INTO expense_categories (company_id,code,name)
@@ -391,11 +391,11 @@ def expenses():
                             (cid, code, name[:100]))
                 cat_id = cur.fetchone()[0]
                 audit(cur, user, "CREATE", "expense_categories", cat_id, name)
-                flash(f"Category '{name}' ready hai.")
+                flash(f"Category '{name}' is ready.")
             else:
                 entry_type = str(request.form.get("entry_type") or "EXPENSE").upper()
                 if entry_type not in ("EXPENSE", "INCOME"):
-                    raise ValueError("Entry type Expense ya Income hona chahiye.")
+                    raise ValueError("Entry type must be Expense or Income.")
                 amount = _positive_amount(request.form.get("amount"))
                 category_id = request.form.get("category_id") or None
                 category_name = str(request.form.get("category_name") or "").strip()
@@ -405,7 +405,7 @@ def expenses():
                                 (int(category_id), cid))
                     row = cur.fetchone()
                     if not row:
-                        raise ValueError("Ye category is company ki nahi hai.")
+                        raise ValueError("This category does not belong to this company.")
                     category_id, category_name = row
                 elif category_name:
                     code = resolve_master_code(cur, "expense_categories",
@@ -433,7 +433,7 @@ def expenses():
                 entry_id = cur.fetchone()[0]
                 audit(cur, user, "CREATE", "expense_entries", entry_id,
                       f"{entry_type} {category_name} ₹{amount}")
-                flash("Entry save ho gayi. ✅")
+                flash("Entry saved. ✅")
             conn.commit()
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -774,8 +774,8 @@ def gst_summary():
                 ["Particulars", "Amount (₹)"],
                 [["Sale Taxable (ex-GST)", gstr3b["sale_taxable"]],
                  ["Output GST", gstr3b["output_gst"]],
-                 ["Purchase Taxable (ex-GST, return ghata ke)", gstr3b["purchase_taxable"]],
-                 ["Input GST (ITC, return ghata ke)", gstr3b["input_gst"]],
+                 ["Purchase Taxable (ex-GST, after returns)", gstr3b["purchase_taxable"]],
+                 ["Input GST (ITC, after returns)", gstr3b["input_gst"]],
                  ["Net GST Payable", gstr3b["net_payable"]],
                  ["ITC Carry Forward", gstr3b["itc_carry_forward"]]],
                 f"gstr3b-summary-{date_from}-to-{date_to}.csv")
@@ -959,7 +959,7 @@ def supplier_payment():
                         (supplier_id, cid))
             supplier = cur.fetchone()
             if not supplier:
-                raise ValueError("Supplier sahi chuno — ye is company ka nahi hai.")
+                raise ValueError("Select a valid supplier — it does not belong to this company.")
             payment_date = _form_date(request.form.get("payment_date"))
             mode = _mode(request.form.get("payment_mode"), "BANK")
             reference = (request.form.get("reference") or "").strip()[:100] or None
@@ -993,9 +993,9 @@ def supplier_payment():
             audit(cur, user, "CREATE", "supplier_payments", payment_id,
                   f"{supplier[1]} ₹{amount} {mode}, {len(allocations)} GRN FIFO")
             conn.commit()
-            msg = f"{supplier[1]} ko ₹{amount:.2f} payment save ho gaya. Bacha due: ₹{outstanding:.2f}."
+            msg = f"Payment of ₹{amount:.2f} to {supplier[1]} saved. Balance due: ₹{outstanding:.2f}."
             if advance > 0:
-                msg += f" ₹{advance:.2f} advance mein raha (koi GRN due nahi bacha)."
+                msg += f" ₹{advance:.2f} kept as advance (no GRN due left)."
             flash(msg)
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -1033,7 +1033,7 @@ def supplier_detail(supplier_id):
     try:
         dues = _supplier_dues(cur, cid, supplier_id)
         if not dues:
-            flash("Supplier nahi mila.")
+            flash("Supplier not found.")
             return redirect(url_for("accounts.supplier_ledger"))
         cur.execute("""SELECT id,COALESCE(invoice_date,grn_date) AS grn_date,
                               invoice_no,invoice_amount,paid_amount,payment_status
@@ -1117,11 +1117,11 @@ def customer_detail(customer_id):
                         (customer_id, cid))
             row = cur.fetchone()
             if not row:
-                raise ValueError("Department (Customer) nahi mila.")
+                raise ValueError("Department (Customer) not found.")
             amount = _positive_amount(request.form.get("amount"))
             entry_kind = str(request.form.get("entry_kind") or "PAYMENT").upper()
             if entry_kind not in ("PAYMENT", "DUE"):
-                raise ValueError("Entry type sahi chuno.")
+                raise ValueError("Select a valid entry type.")
             mode = _mode(request.form.get("payment_mode"))
             remarks = (request.form.get("remarks") or "").strip()[:200]
             outstanding = money(row[2])
@@ -1148,7 +1148,7 @@ def customer_detail(customer_id):
             audit(cur, user, "CREATE", "customer_ledger", ledger_id,
                   f"{row[1]} {entry_kind} ₹{amount} {mode}")
             conn.commit()
-            flash(f"{row[1]} ki entry save ho gayi. Ab due: ₹{new_outstanding:.2f}.")
+            flash(f"Entry for {row[1]} saved. Due now: ₹{new_outstanding:.2f}.")
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
         finally:
@@ -1166,7 +1166,7 @@ def customer_detail(customer_id):
                     (customer_id, cid))
         rows = rows_to_dicts(cur)
         if not rows:
-            flash("Department (Customer) nahi mila.")
+            flash("Department (Customer) not found.")
             return redirect(url_for("accounts.customer_ledger"))
         customer = rows[0]
         cur.execute("""SELECT id,entry_date,entry_type,debit,credit,
@@ -1209,27 +1209,27 @@ def coupons():
                             (coupon_id, cid))
                 row = cur.fetchone()
                 if not row:
-                    raise ValueError("Coupon nahi mila.")
+                    raise ValueError("Coupon not found.")
                 audit(cur, user, "UPDATE", "coupons", coupon_id,
                       f"{row[0]} {'ON' if row[1] else 'OFF'}")
-                flash(f"Coupon {row[0]} {'chalu' if row[1] else 'band'} kar diya.")
+                flash(f"Coupon {row[0]} {'activated' if row[1] else 'deactivated'}.")
             else:
                 code = str(request.form.get("code") or "").strip().upper()
                 if not code or len(code) > 40:
-                    raise ValueError("Coupon code daalo (40 akshar tak).")
+                    raise ValueError("Enter a coupon code (up to 40 characters).")
                 discount_type = str(request.form.get("discount_type") or "PERCENT").upper()
                 if discount_type not in ("PERCENT", "FLAT"):
-                    raise ValueError("Discount type Percent ya Flat rakho.")
+                    raise ValueError("Discount type must be Percent or Flat.")
                 value = _positive_amount(request.form.get("discount_value"), "discount")
                 if discount_type == "PERCENT" and value > 100:
-                    raise ValueError("Percent discount 100 se zyada nahi ho sakta.")
+                    raise ValueError("Percent discount cannot exceed 100.")
                 valid_from = _as_date(request.form.get("valid_from"))
                 valid_to = _as_date(request.form.get("valid_to"))
                 if valid_from and valid_to and valid_from > valid_to:
-                    raise ValueError("Valid-from date, valid-to se pehle honi chahiye.")
+                    raise ValueError("Valid-from date must be before the valid-to date.")
                 usage_limit = int(dec(request.form.get("usage_limit"), "usage limit"))
                 if usage_limit < 0:
-                    raise ValueError("Usage limit negative nahi ho sakta.")
+                    raise ValueError("Usage limit cannot be negative.")
                 cur.execute("""INSERT INTO coupons
                     (company_id,code,title,discount_type,discount_value,min_bill,
                      max_discount,valid_from,valid_to,usage_limit)
@@ -1243,7 +1243,7 @@ def coupons():
                 coupon_id = cur.fetchone()[0]
                 audit(cur, user, "CREATE", "coupons", coupon_id,
                       f"{code} {discount_type} {value}")
-                flash(f"Coupon {code} ban gaya. 🎟️")
+                flash(f"Coupon {code} created. 🎟️")
             conn.commit()
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -1272,17 +1272,17 @@ def coupon_validate():
     user = require(roles=ADMIN_STORE, perm="crm_loyalty", module="crm_loyalty")
     if not user:
         return jsonify({"ok": False, "valid": False,
-                        "message": "Pehle login karo."}), 401
+                        "message": "Please log in first."}), 401
     data = request.get_json(silent=True) or request.form
     code = str(data.get("code") or "").strip().upper()
     try:
         bill_amount = dec(data.get("bill_amount", data.get("amount")), "bill amount")
     except ValueError:
         return jsonify({"ok": False, "valid": False,
-                        "message": "Bill amount sahi daalo."}), 400
+                        "message": "Enter a valid bill amount."}), 400
     if not code:
         return jsonify({"ok": False, "valid": False,
-                        "message": "Coupon code daalo."}), 400
+                        "message": "Enter a coupon code."}), 400
     conn = get_db(); cur = conn.cursor()
     try:
         cur.execute("""SELECT id,code,title,discount_type,discount_value,min_bill,
@@ -1363,7 +1363,7 @@ def loyalty_adjust():
         kind = str(request.form.get("kind") or "points").lower()
         direction = str(request.form.get("direction") or "add").lower()
         if kind not in ("points", "wallet") or direction not in ("add", "redeem"):
-            raise ValueError("Points/Wallet aur Add/Redeem sahi chuno.")
+            raise ValueError("Select Points/Wallet and Add/Redeem correctly.")
         amount = _positive_amount(request.form.get("amount"))
         remarks = (request.form.get("remarks") or "").strip()[:200]
         cur.execute("""SELECT id,name,COALESCE(loyalty_points,0),
@@ -1372,35 +1372,35 @@ def loyalty_adjust():
                     (customer_id, cid))
         row = cur.fetchone()
         if not row:
-            raise ValueError("Department (Customer) nahi mila — ye is company ka nahi hai.")
+            raise ValueError("Department (Customer) not found — it does not belong to this company.")
         _, name, points, wallet = row[0], row[1], int(row[2]), money(row[3])
         sign = 1 if direction == "add" else -1
         if kind == "points":
             change = int(amount) * sign
             if change == 0:
-                raise ValueError("Points poori sankhya mein daalo (1, 10, 50...).")
+                raise ValueError("Enter points as a whole number (1, 10, 50...).")
             new_points = points + change
             if new_points < 0:
-                raise ValueError(f"{name} ke paas sirf {points} points hain, itne redeem nahi honge.")
+                raise ValueError(f"{name} has only {points} points — cannot redeem that many.")
             cur.execute("""UPDATE departments SET loyalty_points=%s
                            WHERE id=%s AND company_id=%s""",
                         (new_points, customer_id, cid))
             note = (f"Points {'add' if sign > 0 else 'redeem'} {abs(change)}"
                     + (f" · {remarks}" if remarks else ""))
-            flash(f"{name}: ab {new_points} points. ⭐")
+            flash(f"{name}: {new_points} points now. ⭐")
         else:
             change = 0
             new_points = points
             new_wallet = money(wallet + amount * sign)
             if new_wallet < 0:
-                raise ValueError(f"{name} ke wallet mein sirf ₹{wallet:.2f} hai.")
+                raise ValueError(f"{name}'s wallet balance is only ₹{wallet:.2f}.")
             cur.execute("""UPDATE departments SET wallet_balance=%s
                            WHERE id=%s AND company_id=%s""",
                         (new_wallet, customer_id, cid))
             note = (f"Wallet {'add' if sign > 0 else 'redeem'} ₹{amount:.2f} "
                     f"(balance ₹{new_wallet:.2f})"
                     + (f" · {remarks}" if remarks else ""))
-            flash(f"{name}: wallet balance ab ₹{new_wallet:.2f}. 👛")
+            flash(f"{name}: wallet balance is now ₹{new_wallet:.2f}. 👛")
         cur.execute("""INSERT INTO loyalty_transactions
             (company_id,department_id,points_change,balance_after,remarks)
             VALUES (%s,%s,%s,%s,%s) RETURNING id""",
@@ -1435,17 +1435,15 @@ def birthdays():
                         (customer_id, cid))
             row = cur.fetchone()
             if not row:
-                raise ValueError("Department (Customer) nahi mila.")
+                raise ValueError("Department (Customer) not found.")
             if not (row[2] or "").strip():
-                raise ValueError(f"{row[1]} ka phone number master mein nahi hai.")
+                raise ValueError(f"{row[1]} has no phone number in the master.")
             if occasion == "Birthday":
-                message = (f"Namaste {row[1]} ji! 🎂 Janamdin ki bahut-bahut "
-                           "shubhkamnaye. Aapke khaas din par humari taraf se "
-                           "dher saari khushiyan — jald milte hain!")
+                message = (f"Hello {row[1]}! 🎂 Happy Birthday! "
+                           "Wishing you a wonderful day — see you soon!")
             else:
-                message = (f"Namaste {row[1]} ji! 💐 Anniversary ki bahut-bahut "
-                           "shubhkamnaye. Aap dono hamesha khush rahein — "
-                           "jald milte hain!")
+                message = (f"Hello {row[1]}! 💐 Happy Anniversary! "
+                           "Wishing you both happiness always — see you soon!")
             cur.execute("""INSERT INTO message_queue
                 (company_id,channel,recipient,message,status)
                 VALUES (%s,'WHATSAPP',%s,%s,'QUEUED') RETURNING id""",
@@ -1454,7 +1452,7 @@ def birthdays():
             audit(cur, user, "CREATE", "message_queue", queue_id,
                   f"{occasion} wish: {row[1]}")
             conn.commit()
-            flash(f"{row[1]} ke liye WhatsApp message queue mein daal diya. 💬")
+            flash(f"WhatsApp message for {row[1]} queued. 💬")
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
         finally:
@@ -1487,7 +1485,7 @@ def birthdays():
 # key -> (title, description, headers, sql, param_kind)
 ADVANCED_REPORTS = {
     "hourly-sale": (
-        "Hourly Sale (ghante-wise)", "Kis ghante mein kitni sale hoti hai — staff planning ke liye.",
+        "Hourly Sale", "Sales by hour — useful for staff planning.",
         ["Hour", "Bills", "Sale (₹)", "Avg Bill (₹)"],
         """SELECT EXTRACT(HOUR FROM created_at)::int AS hour, COUNT(*),
                   COALESCE(SUM(total_amount),0),
@@ -1496,9 +1494,9 @@ ADVANCED_REPORTS = {
              AND bill_type IN ('SALE','TRANSFER') AND bill_date BETWEEN %s AND %s
            GROUP BY 1 ORDER BY 1""", "range"),
     "category-sale": (
-        "Category-wise Sale", "Kaunsi category kitna bechti hai.",
+        "Category-wise Sale", "Sales by category.",
         ["Category", "Qty Sold", "Sale (₹)", "GST (₹)"],
-        """SELECT COALESCE(ic.name, i.category, 'Bina Category'), SUM(sbi.qty),
+        """SELECT COALESCE(ic.name, i.category, 'No Category'), SUM(sbi.qty),
                   COALESCE(SUM(sbi.line_total),0), COALESCE(SUM(sbi.tax_amount),0)
            FROM sales_bill_items sbi
            JOIN sales_bills b ON b.id=sbi.bill_id
@@ -1509,7 +1507,7 @@ ADVANCED_REPORTS = {
              AND b.bill_date BETWEEN %s AND %s
            GROUP BY 1 ORDER BY 3 DESC""", "range"),
     "top-items": (
-        "Top Items (sabse zyada bikne wale)", "Sale value ke hisaab se top 50 item.",
+        "Top Items", "Top 50 items by sale value.",
         ["Item", "Category", "Qty Sold", "Bills", "Sale (₹)"],
         """SELECT i.name, COALESCE(i.category,'-'), SUM(sbi.qty),
                   COUNT(DISTINCT b.id), COALESCE(SUM(sbi.line_total),0)
@@ -1520,8 +1518,8 @@ ADVANCED_REPORTS = {
              AND b.bill_date BETWEEN %s AND %s
            GROUP BY i.id,i.name,i.category ORDER BY 5 DESC LIMIT 50""", "range"),
     "slow-movers": (
-        "Slow Movers (30 din se no sale)", "To-date se 30 din peeche tak jo item bika hi nahi — stock phasa hai.",
-        ["Item", "Category", "Stock", "Last Sale", "Din Bina Sale", "Stock Value (₹)"],
+        "Slow Movers (no sale in 30 days)", "Items with no sale in the 30 days up to the to-date.",
+        ["Item", "Category", "Stock", "Last Sale", "Days Without Sale", "Stock Value (₹)"],
         """SELECT i.name, COALESCE(i.category,'-'), COALESCE(s.qty,0),
                   MAX(b.bill_date),
                   CASE WHEN MAX(b.bill_date) IS NULL THEN NULL
@@ -1541,9 +1539,9 @@ ADVANCED_REPORTS = {
                OR MAX(b.bill_date) < (%s::date - INTERVAL '30 days')
            ORDER BY 6 DESC, i.name LIMIT 500""", "slow"),
     "department-consumption": (
-        "Department Consumption", "Kitchen/department ko kitna maal gaya (issue/transfer).",
+        "Department Consumption", "Stock issued/transferred to kitchen/departments.",
         ["Department", "Entries", "Qty Out", "Value (₹)"],
-        """SELECT COALESCE(d.name,'Bina Department'), COUNT(*),
+        """SELECT COALESCE(d.name,'No Department'), COUNT(*),
                   COALESCE(SUM(-sl.qty_change),0),
                   COALESCE(SUM(COALESCE(ABS(sl.amount),
                                -sl.qty_change*COALESCE(sl.rate,0))),0)
@@ -1555,7 +1553,7 @@ ADVANCED_REPORTS = {
              AND sl.created_at::date BETWEEN %s AND %s
            GROUP BY d.name ORDER BY 4 DESC""", "range"),
     "food-cost": (
-        "Food Cost %", "Overall purchase/sale % + recipe-wise cost (avg_cost se approx).",
+        "Food Cost %", "Overall purchase/sale % + recipe-wise cost (approx. from avg_cost).",
         ["Type", "Name", "Sale / Selling Price (₹)", "Purchase / Recipe Cost (₹)", "Food Cost %", "Note"],
         """SELECT * FROM (
              SELECT 'Overall (period)'::text AS type, 'Purchase / Sale'::text AS name,
@@ -1575,7 +1573,7 @@ ADVANCED_REPORTS = {
                     COALESCE(SUM(ri.qty * CASE WHEN COALESCE(i.avg_cost,0)>0
                                                 THEN i.avg_cost
                                                 ELSE COALESCE(i.purchase_price,0) END),0)::numeric,
-                    NULL::numeric, 'Recipe cost avg_cost se approx'
+                    NULL::numeric, 'Recipe cost approx. from avg_cost'
              FROM recipes r
              LEFT JOIN recipe_items ri ON ri.recipe_id=r.id
              LEFT JOIN items i ON i.id=ri.item_id
@@ -1585,7 +1583,7 @@ ADVANCED_REPORTS = {
            ORDER BY CASE WHEN type LIKE 'Overall%%' THEN 0 ELSE 1 END, name""",
         "food"),
     "wastage-percent": (
-        "Wastage % (item-wise)", "Purchase value ke muqable kitna wastage hua.",
+        "Wastage % (item-wise)", "Wastage compared with purchase value.",
         ["Item", "Wastage Qty", "Wastage Value (₹)", "Purchase Qty",
          "Purchase Value (₹)", "Wastage %"],
         """SELECT i.name, COALESCE(w.qty,0), COALESCE(w.value,0),
@@ -1609,7 +1607,7 @@ ADVANCED_REPORTS = {
            WHERE i.company_id=%s AND COALESCE(w.qty,0)>0
            ORDER BY 6 DESC, 3 DESC LIMIT 500""", "wastage"),
     "supplier-due": (
-        "Supplier Due", "Kis supplier ko kitna dena bacha hai (opening + GRN - return - payment).",
+        "Supplier Due", "Amount payable to each supplier (opening + GRN − returns − payments).",
         ["Supplier", "Phone", "Opening (₹)", "GRN Total (₹)", "Returns (₹)",
          "Payments (₹)", "Outstanding (₹)"],
         _SUPPLIER_DUE_SQL.replace(
@@ -1619,7 +1617,7 @@ ADVANCED_REPORTS = {
         + " ORDER BY outstanding DESC, s.name",
         "supplier_due"),
     "customer-due": (
-        "Department (Customer) Due", "Kis department (customer) se kitna lena bacha hai.",
+        "Department (Customer) Due", "Amount receivable from each department (customer).",
         ["Code", "Department (Customer)", "Phone", "Credit Limit (₹)", "Outstanding (₹)",
          "Wallet (₹)", "Points"],
         """SELECT code,name,COALESCE(phone,incharge_phone),credit_limit,COALESCE(outstanding,0),
@@ -1628,7 +1626,7 @@ ADVANCED_REPORTS = {
              AND COALESCE(outstanding,0)<>0
            ORDER BY outstanding DESC""", "company"),
     "staff-cost": (
-        "Staff Cost (salary slips se)", "Mahine-wise salary kharcha slip ke hisaab se.",
+        "Staff Cost (from salary slips)", "Monthly salary cost from slips.",
         ["Staff", "Period", "Present Days", "Gross (₹)", "Overtime (₹)",
          "Deductions (₹)", "Net Payable (₹)", "Status", "Paid Date"],
         """SELECT COALESCE(st.name,'Staff #' || ss.staff_id),
@@ -1642,7 +1640,7 @@ ADVANCED_REPORTS = {
                  BETWEEN date_trunc('month',%s::date)::date AND %s
            ORDER BY ss.period_year,ss.period_month,st.name""", "range"),
     "payment-mode-summary": (
-        "Payment Mode Summary", "Cash/UPI/Card/Credit — paisa kahan se aaya (split payment samet).",
+        "Payment Mode Summary", "Cash/UPI/Card/Credit — where the money came from (including split payments).",
         ["Mode", "Bills / Entries", "Amount (₹)", "Share %"],
         """SELECT mode, COUNT(*) AS entries, COALESCE(SUM(amount),0) AS amount,
                   CASE WHEN SUM(SUM(amount)) OVER () > 0
@@ -1661,7 +1659,7 @@ ADVANCED_REPORTS = {
                AND NOT EXISTS (SELECT 1 FROM bill_payments bp WHERE bp.bill_id=b.id)
            ) modes GROUP BY mode ORDER BY amount DESC""", "payment_mode"),
     "table-sale": (
-        "Table-wise Sale", "Kaunsi table kitni sale laati hai.",
+        "Table-wise Sale", "Sales by table.",
         ["Table", "Bills", "Sale (₹)", "Avg Bill (₹)"],
         """SELECT COALESCE(dt.name,
                          CASE WHEN b.table_id IS NULL THEN 'No Table / Counter'
@@ -1675,8 +1673,8 @@ ADVANCED_REPORTS = {
              AND b.bill_date BETWEEN %s AND %s
            GROUP BY 1 ORDER BY 3 DESC""", "range"),
     "kot-status": (
-        "KOT Status", "Kitchen order kis haal mein hain.",
-        ["Status", "KOTs", "Items Qty", "Sabse Purana", "Sabse Naya"],
+        "KOT Status", "Kitchen orders by status.",
+        ["Status", "KOTs", "Items Qty", "Oldest", "Newest"],
         """SELECT k.status, COUNT(DISTINCT k.id),
                   COALESCE(SUM(ki.qty),0), MIN(k.created_at)::date,
                   MAX(k.created_at)::date
@@ -1684,7 +1682,7 @@ ADVANCED_REPORTS = {
            WHERE k.company_id=%s AND k.created_at::date BETWEEN %s AND %s
            GROUP BY k.status ORDER BY k.status""", "range"),
     "discount-report": (
-        "Discount Report", "Kis bill par kitna discount/coupon gaya.",
+        "Discount Report", "Discount/coupon given on each bill.",
         ["Date", "Bill", "Customer", "Gross (₹)", "Discount (₹)",
          "Coupon (₹)", "Coupon Code", "Total (₹)", "Discount %"],
         """SELECT bill_date,bill_no,COALESCE(customer_name,'Walk-in'),

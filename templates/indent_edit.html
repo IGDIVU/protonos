@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#6366f1">
   <link rel="manifest" href="/manifest.json">
-  <title>Edit Mang #{{ indent.id }}</title>
+  <title>Edit Request #{{ indent.id }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
-  <header class="topbar"><a href="/indent/{{ indent.id }}">← Back</a><b>✏️ Edit Mang #{{ indent.id }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
+  <header class="topbar"><a href="/indent/{{ indent.id }}">← Back</a><b>✏️ Edit Request #{{ indent.id }}</b><a href="/settings">⚙️ Settings</a><a href="/help">❓ Help</a><button type="button" data-theme-toggle class="nav-theme">🌙</button></header>
 
   <div class="indent-header" style="margin:1rem">
     <p><b>Type:</b> {{ indent.indent_type }}</p>
@@ -119,7 +119,7 @@
 
     document.getElementById('saveBtn').onclick = () => {
       const sel = collectSelected();
-      if (!sel.length) return alert('Kam se kam ek item qty > 0 karo');
+      if (!sel.length) return alert('Enter qty > 0 for at least one item');
       document.getElementById('selectedList').innerHTML = sel.map(s => `<li><span>${s.name}</span><b>${s.qty} ${s.unit}</b></li>`).join('');
       document.getElementById('confirmModal').style.display = 'flex';
       document.getElementById('finalConfirm').onclick = () => submit(sel);

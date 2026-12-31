@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings - {{ app_name }}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -17,26 +17,25 @@
 </header>
 <main class="retail-wrap">
 {% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
-<div class="page-hero"><h1>⚙️ Settings</h1><p>Har setting apni sahi jagah par</p></div>
+<div class="page-hero"><h1>⚙️ Settings</h1></div>
 
 <section class="settings-grid">
   <div class="side-card">
     <h2>🎨 Theme</h2>
-    <p class="retail-note">Dark ya Light — choice yaad rahegi, har page par lagegi.</p>
+    <p class="retail-note">Your choice applies to every page.</p>
     <button type="button" data-theme-toggle class="retail-btn">🌙 Dark</button>
   </div>
 
   {% if user %}
   <div class="side-card">
-    <h2>🔐 Mera PIN Login</h2>
-    <p class="retail-note">PIN {% if user.has_pin %}<b>set hai</b> — Company + PIN se login hota hai{% else %}abhi set nahi hai{% endif %}.
-    Naya 4-digit PIN rakho, password se confirm karo.</p>
+    <h2>🔐 My PIN Login</h2>
+    <p class="retail-note">PIN {% if user.has_pin %}<b>is set</b> — log in with Company + PIN{% else %}is not set yet{% endif %}.</p>
     <form method="POST" class="retail-form">
       <input type="hidden" name="action" value="change_pin">
-      <label>Apna Password <input type="password" name="password" required></label>
-      <label>Naya 4-digit PIN <input name="new_pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="4821"></label>
-      <label>PIN Dobara <input name="confirm_pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
-      <button class="retail-btn">PIN Set Karo</button>
+      <label>Your Password <input type="password" name="password" required></label>
+      <label>New 4-digit PIN <input name="new_pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="4821"></label>
+      <label>Repeat PIN <input name="confirm_pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+      <button class="retail-btn">Set PIN</button>
     </form>
   </div>
 
@@ -56,7 +55,7 @@
       <label>City <input name="city" value="{{ company.city or '' }}"></label>
       <label>Phone <input name="contact_phone" value="{{ company.phone or '' }}"></label>
       <label>Email <input name="contact_email" value="{{ company.email or '' }}"></label>
-      <button class="retail-btn">Save Karo</button>
+      <button class="retail-btn">Save</button>
     </form>
     <p class="retail-note">Plan: {{ company.plan or '-' }}
     {% if company.membership_end %}· Membership end: {{ company.membership_end }}{% endif %}</p>
@@ -64,8 +63,7 @@
 
   <div class="side-card">
     <h2>👥 Users &amp; Departments</h2>
-    <p class="retail-note">User banana, PIN set karna, permission dena — yahan se.</p>
-    <a class="retail-btn" href="/admin/users">Users Manage Karo</a>
+    <a class="retail-btn" href="/admin/users">Manage Users</a>
     <a class="retail-btn secondary" href="/admin/departments">Department (Customer)</a>
     <a class="retail-btn secondary" href="/masters-pro/items">Item Master</a>
   </div>
@@ -73,16 +71,14 @@
 
   <div class="side-card">
     <h2>💾 Backup / Export</h2>
-    <p class="retail-note">Reports CSV mein download hoti hain — wahi aapka data backup hai.
-    Database ka poora backup hosting (Neon) se banta hai, admin se kaho.</p>
-    <a class="retail-btn secondary" href="/reports">Reports kholo (CSV export)</a>
+    <p class="retail-note">CSV reports are your data backup. Full database backup is via hosting — ask your admin.</p>
+    <a class="retail-btn secondary" href="/reports">Open Reports (CSV export)</a>
   </div>
   {% endif %}
 
   {% if is_master %}
   <div class="side-card">
     <h2>👑 Master Settings</h2>
-    <p class="retail-note">Saari companies, membership, block, feature switches — Master Dashboard se.</p>
     <a class="retail-btn" href="/master">Master Dashboard</a>
   </div>
   {% endif %}

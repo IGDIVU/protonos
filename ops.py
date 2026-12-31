@@ -46,9 +46,9 @@ def calculate_totals(lines):
         disc_pct = dec(line.get("discount_percent"), "discount")
         tax_pct = dec(line.get("tax_percent"), "GST")
         if qty <= 0 or rate < 0:
-            raise ValueError("Quantity positive rakho, rate negative nahi hoga")
+            raise ValueError("Quantity must be positive and rate cannot be negative")
         if not (0 <= disc_pct <= 100 and 0 <= tax_pct <= 100):
-            raise ValueError("Discount aur GST 0-100% ke beech rakho")
+            raise ValueError("Discount and GST must be between 0–100%")
         gross = money(qty * rate)
         discount = money(gross * disc_pct / Decimal("100"))
         taxable = gross - discount
@@ -74,13 +74,13 @@ def split_bill_totals(lines, selected_ids):
     """
     selected = {int(i) for i in selected_ids}
     if not selected:
-        raise ValueError("Split ke liye kam se kam ek item chuno")
+        raise ValueError("Select at least one item to split")
     chosen = [l for l in lines if int(l["id"]) in selected]
     remaining = [l for l in lines if int(l["id"]) not in selected]
     if len(chosen) != len(selected):
-        raise ValueError("Chuna hua item is bill ka nahi hai")
+        raise ValueError("The selected item is not on this bill")
     if not remaining:
-        raise ValueError("Saare item split nahi ho sakte — purane bill mein kuch bacha rakho")
+        raise ValueError("You cannot split all items — leave something on the original bill")
     return calculate_totals(remaining), calculate_totals(chosen)
 
 
@@ -137,10 +137,10 @@ def code128_encode(text):
     """
     text = str(text or "").strip()
     if not text:
-        raise ValueError("Barcode ke liye code khaali hai")
+        raise ValueError("Barcode code is empty")
     for ch in text:
         if not (32 <= ord(ch) <= 126):
-            raise ValueError(f"Barcode mein ye character nahi chalega: {ch!r}")
+            raise ValueError(f"This character cannot be used in a barcode: {ch!r}")
     values = []
     i = 0
     # Shuruaat: 4+ digit ya sirf digit (even) ho to seedha subset C.
@@ -279,8 +279,8 @@ def move_stock(cur, user, item_id, qty_change, ref_type, ref_id, remarks,
         cur.execute("SELECT name FROM items WHERE id=%s AND company_id=%s",
                     (item_id, user["company_id"]))
         row = cur.fetchone()
-        warning = (f"⚠️ Stock kam hai: {row[0] if row else item_id} ka stock "
-                   f"{new_qty} ho gaya (negative). GRN/Opening check kar lo.")
+        warning = (f"⚠️ Low stock: {row[0] if row else item_id} stock is now "
+                   f"{new_qty} (negative). Check GRN/Opening stock.")
     cur.execute("""UPDATE stock SET qty=%s, updated_at=NOW()
                    WHERE company_id=%s AND item_id=%s""",
                 (new_qty, user["company_id"], item_id))
@@ -302,7 +302,7 @@ def _check_items(cur, user, item_ids):
     cur.execute("""SELECT id FROM items WHERE company_id=%s AND is_active=TRUE
                    AND id=ANY(%s)""", (user["company_id"], ids))
     if {r[0] for r in cur.fetchall()} != set(ids):
-        raise ValueError("Koi item is company ka nahi hai ya band hai")
+        raise ValueError("An item does not belong to this company or is inactive")
 
 
 def _items(cur, user):
@@ -422,7 +422,7 @@ def ops_tables():
             area = request.form.get("area", "").strip() or None
             if action == "add":
                 if not name:
-                    raise ValueError("Table ka naam daalo")
+                    raise ValueError("Enter a table name")
                 code = resolve_master_code(cur, "dining_tables",
                                            user["company_id"],
                                            request.form.get("code", ""))
@@ -430,26 +430,26 @@ def ops_tables():
                                VALUES (%s,%s,%s,%s,%s) RETURNING id""",
                             (user["company_id"], code, name, seats, area))
                 audit(cur, user, "CREATE", "dining_tables", cur.fetchone()[0], name)
-                flash(f"Table '{name}' ban gaya ✅")
+                flash(f"Table '{name}' created ✅")
             elif action == "edit":
                 table_id = int(request.form["table_id"])
                 if not name:
-                    raise ValueError("Table ka naam daalo")
+                    raise ValueError("Enter a table name")
                 cur.execute("""UPDATE dining_tables SET name=%s,seats=%s,area=%s,
                                is_active=%s WHERE id=%s AND company_id=%s""",
                             (name, seats, area,
                              request.form.get("is_active") == "1",
                              table_id, user["company_id"]))
                 if cur.rowcount == 0:
-                    raise ValueError("Table nahi mila")
+                    raise ValueError("Table not found")
                 audit(cur, user, "UPDATE", "dining_tables", table_id, name)
-                flash("Table update ho gaya ✅")
+                flash("Table updated ✅")
             elif action == "free":
                 table_id = int(request.form["table_id"])
                 _refresh_table_status(cur, user, table_id)
-                flash("Table status live haalat se refresh ho gaya")
+                flash("Table status refreshed from live state")
             else:
-                raise ValueError("Galat action")
+                raise ValueError("Invalid action")
             conn.commit()
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -496,19 +496,19 @@ def ops_kot():
             department_id = request.form.get("department_id") or None
             order_type = request.form.get("order_type", "DINE_IN").upper()
             if order_type not in ("DINE_IN", "TAKEAWAY", "DELIVERY"):
-                raise ValueError("Order type sahi chuno")
+                raise ValueError("Select a valid order type")
             if table_id:
                 table_id = int(table_id)
                 if not _one(cur, """SELECT id FROM dining_tables
                                     WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                             (table_id, user["company_id"])):
-                    raise ValueError("Table is company ka nahi hai")
+                    raise ValueError("Table does not belong to this company")
             if department_id:
                 department_id = int(department_id)
                 if not _one(cur, """SELECT id FROM departments
                                     WHERE id=%s AND company_id=%s""",
                             (department_id, user["company_id"])):
-                    raise ValueError("Department is company ka nahi hai")
+                    raise ValueError("Department does not belong to this company")
             item_ids = request.form.getlist("item_id")
             recipe_ids = request.form.getlist("recipe_id")
             qtys = request.form.getlist("qty")
@@ -521,14 +521,14 @@ def ops_kot():
                     continue
                 qty = dec(qtys[i] if i < len(qtys) else "", "qty")
                 if qty <= 0:
-                    raise ValueError("Har line ki qty positive rakho")
+                    raise ValueError("Qty on every line must be positive")
                 rate_raw = rates[i] if i < len(rates) else ""
                 if recipe_id:
                     recipe = _one(cur, """SELECT id,name,selling_price FROM recipes
                                           WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                                   (int(recipe_id), user["company_id"]))
                     if not recipe:
-                        raise ValueError("Recipe is company ki nahi hai")
+                        raise ValueError("Recipe does not belong to this company")
                     rate = dec(rate_raw, "rate", str(recipe["selling_price"] or 0)) \
                         if rate_raw else Decimal(str(recipe["selling_price"] or 0))
                     lines.append({"item_id": None, "recipe_id": recipe["id"],
@@ -538,13 +538,13 @@ def ops_kot():
                                         WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                                 (int(item_id), user["company_id"]))
                     if not item:
-                        raise ValueError("Item is company ka nahi hai")
+                        raise ValueError("Item does not belong to this company")
                     rate = dec(rate_raw, "rate") if rate_raw else \
                         Decimal(str(item["selling_price"] or 0))
                     lines.append({"item_id": item["id"], "recipe_id": None,
                                   "name": item["name"], "qty": qty, "rate": rate})
             if not lines:
-                raise ValueError("KOT mein kam se kam ek item/recipe daalo")
+                raise ValueError("Add at least one item/recipe to the KOT")
             cur.execute("""INSERT INTO kot_orders
                            (company_id,table_id,department_id,order_type,remarks,created_by)
                            VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
@@ -563,7 +563,7 @@ def ops_kot():
             audit(cur, user, "CREATE", "kot_orders", kot_id,
                   f"{order_type} {len(lines)} lines")
             conn.commit()
-            flash(f"KOT-{kot_id:05d} ban gaya 🍽️ Kitchen ko bhej do.")
+            flash(f"KOT-{kot_id:05d} created 🍽️ Send it to the kitchen.")
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
         cur.close(); conn.close()
@@ -614,9 +614,9 @@ def ops_kot_status(kot_id):
         kot = _one(cur, """SELECT * FROM kot_orders WHERE id=%s AND company_id=%s
                            FOR UPDATE""", (kot_id, user["company_id"]))
         if not kot:
-            raise ValueError("KOT nahi mila")
+            raise ValueError("KOT not found")
         if new_status not in KOT_NEXT.get(kot["status"], ()):
-            raise ValueError(f"KOT {kot['status']} se {new_status} nahi ja sakta")
+            raise ValueError(f"KOT cannot move from {kot['status']} to {new_status}")
         cur.execute("""UPDATE kot_orders SET status=%s, updated_at=NOW()
                        WHERE id=%s AND company_id=%s""",
                     (new_status, kot_id, user["company_id"]))
@@ -624,7 +624,7 @@ def ops_kot_status(kot_id):
                     ("CANCELLED" if new_status == "CANCELLED" else new_status, kot_id))
         _refresh_table_status(cur, user, kot["table_id"])
         audit(cur, user, "STATUS", "kot_orders", kot_id, new_status)
-        conn.commit(); flash(f"KOT {new_status} ho gaya ✅")
+        conn.commit(); flash(f"KOT marked {new_status} ✅")
     except Exception as exc:
         conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
@@ -642,17 +642,17 @@ def ops_kot_bill(kot_id):
         kot = _one(cur, """SELECT * FROM kot_orders WHERE id=%s AND company_id=%s
                            FOR UPDATE""", (kot_id, user["company_id"]))
         if not kot:
-            raise ValueError("KOT nahi mila")
+            raise ValueError("KOT not found")
         if kot["bill_id"]:
-            flash("Is KOT ka bill pehle se bana hai — billing page par dekho")
+            flash("A bill already exists for this KOT — see the billing page")
             cur.close(); conn.close()
             return redirect(url_for("ops.ops_billing"))
         if kot["status"] == "CANCELLED":
-            raise ValueError("Cancelled KOT ka bill nahi banta")
+            raise ValueError("A bill cannot be made for a cancelled KOT")
         kot_items = _fetch(cur, "SELECT * FROM kot_items WHERE kot_id=%s ORDER BY id",
                            (kot_id,))
         if not kot_items:
-            raise ValueError("KOT khaali hai")
+            raise ValueError("KOT is empty")
         lines, deductions = [], []  # (item_id, qty, ref_type, remarks)
         for ki in kot_items:
             qty, rate = Decimal(str(ki["qty"])), Decimal(str(ki["rate"] or 0))
@@ -661,7 +661,7 @@ def ops_kot_bill(kot_id):
                                       WHERE id=%s AND company_id=%s""",
                               (ki["recipe_id"], user["company_id"]))
                 if not recipe:
-                    raise ValueError("Recipe is company ki nahi hai")
+                    raise ValueError("Recipe does not belong to this company")
                 lines.append({"item_id": None, "qty": qty, "rate": rate,
                               "discount_percent": 0, "tax_percent": 0})
                 ingredients = _fetch(cur, """SELECT ri.item_id, ri.qty, i.name
@@ -677,7 +677,7 @@ def ops_kot_bill(kot_id):
                                     WHERE id=%s AND company_id=%s""",
                             (ki["item_id"], user["company_id"]))
                 if not item:
-                    raise ValueError("Item is company ka nahi hai")
+                    raise ValueError("Item does not belong to this company")
                 lines.append({"item_id": item["id"], "qty": qty, "rate": rate,
                               "discount_percent": 0,
                               "tax_percent": item["gst_percent"] or 0})
@@ -724,7 +724,7 @@ def ops_kot_bill(kot_id):
         audit(cur, user, "KOT_BILL", "sales_bills", bill_id,
               f"KOT {kot_id} total {totals['total_amount']}")
         conn.commit()
-        flash(f"Bill SAL-{bill_id:05d} ban gaya ₹{totals['total_amount']} 🧾 "
+        flash(f"Bill SAL-{bill_id:05d} created: ₹{totals['total_amount']} 🧾 "
               + " ".join(warnings))
     except Exception as exc:
         conn.rollback(); flash(friendly_error(exc))
@@ -739,9 +739,9 @@ def _get_open_bill(cur, user, bill_id):
     bill = _one(cur, """SELECT * FROM sales_bills WHERE id=%s AND company_id=%s
                         FOR UPDATE""", (bill_id, user["company_id"]))
     if not bill:
-        raise ValueError("Bill nahi mila")
+        raise ValueError("Bill not found")
     if bill["status"] not in OPEN_BILL_STATUSES:
-        raise ValueError(f"Bill {bill['status']} hai — sirf open bill par ye hoga")
+        raise ValueError(f"Bill is {bill['status']} — this works only on an open bill")
     return bill
 
 
@@ -787,7 +787,7 @@ def ops_bill_split(bill_id):
     try:
         bill = _get_open_bill(cur, user, bill_id)
         if _paid_amount(cur, user, bill_id) > 0:
-            raise ValueError("Payment shuru ho gaya hai — ab split nahi hoga")
+            raise ValueError("Payment has started — the bill can no longer be split")
         lines = _bill_lines(cur, bill_id)
         selected = request.form.getlist("bill_item_id")
         remaining_totals, split_totals = split_bill_totals(lines, selected)
@@ -810,11 +810,11 @@ def ops_bill_split(bill_id):
         _recalc_bill(cur, user, bill_id)
         _recalc_bill(cur, user, new_bill_id)
         audit(cur, user, "SPLIT", "sales_bills", bill_id,
-              f"naya bill {new_bill_id} ₹{split_totals['total_amount']}, "
-              f"bacha ₹{remaining_totals['total_amount']}")
+              f"new bill {new_bill_id} ₹{split_totals['total_amount']}, "
+              f"remaining ₹{remaining_totals['total_amount']}")
         conn.commit()
-        flash(f"Bill split ho gaya ✂️ Purana ₹{remaining_totals['total_amount']}, "
-              f"naya SAL-{new_bill_id:05d} ₹{split_totals['total_amount']}")
+        flash(f"Bill split ✂️ Original ₹{remaining_totals['total_amount']}, "
+              f"new SAL-{new_bill_id:05d} ₹{split_totals['total_amount']}")
     except Exception as exc:
         conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
@@ -831,10 +831,10 @@ def ops_bill_merge(bill_id):
         bill = _get_open_bill(cur, user, bill_id)
         target_id = int(request.form.get("target_bill_id") or 0)
         if target_id == bill_id:
-            raise ValueError("Bill khud mein merge nahi hota")
+            raise ValueError("A bill cannot be merged into itself")
         target = _get_open_bill(cur, user, target_id)
         if _paid_amount(cur, user, bill_id) > 0:
-            raise ValueError("Is bill par payment ho chuka hai — merge nahi hoga")
+            raise ValueError("Payment has been made on this bill — it cannot be merged")
         cur.execute("UPDATE sales_bill_items SET bill_id=%s WHERE bill_id=%s",
                     (target_id, bill_id))
         cur.execute("""UPDATE sales_bills SET status='MERGED', merged_into=%s
@@ -844,9 +844,9 @@ def ops_bill_merge(bill_id):
         _refresh_table_status(cur, user, bill["table_id"])
         _refresh_table_status(cur, user, target["table_id"])
         audit(cur, user, "MERGE", "sales_bills", bill_id,
-              f"bill {target_id} mein merge, naya total {totals['total_amount']}")
+              f"merged into bill {target_id}, new total {totals['total_amount']}")
         conn.commit()
-        flash(f"Bill merge ho gaya 🔀 Naya total ₹{totals['total_amount']}")
+        flash(f"Bills merged 🔀 New total ₹{totals['total_amount']}")
     except Exception as exc:
         conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
@@ -873,13 +873,13 @@ def ops_bill_payment(bill_id):
             payments.append((str(mode).strip().upper()[:60] or "CASH", amount,
                              (refs[i] if i < len(refs) else "").strip() or None))
         if not payments:
-            raise ValueError("Payment amount daalo")
+            raise ValueError("Enter a payment amount")
         total = Decimal(str(bill["total_amount"] or 0))
         already = _paid_amount(cur, user, bill_id)
         paying = sum(p[1] for p in payments)
         if already + paying > total + Decimal("0.01"):
-            raise ValueError(f"Zyada payment ho raha hai — bacha sirf "
-                             f"₹{money(total - already)} hai")
+            raise ValueError(f"Payment is too high — only "
+                             f"₹{money(total - already)} is due")
         for mode, amount, ref in payments:
             cur.execute("""INSERT INTO bill_payments
                            (company_id,bill_id,tender_mode,amount,reference,created_by)
@@ -893,12 +893,12 @@ def ops_bill_payment(bill_id):
                            WHERE id=%s AND company_id=%s""",
                         (payments[-1][0], paid_now, bill_id, user["company_id"]))
             _refresh_table_status(cur, user, bill["table_id"])
-            flash(f"Bill poora paid ho gaya ✅ ₹{paid_now}")
+            flash(f"Bill fully paid ✅ ₹{paid_now}")
         else:
             cur.execute("""UPDATE sales_bills SET tender_mode=%s, tender_amount=%s
                            WHERE id=%s AND company_id=%s""",
                         (payments[-1][0], paid_now, bill_id, user["company_id"]))
-            flash(f"₹{paying} mil gaya, abhi ₹{balance} bacha hai")
+            flash(f"₹{paying} received, ₹{balance} still due")
         audit(cur, user, "PAYMENT", "sales_bills", bill_id,
               ", ".join(f"{m} ₹{a}" for m, a, _ in payments))
         conn.commit()
@@ -912,7 +912,7 @@ def _apply_discount(cur, user, bill_id, discount_percent, approved_by=None):
     """Har line par discount % lagakar totals dobara calculate karo."""
     bill = _get_open_bill(cur, user, bill_id)
     if _paid_amount(cur, user, bill_id) > 0:
-        raise ValueError("Payment ke baad discount nahi badlega")
+        raise ValueError("Discount cannot be changed after payment")
     cur.execute("UPDATE sales_bill_items SET discount_percent=%s WHERE bill_id=%s",
                 (discount_percent, bill_id))
     totals = _recalc_bill(cur, user, bill_id)
@@ -921,7 +921,7 @@ def _apply_discount(cur, user, bill_id, discount_percent, approved_by=None):
                        WHERE id=%s AND company_id=%s""",
                     (approved_by, bill_id, user["company_id"]))
     audit(cur, user, "DISCOUNT", "sales_bills", bill_id,
-          f"{discount_percent}% naya total {totals['total_amount']}")
+          f"{discount_percent}% new total {totals['total_amount']}")
     return totals
 
 
@@ -935,21 +935,21 @@ def ops_bill_discount(bill_id):
         bill = _get_open_bill(cur, user, bill_id)
         percent = dec(request.form.get("discount_percent"), "discount %")
         if not (0 < percent <= 100):
-            raise ValueError("Discount % 0 se zyada aur 100 tak rakho")
+            raise ValueError("Discount % must be above 0 and up to 100")
         gross = Decimal(str(bill["gross_amount"] or 0))
         amount = money(gross * percent / Decimal("100"))
         if percent <= DISCOUNT_APPROVAL_THRESHOLD or user["role"] == "admin":
             totals = _apply_discount(cur, user, bill_id, percent,
                                      approved_by=user["id"]
                                      if user["role"] == "admin" else None)
-            flash(f"{percent}% discount lag gaya, naya total "
+            flash(f"{percent}% discount applied, new total "
                   f"₹{totals['total_amount']} ✅")
         else:
             approval_id = _create_approval(
                 cur, user, "DISCOUNT", "sales_bills", bill_id,
-                f"Bill {bill.get('bill_no') or bill_id} par {percent}% discount",
+                f"{percent}% discount on Bill {bill.get('bill_no') or bill_id}",
                 json.dumps({"discount_percent": str(percent)}), amount)
-            flash(f"{percent}% discount ke liye admin approval maanga hai "
+            flash(f"Admin approval requested for {percent}% discount "
                   f"(#{approval_id}) ⏳")
         conn.commit()
     except Exception as exc:
@@ -993,10 +993,10 @@ def ops_session():
             current = _open_session(cur, user)
             if action == "open":
                 if current:
-                    raise ValueError("Tumhari shift pehle se open hai — pehle close karo")
+                    raise ValueError("Your shift is already open — close it first")
                 opening = dec(request.form.get("opening_cash"), "opening cash")
                 if opening < 0:
-                    raise ValueError("Opening cash negative nahi hoga")
+                    raise ValueError("Opening cash cannot be negative")
                 cur.execute("""INSERT INTO cashier_sessions
                                (company_id,user_id,shift_name,opening_cash,remarks)
                                VALUES (%s,%s,%s,%s,%s) RETURNING id""",
@@ -1006,13 +1006,13 @@ def ops_session():
                              request.form.get("remarks", "").strip() or None))
                 audit(cur, user, "SHIFT_OPEN", "cashier_sessions",
                       cur.fetchone()[0], f"opening ₹{opening}")
-                flash(f"Shift open ho gayi 🟢 Opening cash ₹{opening}")
+                flash(f"Shift opened 🟢 Opening cash ₹{opening}")
             elif action == "close":
                 if not current:
-                    raise ValueError("Koi open shift nahi hai")
+                    raise ValueError("No open shift")
                 closing = dec(request.form.get("closing_cash"), "closing cash")
                 if closing < 0:
-                    raise ValueError("Closing cash negative nahi hoga")
+                    raise ValueError("Closing cash cannot be negative")
                 summary = _session_summary(cur, user, current)
                 expected = summary["expected_cash"]
                 difference = money(closing - expected)
@@ -1025,10 +1025,10 @@ def ops_session():
                              current["id"], user["company_id"]))
                 audit(cur, user, "SHIFT_CLOSE", "cashier_sessions", current["id"],
                       f"expected ₹{expected} closing ₹{closing} diff ₹{difference}")
-                flash(f"Shift close ho gayi 🔴 Expected ₹{expected}, "
+                flash(f"Shift closed 🔴 Expected ₹{expected}, "
                       f"closing ₹{closing}, difference ₹{difference}")
             else:
-                raise ValueError("Galat action")
+                raise ValueError("Invalid action")
             conn.commit()
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -1061,11 +1061,11 @@ def _create_po(cur, user, supplier_id, lines, expected_date=None, remarks=None):
                             WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                     (supplier_id, user["company_id"]))
     if not supplier:
-        raise ValueError("Supplier is company ka nahi hai")
+        raise ValueError("Supplier does not belong to this company")
     _check_items(cur, user, [l["item_id"] for l in lines])
     for line in lines:
         if dec(line["qty"]) <= 0 or dec(line["rate"]) < 0:
-            raise ValueError("PO line ki qty positive, rate negative nahi")
+            raise ValueError("PO line qty must be positive and rate cannot be negative")
     _, _, total = _po_totals(lines)
     cur.execute("""INSERT INTO purchase_orders
                    (company_id,supplier_id,expected_date,total_amount,remarks,created_by)
@@ -1113,43 +1113,43 @@ def ops_po():
                                   "rate": rates[i] if i < len(rates) else "0",
                                   "tax_percent": taxes[i] if i < len(taxes) else "0"})
                 if not lines:
-                    raise ValueError("PO mein kam se kam ek item daalo")
+                    raise ValueError("Add at least one item to the PO")
                 po_id = _create_po(
                     cur, user, supplier_id, lines,
                     expected_date=request.form.get("expected_date") or None,
                     remarks=request.form.get("remarks", "").strip() or None)
-                flash(f"PO-{po_id:05d} draft ban gaya 📋 Approve karke supplier ko bhejo")
+                flash(f"PO-{po_id:05d} draft created 📋 Approve it and send it to the supplier")
             elif action in ("approve", "cancel"):
                 po_id = int(request.form["po_id"])
                 po = _one(cur, """SELECT * FROM purchase_orders
                                   WHERE id=%s AND company_id=%s FOR UPDATE""",
                           (po_id, user["company_id"]))
                 if not po:
-                    raise ValueError("PO nahi mila")
+                    raise ValueError("PO not found")
                 if action == "cancel":
                     if po["status"] in ("RECEIVED", "CANCELLED"):
-                        raise ValueError(f"{po['status']} PO cancel nahi hoga")
+                        raise ValueError(f"A {po['status']} PO cannot be cancelled")
                     cur.execute("""UPDATE purchase_orders SET status='CANCELLED'
                                    WHERE id=%s AND company_id=%s""",
                                 (po_id, user["company_id"]))
                     audit(cur, user, "CANCEL", "purchase_orders", po_id)
-                    flash("PO cancel ho gaya")
+                    flash("PO cancelled")
                 elif po["status"] != "DRAFT":
-                    raise ValueError("Sirf DRAFT PO approve hota hai")
+                    raise ValueError("Only a DRAFT PO can be approved")
                 elif user["role"] == "admin":
                     cur.execute("""UPDATE purchase_orders SET status='APPROVED',
                                    approved_by=%s WHERE id=%s AND company_id=%s""",
                                 (user["id"], po_id, user["company_id"]))
                     audit(cur, user, "APPROVE", "purchase_orders", po_id)
-                    flash("PO approve ho gaya ✅ Ab goods receive kar sakte ho")
+                    flash("PO approved ✅ You can now receive goods")
                 else:
                     approval_id = _create_approval(
                         cur, user, "PURCHASE_ORDER", "purchase_orders", po_id,
-                        f"{po.get('po_no') or po_id} approve karo",
+                        f"Approve {po.get('po_no') or po_id}",
                         "PO approval request", po["total_amount"] or 0)
-                    flash(f"Admin approval maanga hai (#{approval_id}) ⏳")
+                    flash(f"Admin approval requested (#{approval_id}) ⏳")
             else:
-                raise ValueError("Galat action")
+                raise ValueError("Invalid action")
             conn.commit()
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -1183,7 +1183,7 @@ def ops_po_detail(po_id):
               (po_id, user["company_id"]))
     if not po:
         cur.close(); conn.close()
-        return "PO nahi mila", 404
+        return "PO not found", 404
     lines = _fetch(cur, """SELECT poi.*, i.name AS item_name, i.unit
                     FROM purchase_order_items poi JOIN items i ON i.id=poi.item_id
                     WHERE poi.po_id=%s ORDER BY poi.id""", (po_id,))
@@ -1209,10 +1209,10 @@ def ops_po_receive(po_id):
                           WHERE p.id=%s AND p.company_id=%s FOR UPDATE OF p""",
                   (po_id, user["company_id"]))
         if not po:
-            raise ValueError("PO nahi mila")
+            raise ValueError("PO not found")
         if po["status"] not in ("APPROVED", "PARTIAL"):
-            raise ValueError(f"PO {po['status']} hai — pehle approve karo, "
-                             "phir receive hoga")
+            raise ValueError(f"PO is {po['status']} — approve it first, "
+                             "then receive goods")
         po_lines = {l["id"]: l for l in _fetch(
             cur, "SELECT * FROM purchase_order_items WHERE po_id=%s", (po_id,))}
         receive_ids = request.form.getlist("po_item_id")
@@ -1225,13 +1225,13 @@ def ops_po_receive(po_id):
                 continue
             line = po_lines.get(int(line_id))
             if not line:
-                raise ValueError("PO line is PO ki nahi hai")
+                raise ValueError("PO line does not belong to this PO")
             remaining = Decimal(str(line["qty"])) - Decimal(str(line["received_qty"] or 0))
             if qty > remaining:
-                raise ValueError(f"Zyada receive ho raha hai — bacha sirf {remaining} hai")
+                raise ValueError(f"Receiving too much — only {remaining} remaining")
             receiving.append((line, qty))
         if not receiving:
-            raise ValueError("Receive qty daalo")
+            raise ValueError("Enter receive qty")
         grn_date = request.form.get("grn_date") or date.today().isoformat()
         invoice_no = request.form.get("invoice_no", "").strip() or \
             f"PO{po_id}-{datetime.now():%Y%m%d%H%M%S}"
@@ -1248,7 +1248,7 @@ def ops_po_receive(po_id):
                                'UNPAID',0) RETURNING id""",
                     (user["company_id"], grn_date, grn_date, po["supplier_id"],
                      po["supplier_name"], invoice_no, po["gst_no"], gross, gst,
-                     invoice_amount, f"PO {po.get('po_no') or po_id} se receive",
+                     invoice_amount, f"Received from PO {po.get('po_no') or po_id}",
                      user["id"], po_id))
         grn_id = cur.fetchone()[0]
         for line, qty in receiving:
@@ -1280,7 +1280,7 @@ def ops_po_receive(po_id):
         audit(cur, user, "PO_RECEIVE", "purchase_orders", po_id,
               f"GRN {grn_id} ₹{invoice_amount} status {new_status}")
         conn.commit()
-        flash(f"GRN ban gaya 📥 Stock badh gaya, PO ab {new_status} hai")
+        flash(f"GRN created 📥 Stock updated, PO is now {new_status}")
     except Exception as exc:
         conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
@@ -1309,19 +1309,19 @@ def ops_po_suggest():
                                     WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                             (int(item_id), user["company_id"]))
                 if not item:
-                    raise ValueError("Item is company ka nahi hai")
+                    raise ValueError("Item does not belong to this company")
                 by_supplier.setdefault(int(supplier_id), []).append(
                     {"item_id": item["id"], "qty": qty,
                      "rate": item["purchase_price"] or 0,
                      "tax_percent": item["gst_percent"] or 0})
             if not by_supplier:
-                raise ValueError("Supplier wale items chuno — bina supplier PO nahi banta")
+                raise ValueError("Select items with a supplier — a PO cannot be made without one")
             created = []
             for supplier_id, lines in by_supplier.items():
                 created.append(_create_po(cur, user, supplier_id, lines,
-                                          remarks="Reorder suggestion se"))
+                                          remarks="From reorder suggestion"))
             conn.commit()
-            flash(f"{len(created)} PO draft ban gaye 📋 "
+            flash(f"{len(created)} PO drafts created 📋 "
                   + ", ".join(f"PO-{i:05d}" for i in created))
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -1382,7 +1382,7 @@ def ops_godowns():
             name = request.form.get("name", "").strip()
             address = request.form.get("address", "").strip() or None
             if not name:
-                raise ValueError("Godown ka naam daalo")
+                raise ValueError("Enter a godown name")
             if action == "add":
                 code = resolve_master_code(cur, "godowns",
                                            user["company_id"],
@@ -1397,7 +1397,7 @@ def ops_godowns():
                                    WHERE company_id=%s AND id<>%s""",
                                 (user["company_id"], godown_id))
                 audit(cur, user, "CREATE", "godowns", godown_id, name)
-                flash(f"Godown '{name}' ban gaya 🏬")
+                flash(f"Godown '{name}' created 🏬")
             elif action == "edit":
                 godown_id = int(request.form["godown_id"])
                 cur.execute("""UPDATE godowns SET name=%s,address=%s,is_active=%s
@@ -1405,11 +1405,11 @@ def ops_godowns():
                             (name, address, request.form.get("is_active") == "1",
                              godown_id, user["company_id"]))
                 if cur.rowcount == 0:
-                    raise ValueError("Godown nahi mila")
+                    raise ValueError("Godown not found")
                 audit(cur, user, "UPDATE", "godowns", godown_id, name)
-                flash("Godown update ho gaya ✅")
+                flash("Godown updated ✅")
             else:
-                raise ValueError("Galat action")
+                raise ValueError("Invalid action")
             conn.commit()
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -1492,14 +1492,14 @@ def ops_transfer():
         to_godown_id = request.form.get("to_godown_id") or None
         to_department_id = request.form.get("to_department_id") or None
         if bool(to_godown_id) == bool(to_department_id):
-            raise ValueError("Ya to dusra godown chuno ya department — ek hi")
+            raise ValueError("Select either another godown or a department — not both")
         if to_godown_id and int(to_godown_id) == from_id:
-            raise ValueError("Same godown mein transfer nahi hota")
+            raise ValueError("Cannot transfer within the same godown")
         from_godown = _one(cur, """SELECT id,name,is_main FROM godowns
                                    WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                            (from_id, user["company_id"]))
         if not from_godown:
-            raise ValueError("From godown is company ka nahi hai")
+            raise ValueError("From-godown does not belong to this company")
         dest_name = None
         if to_godown_id:
             to_godown_id = int(to_godown_id)
@@ -1507,7 +1507,7 @@ def ops_transfer():
                                 WHERE id=%s AND company_id=%s AND is_active=TRUE""",
                         (to_godown_id, user["company_id"]))
             if not dest:
-                raise ValueError("To godown is company ka nahi hai")
+                raise ValueError("To-godown does not belong to this company")
             dest_name = dest["name"]
         else:
             to_department_id = int(to_department_id)
@@ -1515,7 +1515,7 @@ def ops_transfer():
                                 WHERE id=%s AND company_id=%s""",
                         (to_department_id, user["company_id"]))
             if not dest:
-                raise ValueError("Department is company ka nahi hai")
+                raise ValueError("Department does not belong to this company")
             dest_name = dest["name"]
         ids = request.form.getlist("item_id")
         qtys = request.form.getlist("qty")
@@ -1525,10 +1525,10 @@ def ops_transfer():
                 continue
             qty = dec(qtys[i] if i < len(qtys) else "", "qty")
             if qty <= 0:
-                raise ValueError("Transfer qty positive rakho")
+                raise ValueError("Transfer qty must be positive")
             lines.append({"item_id": int(item_id), "qty": qty})
         if not lines:
-            raise ValueError("Transfer mein kam se kam ek item daalo")
+            raise ValueError("Add at least one item to the transfer")
         _check_items(cur, user, [l["item_id"] for l in lines])
         _main_godown(cur, user)
         # Pehle saara stock check karo, phir hi badlo (aadha transfer nahi).
@@ -1541,8 +1541,8 @@ def ops_transfer():
             if available < line["qty"]:
                 item = _one(cur, "SELECT name FROM items WHERE id=%s AND company_id=%s",
                             (line["item_id"], user["company_id"]))
-                raise ValueError(f"{item['name'] if item else line['item_id']} ka "
-                                 f"{from_godown['name']} mein sirf {available} hai")
+                raise ValueError(f"Only {available} of {item['name'] if item else line['item_id']} "
+                                 f"is available in {from_godown['name']}")
         cur.execute("""INSERT INTO stock_transfers
                        (company_id,from_godown_id,to_godown_id,to_department_id,
                         remarks,created_by)
@@ -1583,7 +1583,7 @@ def ops_transfer():
         audit(cur, user, "TRANSFER", "stock_transfers", transfer_id,
               f"{from_godown['name']} → {dest_name} {len(lines)} items")
         conn.commit()
-        flash(f"Transfer ho gaya 🚚 {from_godown['name']} → {dest_name}")
+        flash(f"Transfer done 🚚 {from_godown['name']} → {dest_name}")
     except Exception as exc:
         conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
@@ -1599,9 +1599,9 @@ def _apply_stock_audit(cur, user, audit_id):
                              WHERE id=%s AND company_id=%s FOR UPDATE""",
                      (audit_id, user["company_id"]))
     if not audit_row:
-        raise ValueError("Audit nahi mila")
+        raise ValueError("Audit not found")
     if audit_row["status"] == "APPROVED":
-        raise ValueError("Audit pehle se approved hai")
+        raise ValueError("Audit is already approved")
     items = _fetch(cur, "SELECT * FROM stock_audit_items WHERE audit_id=%s",
                    (audit_id,))
     warnings = []
@@ -1650,7 +1650,7 @@ def ops_stock_audit():
                             (audit_id, user["company_id"], user["company_id"]))
                 audit(cur, user, "CREATE", "stock_audits", audit_id)
                 conn.commit()
-                flash(f"Stock audit #{audit_id} shuru 📋 Physical qty bharo")
+                flash(f"Stock audit #{audit_id} started 📋 Enter physical qty")
                 cur.close(); conn.close()
                 return redirect(url_for("ops.ops_stock_audit", audit_id=audit_id))
             audit_id = int(request.form["audit_id"])
@@ -1658,9 +1658,9 @@ def ops_stock_audit():
                                      WHERE id=%s AND company_id=%s FOR UPDATE""",
                              (audit_id, user["company_id"]))
             if not audit_row:
-                raise ValueError("Audit nahi mila")
+                raise ValueError("Audit not found")
             if audit_row["status"] == "APPROVED":
-                raise ValueError("Approved audit badla nahi ja sakta")
+                raise ValueError("An approved audit cannot be changed")
             if action == "save":
                 for key, value in request.form.items():
                     if not key.startswith("physical_"):
@@ -1668,7 +1668,7 @@ def ops_stock_audit():
                     item_row_id = int(key.split("_", 1)[1])
                     physical = dec(value, "physical qty")
                     if physical < 0:
-                        raise ValueError("Physical qty negative nahi hogi")
+                        raise ValueError("Physical qty cannot be negative")
                     cur.execute("""UPDATE stock_audit_items
                                    SET physical_qty=%s,
                                        variance=%s - system_qty,
@@ -1680,11 +1680,11 @@ def ops_stock_audit():
                                WHERE id=%s AND company_id=%s""",
                             (audit_id, user["company_id"]))
                 audit(cur, user, "UPDATE", "stock_audits", audit_id, "physical qty")
-                flash("Physical qty save ho gayi — variance neeche dekho ✅")
+                flash("Physical qty saved — see variance below ✅")
             elif action == "approve":
                 if user["role"] == "admin":
                     warnings = _apply_stock_audit(cur, user, audit_id)
-                    flash("Audit approve ho gaya, stock theek kar diya ✅ "
+                    flash("Audit approved and stock corrected ✅ "
                           + " ".join(warnings))
                 else:
                     cur.execute("""SELECT COALESCE(SUM(variance_value),0)
@@ -1693,11 +1693,11 @@ def ops_stock_audit():
                     value = cur.fetchone()[0]
                     approval_id = _create_approval(
                         cur, user, "STOCK_AUDIT", "stock_audits", audit_id,
-                        f"Stock audit #{audit_id} approve karo",
+                        f"Approve stock audit #{audit_id}",
                         "Stock audit approval request", value or 0)
-                    flash(f"Admin approval maanga hai (#{approval_id}) ⏳")
+                    flash(f"Admin approval requested (#{approval_id}) ⏳")
             else:
-                raise ValueError("Galat action")
+                raise ValueError("Invalid action")
             conn.commit()
         except Exception as exc:
             conn.rollback(); flash(friendly_error(exc))
@@ -1760,14 +1760,14 @@ def ops_approval_decide(approval_id):
     try:
         decision = request.form.get("decision", "").upper()
         if decision not in ("APPROVED", "REJECTED"):
-            raise ValueError("Approve ya reject chuno")
+            raise ValueError("Choose approve or reject")
         approval = _one(cur, """SELECT * FROM approvals
                                 WHERE id=%s AND company_id=%s FOR UPDATE""",
                         (approval_id, user["company_id"]))
         if not approval:
-            raise ValueError("Approval nahi mila")
+            raise ValueError("Approval not found")
         if approval["status"] != "PENDING":
-            raise ValueError("Ye approval pehle se decide ho chuka hai")
+            raise ValueError("This approval has already been decided")
         if decision == "APPROVED":
             # Asli kaam yahin apply hota hai, sirf status nahi badalta.
             if approval["approval_type"] == "DISCOUNT" \
@@ -1782,7 +1782,7 @@ def ops_approval_decide(approval_id):
                                  AND status='DRAFT'""",
                             (user["id"], approval["entity_id"], user["company_id"]))
                 if cur.rowcount == 0:
-                    raise ValueError("PO ab DRAFT nahi hai")
+                    raise ValueError("PO is no longer DRAFT")
             elif approval["approval_type"] == "STOCK_AUDIT":
                 _apply_stock_audit(cur, user, approval["entity_id"])
         cur.execute("""UPDATE approvals SET status=%s, decided_by=%s, decided_at=NOW()
@@ -1790,7 +1790,7 @@ def ops_approval_decide(approval_id):
                     (decision, user["id"], approval_id, user["company_id"]))
         audit(cur, user, decision, "approvals", approval_id, approval["title"])
         conn.commit()
-        flash(f"Approval {decision.lower()} ho gaya ✅")
+        flash(f"Approval {decision.lower()} ✅")
     except Exception as exc:
         conn.rollback(); flash(friendly_error(exc))
     cur.close(); conn.close()
@@ -1813,7 +1813,7 @@ def ops_barcode(item_id):
                 (item_id, user["company_id"]))
     cur.close(); conn.close()
     if not item:
-        return "Item nahi mila", 404
+        return "Item not found", 404
     code = (item["barcode"] or "").strip() or f"ITEM{item_id:06d}"
     try:
         svg = code128_svg(code)
@@ -1821,8 +1821,8 @@ def ops_barcode(item_id):
         # Purana barcode Code128-safe nahi hai to item code se label banao.
         code = f"ITEM{item_id:06d}"
         svg = code128_svg(code)
-        flash("Item ka purana barcode Code128 mein nahi chala, "
-              "item code wala label banaya hai")
+        flash("The item's old barcode is not Code128-safe, "
+              "so a label was made from the item code")
     copies = min(max(request.args.get("copies", 1, type=int) or 1, 1), 100)
     return render_template("ops_barcode.html", item=item, code=code, svg=svg,
                            copies=copies, user=user)

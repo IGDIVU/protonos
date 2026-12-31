@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Help - {{ app_name }}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -16,48 +16,48 @@
   </nav>
 </header>
 <main class="retail-wrap">
-<div class="page-hero"><h1>❓ Help — Kaise Use Karein</h1><p>Short guides, step by step</p></div>
+<div class="page-hero"><h1>❓ Help — How to Use</h1></div>
 <section class="settings-grid">
-  <div class="side-card"><h2>🚚 Stock Transfer kaise karein</h2>
+  <div class="side-card"><h2>🚚 How to do Stock Transfer (Issue)</h2>
     <ol class="help-steps">
-      <li>Dashboard se <b>Bill Entry / Stock Transfer</b> kholo. Department hi customer hai — pehle customer (department) list se chuno, Department (Customer) Details aur Shipping Details khud bhar jayenge.</li>
-      <li>Bill/Transfer No khud aata hai, date chuno.</li>
-      <li>Item search mein type karo — results mein <b>live stock</b> dikhega. Select karte hi grid mein Code, MRP, Rate, Qty, Dis%, Amount, SalesMan aa jayega.</li>
-      <li>Stock se zyada qty ho to <b>warning</b> aayegi aur confirm maanga jayega.</li>
-      <li><b>Save</b> dabao — Tender popup mein Cash/Credit Sale/Credit Card chuno. <b>Save Cash</b> seedha cash bill banata hai, <b>Hold Bill</b> baad ke liye rokta hai, <b>Recall</b> se hold bill wapas khulta hai.</li>
-      <li><b>View Bills</b> se purane bill dekho aur <b>Bill Edit</b> mein items badlo — stock khud adjust ho jata hai.</li>
+      <li>Open <b>Bill Entry / Stock Transfer (Issue)</b> from the Dashboard. The department is the customer — select it from the Department (Customer) list; details and Shipping Details fill automatically.</li>
+      <li>Bill/Transfer No is automatic; select the date.</li>
+      <li>Type in item search — <b>live stock</b> shows in results. Selecting adds Code, MRP, Rate, Qty, Dis%, Amount and SalesMan to the grid.</li>
+      <li>Qty above stock shows a <b>warning</b> and asks for confirmation.</li>
+      <li>Press <b>Save</b> — choose Cash/Credit Sale/Credit Card in the Tender popup. <b>Save Cash</b> makes a direct cash bill, <b>Hold Bill</b> saves for later, <b>Recall</b> reopens a held bill.</li>
+      <li><b>View Bills</b> shows old bills; edit items in <b>Bill Edit</b> — stock adjusts automatically.</li>
     </ol></div>
-  <div class="side-card"><h2>📥 Purchase / GRN kaise karein</h2>
+  <div class="side-card"><h2>📥 How to do Purchase Entry (GRN)</h2>
     <ol class="help-steps">
-      <li><b>Purchase Entry</b> kholo, Distributor List se supplier chuno — address, GST, phone khud bhar jayenge.</li>
-      <li>Invoice No/Date daalo. Item <b>search karke ek-ek add</b> karo — saare items ek saath load nahi hote.</li>
-      <li>Qty, Free, Pur.Rate, Batch, Exp Date, MRP, Selling, Tax daalo — neeche Purchase History aur footer totals khud bante hain.</li>
-      <li><b>Save</b> karte hi stock badh jayega. <b>TempSave</b> aadha bill rokta hai, <b>Load Temp</b> se wapas khulta hai.</li>
+      <li>Open <b>Purchase Entry (GRN)</b> and select a supplier from the Distributor List — address, GST and phone fill automatically.</li>
+      <li>Enter Invoice No/Date. <b>Search and add items one by one.</b></li>
+      <li>Enter Qty, Free, Pur.Rate, Batch, Exp Date, MRP, Selling and Tax — Purchase History and totals update below.</li>
+      <li><b>Save</b> increases stock. <b>TempSave</b> holds a partial bill; <b>Load Temp</b> reopens it.</li>
     </ol></div>
-  <div class="side-card"><h2>📝 Indent kaise kaam karta hai</h2>
+  <div class="side-card"><h2>📝 How Indent Works</h2>
     <ol class="help-steps">
-      <li>Indent sirf <b>kitchen / department</b> ke liye hai — department login se punch hota hai.</li>
-      <li>Store ki <b>Stock Transfer (Issue) screen ke side</b> mein pending mang dikhti hai — Sale, Issue, Stock Transfer, Indent sab ek hi cheez hai, naam ek: <b>Stock Transfer (Issue)</b>.</li>
-      <li><b>Issue Karo</b> dabate hi stock ghat jata hai aur record ban jata hai.</li>
+      <li>Indent is for <b>kitchen / department</b> — punched from the department login.</li>
+      <li>Pending requests show beside the Store's <b>Stock Transfer (Issue)</b> screen — Sale, Issue, Stock Transfer and Indent are one thing: <b>Stock Transfer (Issue)</b>.</li>
+      <li>Pressing <b>Stock Transfer (Issue)</b> reduces stock and creates the record.</li>
     </ol></div>
   <div class="side-card"><h2>🔐 PIN Login</h2>
     <ol class="help-steps">
-      <li>Login page par <b>PIN Login</b> chuno.</li>
-      <li>Company code/naam daalo, phir bade number pad se <b>4-digit PIN</b> dabao — login ho jayega.</li>
-      <li>PIN set/change: <b>Settings → Mera PIN Login</b>. Admin bhi Users page se PIN de sakta hai.</li>
-      <li>Baar-baar galat PIN par PIN login kuch der band ho jata hai — tab normal login use karo.</li>
+      <li>Select <b>PIN Login</b> on the login page.</li>
+      <li>Enter the company code/name, then your <b>4-digit PIN</b> on the number pad.</li>
+      <li>Set/change PIN: <b>Settings → My PIN Login</b>. Admin can also set it from Users.</li>
+      <li>Repeated wrong PINs temporarily lock PIN login — use normal login then.</li>
     </ol></div>
   <div class="side-card"><h2>👑 Master Login</h2>
     <ol class="help-steps">
-      <li>Master login sirf <b>system owner</b> ke liye hai — saari companies wahan se manage hoti hain.</li>
-      <li>Nayi company, membership, block/unblock, feature switch — sab Master Dashboard se.</li>
-      <li>Har company ka data (item, veg, stock, sale) bilkul alag rehta hai.</li>
+      <li>Master login is for the <b>system owner</b> only — manage all companies there.</li>
+      <li>New company, membership, block/unblock and feature switches — all in the Master Dashboard.</li>
+      <li>Each company's data (items, veg, stock, sales) stays separate.</li>
     </ol></div>
   <div class="side-card"><h2>📊 Reports &amp; Stock</h2>
     <ol class="help-steps">
-      <li><b>Reports</b> mein date chuno, report dekho, <b>CSV download</b> karo (Excel mein khulega).</li>
-      <li><b>Stock Management</b> mein current stock, physical count aur ledger milta hai.</li>
-      <li>Dark/Light mode: upar wala 🌙 button, ya Settings → Theme.</li>
+      <li>Select a date in <b>Reports</b>, view the report, <b>download CSV</b> (opens in Excel).</li>
+      <li><b>Stock Management</b> has current stock, physical count and ledger.</li>
+      <li>Dark/Light mode: 🌙 button above, or Settings → Theme.</li>
     </ol></div>
 </section>
 </main>

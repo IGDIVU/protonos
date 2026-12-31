@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Billing - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -45,7 +45,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button type="button" data-theme-toggle class="nav-theme">🌙</button>
 <a href="/logout">Logout</a></header>
 <main class="ops-wrap">
-<div class="ops-hero"><h1>🧾 Open Bills</h1><p>Split, merge, split-payment aur discount approval — sab yahin</p></div>
+<div class="ops-hero"><h1>🧾 Open Bills</h1></div>
 
 <nav class="ops-nav">
 {% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
@@ -62,7 +62,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <summary><span class="badge b-{{ b.status }}">{{ b.status }}</span>
 {{ b.bill_no or ('#' ~ b.id) }} · {{ b.table_name or 'Counter' }} ·
 {{ b.customer_name or 'Walk-in' }} · <b>₹{{ '%.2f'|format(b.total_amount or 0) }}</b>
-{% if b.balance and b.balance>0 %}· <span style="color:#dc2626">bacha ₹{{ b.balance }}</span>{% endif %}
+{% if b.balance and b.balance>0 %}· <span style="color:#dc2626">balance ₹{{ b.balance }}</span>{% endif %}
 <small>{{ b.bill_date }}</small></summary>
 {% if b.lines %}
 <form method="post" action="/ops/bill/{{ b.id }}/split">
@@ -73,15 +73,15 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <td class="cell-item" data-label="Item"><b>{{ l.name }}</b></td><td data-label="Qty">{{ l.qty }}</td><td data-label="Rate">₹{{ l.rate }}</td>
 <td data-label="Disc%">{{ l.discount_percent }}</td><td data-label="GST%">{{ l.tax_percent }}</td><td data-label="Total">₹{{ l.line_total }}</td></tr>{% endfor %}
 </table></div>
-<button class="btn small secondary">✂️ Chune item naye bill mein (Split)</button></form>
+<button class="btn small secondary">✂️ Split selected items to a new bill</button></form>
 <div class="ops-line" style="margin-top:.8rem">
 <form method="post" action="/ops/bill/{{ b.id }}/merge" class="ops-line">
-<select name="target_bill_id" required><option value="">— kis bill mein merge —</option>
+<select name="target_bill_id" required><option value="">— merge into bill —</option>
 {% for o in open_bills if o.id!=b.id %}<option value="{{ o.id }}">{{ o.bill_no or o.id }} ₹{{ o.total_amount }}</option>{% endfor %}</select>
 <button class="btn small secondary">🔀 Merge</button></form>
 <form method="post" action="/ops/bill/{{ b.id }}/discount-approval" class="ops-line">
 <input name="discount_percent" type="number" step="any" min="0" max="100" placeholder="Discount %" required>
-<button class="btn small secondary">Discount lagao (10%+ par approval)</button></form>
+<button class="btn small secondary">Apply Discount (approval needed above 10%)</button></form>
 </div>
 <h4>Payment (split tender)</h4>
 {% if b.payments %}<ul>{% for p in b.payments %}<li>{{ p.tender_mode }} ₹{{ p.amount }}{% if p.reference %} · {{ p.reference }}{% endif %}</li>{% endfor %}</ul>{% endif %}
@@ -90,10 +90,10 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <select name="tender_mode">{% for t in tenders %}<option>{{ t }}</option>{% endfor %}</select>
 <input name="amount" type="number" step="any" min="0" placeholder="Amount">
 <input name="reference" placeholder="Ref / UPI id"></div>{% endfor %}
-<button class="btn small">💵 Payment Lo (bacha ₹{{ b.balance }})</button></form>
+<button class="btn small">💵 Take Payment (balance ₹{{ b.balance }})</button></form>
 {% endif %}
 </details>
-{% else %}<p>Koi open bill nahi hai. KOT se bill banao.</p>{% endfor %}
+{% else %}<p>No open bills. Create a bill from a KOT.</p>{% endfor %}
 
 </main>
 <script src="{{ url_for('static', filename='js/shortcuts.js') }}"></script>

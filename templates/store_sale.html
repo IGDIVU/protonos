@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Direct Sale - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -18,37 +18,36 @@
   </nav>
 </header>
 <main class="retail-wrap sale-layout">
-{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash{% if 'zyada' in m or 'galat' in m %} danger{% endif %}">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
+{% with msgs=get_flashed_messages() %}{% if msgs %}{% for m in msgs %}<div class="retail-flash{% if 'exceed' in m.lower() or 'invalid' in m.lower() %} danger{% endif %}">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
 
 <section class="sale-main">
   <div class="page-hero"><h1>🛒 Direct Sale</h1>
-  <p>Item chuno — live stock saath dikhega. Stock se zyada qty par laal warning aayegi.</p></div>
+  <p>Select an item to see live stock. Qty above stock shows a red warning.</p></div>
   <form method="post" class="retail-form wide" id="saleForm">
     <label>Customer
       <select name="customer_id"><option value="">Walk-in</option>
       {% for c in customers %}<option value="{{ c.id }}">{{ c.name }} {{ c.phone or '' }}</option>{% endfor %}</select></label>
-    <label>Customer Naam (walk-in) <input name="customer_name"></label>
-    <label>Item Search <input type="search" id="itemSearch" placeholder="Item ka naam type karo…"></label>
+    <label>Customer Name (walk-in) <input name="customer_name"></label>
+    <label>Item Search <input type="search" id="itemSearch" placeholder="Type item name…"></label>
     <div id="lines"></div>
-    <button type="button" class="retail-btn secondary" onclick="addLine()">+ Item Add Karo</button>
+    <button type="button" class="retail-btn secondary" onclick="addLine()">+ Add Item</button>
     <label class="retail-check overstock-confirm" id="overstockBox" hidden>
       <input type="checkbox" name="confirm_overstock" value="1">
-      ⚠️ Stock se zyada sale hai — phir bhi sale karo (confirm)
+      ⚠️ Sale exceeds stock — sell anyway (confirm)
     </label>
     <label>Payment
       <select name="tender_mode">{% for t in tenders %}<option>{{ t }}</option>{% endfor %}</select></label>
-    <label>Customer ne kitna diya <input name="tender_amount" type="number" step="0.01" min="0"></label>
+    <label>Amount received from customer <input name="tender_amount" type="number" step="0.01" min="0"></label>
     <label>Remarks <input name="remarks"></label>
     <div class="sale-total" id="saleTotal">Total: ₹0</div>
-    <button class="retail-btn big" type="submit">✅ Sale Karo</button>
+    <button class="retail-btn big" type="submit">✅ Complete Sale</button>
   </form>
 </section>
 
 <aside class="sale-side">
   <div class="side-card">
     <h2>⏳ Pending Indents ({{ pendings|length }})</h2>
-    <p class="retail-note">Kitchen / department ke indent yahan dikhte hain.
-    Ek click mein issue karo — stock ghat jayega.</p>
+    <p class="retail-note">Issuing reduces stock.</p>
     {% if pendings %}
     {% for p in pendings %}
     <div class="pending-indent">
@@ -56,13 +55,13 @@
       <small>{{ p.date }} · {{ p.by }}{% if p.total %} · ₹{{ p.total }}{% endif %}</small>
       {% if p.items %}<br><small>{{ p.items }}</small>{% endif %}</div>
       <form method="POST" action="/store/sale/indent/{{ p.id }}/issue"
-            onsubmit="return confirm('Indent #{{ p.id }} issue kar dein? Stock ghat jayega.');">
-        <button class="retail-btn small">Issue Karo</button>
+            onsubmit="return confirm('Issue indent #{{ p.id }}? Stock will reduce.');">
+        <button class="retail-btn small">Issue</button>
       </form>
     </div>
     {% endfor %}
     {% else %}
-    <p class="retail-note">Koi pending indent nahi hai. 🎉</p>
+    <p class="retail-note">No pending indents. 🎉</p>
     {% endif %}
   </div>
 </aside>
@@ -70,7 +69,7 @@
 
 <template id="line-tpl">
 <div class="retail-line sale-line">
-  <select name="item_id" required class="item-select"><option value="">Item chuno</option>
+  <select name="item_id" required class="item-select"><option value="">Select item</option>
   {% for it in items %}<option value="{{ it.id }}" data-rate="{{ it.selling_price }}"
     data-tax="{{ it.gst_percent }}" data-stock="{{ it.stock }}" data-unit="{{ it.unit or '' }}"
     data-name="{{ it.name|lower }}">{{ it.name }} — stock {{ it.stock }} {{ it.unit or '' }}</option>{% endfor %}

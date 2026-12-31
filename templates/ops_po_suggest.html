@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reorder Suggestion - PortionOS</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -45,7 +45,7 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 <button type="button" data-theme-toggle class="nav-theme">🌙</button>
 <a href="/logout">Logout</a></header>
 <main class="ops-wrap">
-<div class="ops-hero"><h1>🔔 Reorder Suggestion</h1><p>Reorder level se neeche wale items + pichle 30 din ka usage</p></div>
+<div class="ops-hero"><h1>🔔 Reorder Suggestion</h1></div>
 
 <nav class="ops-nav">
 {% if user and user.role == "admin" %}<a href="/ops/tables">🪑 Tables</a>{% endif %}<a href="/ops/kot">🍽️ KOT</a>
@@ -59,17 +59,17 @@ details.ops-card{margin-bottom:.8rem}details summary{cursor:pointer;font-weight:
 
 <form method="post">
 <div class="ops-table-wrap"><table class="ops-table">
-<tr><th>Item</th><th>Stock</th><th>Reorder min</th><th>30 din usage</th><th>Suggested qty</th><th>Supplier</th></tr>
+<tr><th>Item</th><th>Stock</th><th>Reorder min</th><th>30-Day Usage</th><th>Suggested qty</th><th>Supplier</th></tr>
 {% for r in rows %}<tr><td>{{ r.name }} <small>{{ r.unit }}</small>
 <input type="hidden" name="item_id" value="{{ r.id }}"></td>
 <td>{{ r.stock }}</td><td>{{ r.reorder_min }}</td><td>{{ r.usage_30d }}</td>
 <td><input name="qty" type="number" step="any" min="0" value="{{ r.suggested_qty }}"></td>
-<td><select name="supplier_id"><option value="">— supplier chuno —</option>
+<td><select name="supplier_id"><option value="">— select supplier —</option>
 {% for s in suppliers %}<option value="{{ s.id }}" {% if s.id==r.supplier_id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
 </select></td></tr>
-{% else %}<tr><td colspan="6">Sab stock theek hai — koi reorder nahi chahiye 🎉</td></tr>{% endfor %}
+{% else %}<tr><td colspan="6">Stock levels are fine — no reorder needed 🎉</td></tr>{% endfor %}
 </table></div>
-{% if rows %}<button class="btn">📋 Ek click mein PO draft banao (supplier-wise)</button>{% endif %}
+{% if rows %}<button class="btn">📋 Create PO drafts (by supplier)</button>{% endif %}
 </form>
 
 </main>
