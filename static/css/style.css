@@ -1034,7 +1034,20 @@ tr.count-changed{background:rgba(99,102,241,.08)}
 .dash-dropdown{display:none;position:absolute;left:0;top:calc(100% + 4px);min-width:250px;
   background:var(--dash-menu-bg);border:1px solid var(--border);
   border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.22);padding:.45rem;z-index:300}
-.dash-menu:hover .dash-dropdown,.dash-menu:focus-within .dash-dropdown{display:block}
+/* Click/tap se khulta hai (menubar.js .open lagata hai) — hover-only
+   mobile par kaam nahi karta tha. Desktop hover bhi rakha hai. */
+.dash-menu.open .dash-dropdown{display:block}
+@media (hover:hover) and (pointer:fine){
+  .dash-menu:hover .dash-dropdown{display:block}
+}
+.dash-menu>button{min-height:44px;white-space:nowrap;touch-action:manipulation}
+.dash-menu.open>button{background:var(--dash-accent);color:#fff}
+.dash-dropdown{max-height:72vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dash-dropdown a{min-height:44px;display:flex;align-items:center}
+a.summary-card{display:block;text-decoration:none;color:inherit;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+a.summary-card:active{transform:scale(.98)}
+@media (hover:hover){a.summary-card:hover{border-color:var(--dash-accent)}}
 .dash-dropdown a{display:block;padding:.55rem .7rem;border-radius:9px;color:inherit;text-decoration:none}
 .dash-dropdown a:hover{background:var(--surface-muted,#f1f5f9)}
 .dash-hero{background:linear-gradient(135deg,var(--dash-hero-from),var(--dash-hero-to));

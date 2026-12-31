@@ -34,24 +34,24 @@
     </div>
 
     <section class="summary-grid" aria-label="Aaj ka summary">
-      <div class="summary-card"><small>🚚 Aaj ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(summary.today_sale or 0) }}</b></div>
-      <div class="summary-card"><small>📥 Aaj ki Purchase</small><b>₹{{ "%.0f"|format(summary.today_purchase or 0) }}</b></div>
-      <div class="summary-card"><small>📦 Stock Value</small><b>₹{{ "%.0f"|format(summary.stock_value or 0) }}</b></div>
-      <div class="summary-card warn"><small>🔔 Low Stock Items</small><b>{{ summary.low_stock or 0 }}</b></div>
-      <div class="summary-card"><small>⏳ Pending Mang (Issue baki)</small><b>{{ summary.pending_indents or 0 }}</b></div>
-      <div class="summary-card"><small>👥 Users · 🏢 Departments</small><b>{{ summary.users or 0 }} · {{ summary.departments or 0 }}</b></div>
+      <a class="summary-card" href="/store/transfer/bills"><small>🚚 Aaj ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(summary.today_sale or 0) }}</b></a>
+      <a class="summary-card" href="/store/grn"><small>📥 Aaj ki Purchase</small><b>₹{{ "%.0f"|format(summary.today_purchase or 0) }}</b></a>
+      <a class="summary-card" href="/store/stock"><small>📦 Stock Value</small><b>₹{{ "%.0f"|format(summary.stock_value or 0) }}</b></a>
+      <a class="summary-card warn" href="/store/reorder"><small>🔔 Low Stock Items</small><b>{{ summary.low_stock or 0 }}</b></a>
+      <a class="summary-card" href="/store/transfer#pending-mang"><small>⏳ Pending Mang (Issue baki)</small><b>{{ summary.pending_indents or 0 }}</b></a>
+      <a class="summary-card" href="/admin/users"><small>👥 Users · 🏢 Departments</small><b>{{ summary.users or 0 }} · {{ summary.departments or 0 }}</b></a>
     </section>
 
 
     <section class="summary-grid" aria-label="Comparison">
-      <div class="summary-card"><small>📅 Is Hafte ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(analytics.week_sale) }}</b>
-        {% if analytics.week_change is not none %}<small style="color:{{ '#16a34a' if analytics.week_change>=0 else '#dc2626' }}">{{ '▲' if analytics.week_change>=0 else '▼' }} {{ analytics.week_change }}% pichhle hafte se</small>{% endif %}</div>
-      <div class="summary-card"><small>🗓️ Is Mahine ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(analytics.month_sale) }}</b>
-        {% if analytics.month_change is not none %}<small style="color:{{ '#16a34a' if analytics.month_change>=0 else '#dc2626' }}">{{ '▲' if analytics.month_change>=0 else '▼' }} {{ analytics.month_change }}% pichhle mahine se</small>{% endif %}</div>
-      <div class="summary-card"><small>🧾 Aaj ke Bills · Avg Bill</small><b>{{ analytics.today_bills }} · ₹{{ "%.0f"|format(analytics.avg_bill) }}</b></div>
-      <div class="summary-card"><small>👨‍🍳 Staff Present Aaj</small><b>{{ analytics.staff_present }} / {{ analytics.staff_total }}</b></div>
-      <div class="summary-card"><small>💸 Department (Customer) Due · Supplier Due</small><b>₹{{ "%.0f"|format(analytics.customer_due) }} · ₹{{ "%.0f"|format(analytics.supplier_due) }}</b></div>
-      <div class="summary-card"><small>🧮 Is Mahine ka Kharcha</small><b>₹{{ "%.0f"|format(analytics.expense_month) }}</b></div>
+      <a class="summary-card" href="/reports"><small>📅 Is Hafte ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(analytics.week_sale) }}</b>
+        {% if analytics.week_change is not none %}<small style="color:{{ '#16a34a' if analytics.week_change>=0 else '#dc2626' }}">{{ '▲' if analytics.week_change>=0 else '▼' }} {{ analytics.week_change }}% pichhle hafte se</small>{% endif %}</a>
+      <a class="summary-card" href="/reports"><small>🗓️ Is Mahine ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(analytics.month_sale) }}</b>
+        {% if analytics.month_change is not none %}<small style="color:{{ '#16a34a' if analytics.month_change>=0 else '#dc2626' }}">{{ '▲' if analytics.month_change>=0 else '▼' }} {{ analytics.month_change }}% pichhle mahine se</small>{% endif %}</a>
+      <a class="summary-card" href="/store/transfer/bills"><small>🧾 Aaj ke Bills · Avg Bill</small><b>{{ analytics.today_bills }} · ₹{{ "%.0f"|format(analytics.avg_bill) }}</b></a>
+      <a class="summary-card" href="/staff"><small>👨‍🍳 Staff Present Aaj</small><b>{{ analytics.staff_present }} / {{ analytics.staff_total }}</b></a>
+      <a class="summary-card" href="/accounts/customer-ledger"><small>💸 Department (Customer) Due · Supplier Due</small><b>₹{{ "%.0f"|format(analytics.customer_due) }} · ₹{{ "%.0f"|format(analytics.supplier_due) }}</b></a>
+      <a class="summary-card" href="/accounts/expenses"><small>🧮 Is Mahine ka Kharcha</small><b>₹{{ "%.0f"|format(analytics.expense_month) }}</b></a>
     </section>
 
     <section class="chart-grid">

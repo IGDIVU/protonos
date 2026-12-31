@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-31 — Menu click fix (push Boss approval ke baad)
+- Dashboard menu dropdown sirf `:hover`/`:focus-within` se khulta tha —
+  mobile par hover hota nahi, click handler tha hi nahi, isliye options
+  par tap karne se kuch nahi hota tha. Ab `static/js/menubar.js` click/tap
+  par `.open` toggle karta hai, bahar click/Escape par band, mobile par
+  dropdown button ke neeche fixed position mein. Hover sirf mouse par.
+- Dashboard summary cards ab clickable links hain (transfer list, GRN,
+  stock, reorder, pending mang, bills, staff, accounts waghera).
+
 ## 2026-12-31 — New Website Builder run (push Boss approval ke baad)
 - Boss ke "New Website Builder Prompt" se PortionOS ki public product
   website: `/welcome` (landing), `/features`, `/pricing`, `/demo`

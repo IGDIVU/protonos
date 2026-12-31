@@ -28,12 +28,12 @@
 
     {% if summary %}
     <section class="summary-grid" aria-label="Aaj ke numbers">
-      <div class="summary-card"><small>🚚 Aaj ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(summary.today_sale or 0) }}</b></div>
-      <div class="summary-card"><small>📥 Aaj ki Purchase</small><b>₹{{ "%.0f"|format(summary.today_purchase or 0) }}</b></div>
-      <div class="summary-card"><small>📦 Stock Value</small><b>₹{{ "%.0f"|format(summary.stock_value or 0) }}</b></div>
-      <div class="summary-card warn"><small>🔔 Low Stock Items</small><b>{{ summary.low_stock or 0 }}</b></div>
-      <div class="summary-card"><small>⏳ Pending Mang (Issue baki)</small><b>{{ summary.pending_indents or 0 }}</b></div>
-      <div class="summary-card"><small>🧾 Aaj ke Bills</small><b>{{ analytics.today_bills if analytics else 0 }}</b></div>
+      <a class="summary-card" href="/store/transfer/bills"><small>🚚 Aaj ka Stock Transfer (Issue)</small><b>₹{{ "%.0f"|format(summary.today_sale or 0) }}</b></a>
+      <a class="summary-card" href="/store/grn"><small>📥 Aaj ki Purchase</small><b>₹{{ "%.0f"|format(summary.today_purchase or 0) }}</b></a>
+      <a class="summary-card" href="/store/stock"><small>📦 Stock Value</small><b>₹{{ "%.0f"|format(summary.stock_value or 0) }}</b></a>
+      <a class="summary-card warn" href="/store/reorder"><small>🔔 Low Stock Items</small><b>{{ summary.low_stock or 0 }}</b></a>
+      <a class="summary-card" href="/store/transfer#pending-mang"><small>⏳ Pending Mang (Issue baki)</small><b>{{ summary.pending_indents or 0 }}</b></a>
+      <a class="summary-card" href="/store/transfer/bills"><small>🧾 Aaj ke Bills</small><b>{{ analytics.today_bills if analytics else 0 }}</b></a>
     </section>
     {% endif %}
 
